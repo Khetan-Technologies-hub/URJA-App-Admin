@@ -160,7 +160,7 @@ design pass that is recorded in `docs/design-system.md`.
   - admin assigning a sport to scorer emails
   - a scorer portal
 
-  These were split into new ticket drafts in `tickets/`, which aren't created on GitHub yet. Per-sport
+  These were split into new tickets #19, #20 and #21. Per-sport
   assignment changes spec §4.2, which assigns scorers per match.
 
 - **Light theme only, not the generated dark default:** dark UI washes out in sunlight on fest day.
@@ -194,12 +194,13 @@ design pass that is recorded in `docs/design-system.md`.
    or the table should move to a lazy version.
 6. **Bottom-bar labels at very large font sizes** shorten with "…". Shorter labels or
    selected-only labels could be considered if this is a problem on the day.
-7. **New tickets to create:** after PO review, create these on GitHub:
-   - `tickets/draft-sport-scoring-setup.md`
-   - `tickets/draft-assign-sport-scorers.md`
-   - `tickets/draft-scorer-portal.md`
+7. **New tickets created:**
+   - #19 Set up sports and their scoring buttons
+   - #20 Assign a sport to scorer emails
+   - #21 Scorer portal
 
-   #7's keypad presets and §4.2's per-match `scorerUids` then need updating to match.
+   Drafts are kept in `tickets/`. #7's keypad presets and §4.2's per-match `scorerUids` still need
+   updating to match.
 8. **Streaming from the ground laptop:** the PO described a camera connected to the scorer's
    laptop, with that scorer streaming the match. The spec has no streaming provider yet (time-boxed
    spike), and it doesn't say whether the Admin app itself does the streaming or another tool such

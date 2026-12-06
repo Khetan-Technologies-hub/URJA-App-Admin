@@ -33,7 +33,7 @@ Spec: `docs/specification.md` §4.2–4.3. **Spec change needed:** scorers are a
 - Callables only; no direct Firestore writes; hiding a screen is not access control.
 
 ## Depends on
-#5, and the sports from the "Set up sports and their scoring buttons" ticket. **Needs backend** (URJA Users repo):
+#5, and the sports from #19. **Needs backend** (URJA Users repo):
 - `assignSportScorer({ sportId, email, assign })` callable (owner only)
 - `adminUsers/{uid}.sportIds`
 - a claim refresh

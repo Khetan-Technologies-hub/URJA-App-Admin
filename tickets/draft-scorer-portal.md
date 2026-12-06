@@ -38,7 +38,7 @@ Spec: `docs/specification.md` §5.9, §5.10, §6.3, §6.10.
 - Callables only through the shared Ktor client; no direct Firestore writes; never show a success the server did not confirm.
 
 ## Depends on
-#4, #5, #6, the "Set up sports and their scoring buttons" ticket and the "Assign a sport to scorer emails" ticket. Backend: as listed in those tickets, plus update throttling for pushes.
+#4, #5, #6, #19 and #20. Backend: as listed in those tickets, plus update throttling for pushes.
 
 ## Platforms
 Android, iOS and Desktop (Desktop is the main device at the ground).
