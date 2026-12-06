@@ -8,8 +8,9 @@
 This ticket adds URJA Admin's visual foundation and navigation frame, built from a `ui-ux-pro-max`
 design pass that is recorded in `docs/design-system.md`.
 
-- **Theme:** tokens in `shared/ui/theme` (colour, type, spacing, sizes, shapes). `UrjaAdminTheme`
-  maps them onto Material 3.
+- **Theme:** tokens in `shared/ui/theme` (colour, type, spacing, sizes, shapes) in the **URJA
+  palette**: warm paper, gold, burnt-orange primary, brown sidebar with a gold selected bar.
+  Everything is tuned for WCAG AA outdoors. `UrjaAdminTheme` maps the tokens onto Material 3.
 - **Components:** core components in `shared/ui/components`: buttons with an in-flight state,
   text field, UPCOMING/LIVE/COMPLETED status chip, card, data table, confirmation dialog,
   error/stale banners, and empty/loading states.
@@ -45,8 +46,9 @@ design pass that is recorded in `docs/design-system.md`.
   - `jvmTest/.../StringsCoverageTest.kt`: every declared key has English text.
 
 **shared: theme**
-- `ui/theme/UrjaColors.kt`: the light palette tokens (slate neutrals, UDAAN primary, VIRASAT for
-  LIVE, era stripe).
+- `ui/theme/UrjaColors.kt`: the URJA palette tokens (paper `#F8F5EE`, gold-ink primary `#9A4520`,
+  brown nav `#3B2A20`, gold nav indicator, VIRASAT for LIVE, era stripe). URJA gold `#D79044` is
+  decorative only.
 - `ui/theme/UrjaTypography.kt`: type scale in `sp`, using platform sans-serif and monospace fonts.
 - `ui/theme/UrjaDimens.kt`: spacing scale, sizes (48 dp touch target, row heights, breakpoints)
   and shapes.
@@ -149,6 +151,18 @@ design pass that is recorded in `docs/design-system.md`.
 
 ## Deviations / decisions
 
+- **The URJA palette replaces the ticket's "don't copy the Users app":** the Product Owner decided
+  on 6 Dec 2026 that the Admin app must use URJA colours, with the admin layout kept. The palette
+  comes from the Users app's paper and gold, with text colours darkened to pass AA. The fonts and
+  layout stay admin-specific.
+- **Scoreboard and scorer assignment are out of this ticket:** the PO asked for:
+  - a per-sport scoreboard whose buttons the admin defines
+  - admin assigning a sport to scorer emails
+  - a scorer portal
+
+  These were split into new ticket drafts in `tickets/`, which aren't created on GitHub yet. Per-sport
+  assignment changes spec §4.2, which assigns scorers per match.
+
 - **Light theme only, not the generated dark default:** dark UI washes out in sunlight on fest day.
   A dark theme can be added later through the same `UrjaColors` tokens.
 - **Platform fonts, not Inter + Playfair:** a serif body font hurts dense tables, and platform
@@ -180,3 +194,16 @@ design pass that is recorded in `docs/design-system.md`.
    or the table should move to a lazy version.
 6. **Bottom-bar labels at very large font sizes** shorten with "…". Shorter labels or
    selected-only labels could be considered if this is a problem on the day.
+7. **New tickets to create:** after PO review, create these on GitHub:
+   - `tickets/draft-sport-scoring-setup.md`
+   - `tickets/draft-assign-sport-scorers.md`
+   - `tickets/draft-scorer-portal.md`
+
+   #7's keypad presets and §4.2's per-match `scorerUids` then need updating to match.
+8. **Streaming from the ground laptop:** the PO described a camera connected to the scorer's
+   laptop, with that scorer streaming the match. The spec has no streaming provider yet (time-boxed
+   spike), and it doesn't say whether the Admin app itself does the streaming or another tool such
+   as OBS does. This needs a decision and its own ticket.
+9. **Primary and Danger buttons are both warm reds** (`#9A4520` and `#B42318`). They differ in
+   label, and destructive actions always go through a confirmation dialog. The PO should confirm
+   this is clear enough.

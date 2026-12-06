@@ -50,6 +50,7 @@ class ThemeContrastTest {
         assertTrue(ratio(c.outline, c.surface) >= 3.0)
         assertTrue(ratio(c.primary, c.surface) >= 3.0, "focus ring")
         assertTrue(ratio(c.warningBorder, c.warningContainer) >= 3.0)
+        assertTrue(ratio(c.navIndicator, c.navSelected) >= 3.0, "gold indicator on selected nav item")
     }
 
     @Test

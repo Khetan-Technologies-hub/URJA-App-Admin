@@ -34,6 +34,7 @@ data class UrjaSizes(
     val focusRing: Dp = 2.dp,
     val sidebarWidth: Dp = 240.dp,
     val eraStripeHeight: Dp = 4.dp,
+    val navIndicatorWidth: Dp = 3.dp,
     val liveDot: Dp = 8.dp,
     val formMaxWidth: Dp = 720.dp,
     val dialogMaxWidth: Dp = 480.dp,

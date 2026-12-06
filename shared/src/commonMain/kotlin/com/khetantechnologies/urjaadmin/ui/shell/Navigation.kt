@@ -98,10 +98,16 @@ internal fun Sidebar(
                         .clip(UrjaTheme.shapes.md)
                         .background(if (isSelected) colors.navSelected else Color.Transparent)
                         .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(section) })
-                        .padding(horizontal = spacing.md),
+                        .padding(end = spacing.md),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(spacing.md),
                 ) {
+                    Box(
+                        Modifier
+                            .width(UrjaTheme.sizes.navIndicatorWidth)
+                            .height(UrjaTheme.sizes.icon)
+                            .background(if (isSelected) colors.navIndicator else Color.Transparent),
+                    )
                     Icon(section.icon(), contentDescription = null, tint = content, modifier = Modifier.size(UrjaTheme.sizes.icon))
                     Text(LocalizationRegistry.t(section.titleKey), style = UrjaTheme.type.label, color = content)
                 }
