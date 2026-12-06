@@ -1,0 +1,49 @@
+package com.khetantechnologies.urjaadmin.ui.theme
+
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** Dense 4 dp spacing scale from `docs/design-system.md`. */
+@Immutable
+data class UrjaSpacing(
+    val xxs: Dp = 2.dp,
+    val xs: Dp = 4.dp,
+    val sm: Dp = 8.dp,
+    val md: Dp = 12.dp,
+    val lg: Dp = 16.dp,
+    val xl: Dp = 24.dp,
+    val xxl: Dp = 32.dp,
+)
+
+/** Component sizes and layout breakpoints. */
+@Immutable
+data class UrjaSizes(
+    /** Minimum size of anything a finger or pointer can activate. */
+    val touchTarget: Dp = 48.dp,
+    val tableRowCompact: Dp = 48.dp,
+    val tableRowExpanded: Dp = 40.dp,
+    val tableColumnMinWidth: Dp = 96.dp,
+    val icon: Dp = 24.dp,
+    val iconSmall: Dp = 16.dp,
+    val iconLarge: Dp = 48.dp,
+    val spinnerInline: Dp = 18.dp,
+    val spinnerStroke: Dp = 2.dp,
+    val border: Dp = 1.dp,
+    val focusRing: Dp = 2.dp,
+    val sidebarWidth: Dp = 240.dp,
+    val eraStripeHeight: Dp = 4.dp,
+    val liveDot: Dp = 8.dp,
+    val formMaxWidth: Dp = 720.dp,
+    val dialogMaxWidth: Dp = 480.dp,
+    val mediumBreakpoint: Dp = 600.dp,
+    val expandedBreakpoint: Dp = 1024.dp,
+)
+
+@Immutable
+data class UrjaShapes(
+    val sm: RoundedCornerShape = RoundedCornerShape(4.dp),
+    val md: RoundedCornerShape = RoundedCornerShape(8.dp),
+    val lg: RoundedCornerShape = RoundedCornerShape(12.dp),
+)
