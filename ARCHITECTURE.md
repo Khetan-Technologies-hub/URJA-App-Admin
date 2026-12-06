@@ -36,8 +36,9 @@ hard-coded into the repository.
 ## Product specification
 
 The product specification is **URJA Admin App — Specification** in
-`C:\Clients\URJA\documentation.md` (6 Dec 2026). It replaces the earlier "URJA Organiser App"
-planning draft at the same path. It defines:
+[`docs/specification.md`](docs/specification.md) (6 Dec 2026), a copy of the master at
+`C:\Clients\URJA\documentation.md`. It replaces the earlier "URJA Organiser App" planning draft.
+It defines:
 
 - the data the app manages and its Firestore shapes, labelled as existing today or proposed
 - roles and security
