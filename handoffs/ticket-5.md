@@ -157,6 +157,7 @@ replace the temporary "Preview as" role menu from #4.
 - **Only the refresh token and claims are persisted**, never the ID token. This keeps the record small enough for Windows Credential Manager, and every restore refreshes the session anyway.
 - **Desktop settings are compiled into a generated resource at build time.** Google treats a Desktop OAuth client secret as non-confidential, but it is still kept out of the repository.
 - **The sign-in button uses the account icon, not the Google "G" mark**, because `material-icons-core` has no Google logo. Noted in `docs/design-system.md`.
+- **Firebase SDK on Android, for other features only** (developer decision, after the PR opened). The `google-services` plugin and the Firebase BoM are set up. The plugin is applied only when the git-ignored `androidApp/google-services.json` is present, so clones without it still build. No Firebase product library is added yet, and sign-in stays on the REST core.
 - **The Android `allowBackup` setting is now `false`.** The Keystore key can't be restored on another device anyway.
 
 ## Open questions / follow-ups
