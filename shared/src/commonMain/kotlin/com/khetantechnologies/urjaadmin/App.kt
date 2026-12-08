@@ -13,6 +13,6 @@ import com.khetantechnologies.urjaadmin.ui.theme.UrjaAdminTheme
 @Composable
 fun App(services: AdminServices, desktop: Boolean = false) {
     UrjaAdminTheme {
-        AuthGate(services.auth, desktop, services.matches)
+        AuthGate(services.auth, desktop, services.matches, services.matchUpdates)
     }
 }

@@ -188,6 +188,33 @@ sticky headers, plus `jetpack-compose` list guidance. Built from the tokens and 
 - **Refresh:** pull-to-refresh on phones and tablets only; Desktop uses the button, so a stray
   scroll gesture never triggers a refresh.
 
+## Match panel (ticket #7)
+
+`ui-ux-pro-max` pass (8 Dec 2026): `ux` searches for inline field validation and error placement.
+`jetpack-compose` searches for sheets and keyboard insets returned no match, so those follow the
+general defaults in this document. Built from the tokens and components above.
+
+- **Where:** tapping a fixture card opens the panel. Windows of `EXPANDED` width show it as a
+  `matchPanelWidth` (400 dp) side pane beside the list, so the list stays visible; phones,
+  tablets and narrower windows use a full-height bottom sheet with IME padding.
+- **Header:** `StatusChip` + sport · stage and a 48 dp close button ("Close match actions").
+- **Current score:** team names in `subtitle`, scores in `score`, kickoff in `mono` IST; a polite
+  live region.
+- **Confirmation:** after the server confirms, a `successInk` check line ("Server confirmed 42 – 38
+  at 10:22 AM IST"). After a later failure it becomes a stale notice ("Last confirmed … The latest
+  update didn't go through.") and an `ErrorBanner` gives the typed reason, plus the server's
+  message for refused transitions or scores.
+- **Upcoming:** one full-width Primary **Start match** that opens `ConfirmationDialog` listing the
+  effects (predictions lock, check-in opens, every device gets a push). The dialog is locked while
+  the request runs and closes when the server answers.
+- **Live:** "Update live score" heading, a push warning `NoticeBanner`, two `UrjaTextField`s
+  labelled by team short name with helper text, the shared rule's error under each field once
+  edited, and a full-width **Post score**. Enter/Send on the second field submits (Desktop
+  keyboard). Fields and button are disabled with a spinner while a request is in flight.
+- **Completed / no permission:** read-only text, no actions.
+- **In flight:** the sheet cannot be swiped away and the close button does nothing until the
+  server answers, so an outcome is never missed. Requests run in the fixture screen's scope.
+
 ## Motion
 
 Subtle only: 150–200 ms state changes, no decorative animation, no scroll reveals.

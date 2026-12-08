@@ -4,6 +4,7 @@ import com.khetantechnologies.urjaadmin.config.FirebaseFunctionsConfig
 import com.khetantechnologies.urjaadmin.data.FirebaseCallableClient
 import com.khetantechnologies.urjaadmin.matches.CallableMatchRepository
 import com.khetantechnologies.urjaadmin.matches.MatchRepository
+import com.khetantechnologies.urjaadmin.matches.MatchUpdateRepository
 import io.ktor.client.HttpClient
 
 /**
@@ -35,6 +36,11 @@ class AdminServices(
         )
     }
 
+    private val callableMatches = CallableMatchRepository(callables)
+
     /** Fixtures from the server (ticket #6); every load fails as not configured without [config]. */
-    val matches: MatchRepository = CallableMatchRepository(callables)
+    val matches: MatchRepository = callableMatches
+
+    /** Start match and live scores through `publishMatchUpdate` (ticket #7). */
+    val matchUpdates: MatchUpdateRepository = callableMatches
 }

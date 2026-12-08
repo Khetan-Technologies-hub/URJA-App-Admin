@@ -1,16 +1,19 @@
 package com.khetantechnologies.urjaadmin.ui.matches
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -31,6 +34,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,6 +64,8 @@ import com.khetantechnologies.urjaadmin.matches.FixturesState
 import com.khetantechnologies.urjaadmin.matches.FixturesStore
 import com.khetantechnologies.urjaadmin.matches.IstTime
 import com.khetantechnologies.urjaadmin.matches.MatchLoadError
+import com.khetantechnologies.urjaadmin.matches.MatchUpdateRepository
+import com.khetantechnologies.urjaadmin.matches.MatchUpdateStore
 import com.khetantechnologies.urjaadmin.matches.fixtureSports
 import com.khetantechnologies.urjaadmin.matches.groupFixtures
 import com.khetantechnologies.urjaadmin.matches.kickoffTimeLabel
@@ -87,7 +93,12 @@ import kotlinx.coroutines.launch
  * screen under a stale banner. Touch devices also get pull-to-refresh; Desktop uses the button.
  */
 @Composable
-fun MatchesScreen(store: FixturesStore, session: UserSession, desktop: Boolean) {
+fun MatchesScreen(
+    store: FixturesStore,
+    session: UserSession,
+    desktop: Boolean,
+    updates: MatchUpdateRepository? = null,
+) {
     val state by store.state.collectAsState()
     val scope = rememberCoroutineScope()
     val refresh: () -> Unit = { scope.launch { store.refresh() } }
@@ -102,34 +113,61 @@ fun MatchesScreen(store: FixturesStore, session: UserSession, desktop: Boolean) 
     val sports = remember(visible) { fixtureSports(visible) }
     val selectedSport = sport?.takeIf { it in sports }
     val days = remember(visible, search, selectedSport) { groupFixtures(visible, FixtureQuery(search, selectedSport)) }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    val selected = selectedId?.let { id -> visible.firstOrNull { it.id == id } }
+    // One update store per opened match; requests run in this screen's scope, so closing the
+    // panel never cancels an update the server may already be applying.
+    val updateStore = remember(selected?.id, updates) {
+        if (selected != null && updates != null) MatchUpdateStore(updates, onConfirmed = { store.refresh() }) else null
+    }
+    val openMatch: ((String) -> Unit)? = if (updates != null) { id -> selectedId = id } else null
+    val wide = UrjaTheme.widthClass == WindowWidthClass.EXPANDED
 
-    Column(Modifier.fillMaxSize()) {
-        FixturesToolbar(
-            search = search,
-            onSearch = { search = it },
-            sports = sports,
-            selectedSport = selectedSport,
-            onSport = { sport = it },
-            state = state,
-            onRefresh = refresh,
-        )
-        HorizontalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
-        StaleNotice(state, onRefresh = refresh)
-        val body: @Composable () -> Unit = {
-            FixturesBody(
+    Row(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            FixturesToolbar(
+                search = search,
+                onSearch = { search = it },
+                sports = sports,
+                selectedSport = selectedSport,
+                onSport = { sport = it },
                 state = state,
-                days = days,
-                filtered = search.isNotBlank() || selectedSport != null,
-                onClearFilters = {
-                    search = ""
-                    sport = null
-                },
                 onRefresh = refresh,
             )
+            HorizontalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
+            StaleNotice(state, onRefresh = refresh)
+            val body: @Composable () -> Unit = {
+                FixturesBody(
+                    state = state,
+                    days = days,
+                    filtered = search.isNotBlank() || selectedSport != null,
+                    onClearFilters = {
+                        search = ""
+                        sport = null
+                    },
+                    onRefresh = refresh,
+                    onOpen = openMatch,
+                )
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (desktop) body() else PullToRefresh(state.refreshing && state.hasLoaded, refresh, body)
+            }
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (desktop) body() else PullToRefresh(state.refreshing && state.hasLoaded, refresh, body)
+        if (wide && selected != null && updateStore != null) {
+            VerticalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
+            MatchPanelHost(
+                match = selected,
+                session = session,
+                updates = updateStore,
+                fixturesUpdatedMillis = state.lastUpdatedMillis,
+                onClose = { selectedId = null },
+                scope = scope,
+                modifier = Modifier.width(UrjaTheme.sizes.matchPanelWidth).fillMaxHeight().background(UrjaTheme.colors.surface),
+            )
         }
+    }
+    if (!wide && selected != null && updateStore != null) {
+        MatchSheet(selected, session, updateStore, state.lastUpdatedMillis, scope, onClose = { selectedId = null })
     }
 }
 
@@ -279,6 +317,7 @@ private fun FixturesBody(
     filtered: Boolean,
     onClearFilters: () -> Unit,
     onRefresh: () -> Unit,
+    onOpen: ((String) -> Unit)? = null,
 ) {
     val spacing = UrjaTheme.spacing
     val gutter = gutter()
@@ -327,7 +366,7 @@ private fun FixturesBody(
                 item(key = "day-${day.dayNumber}", span = { GridItemSpan(maxLineSpan) }) {
                     DayHeader(day)
                 }
-                items(day.matches, key = { it.id }) { match -> FixtureCard(match) }
+                items(day.matches, key = { it.id }) { match -> FixtureCard(match, onOpen?.let { open -> { open(match.id) } }) }
             }
         }
     }
@@ -364,11 +403,11 @@ private fun DayHeader(day: FixtureDay) {
 }
 
 @Composable
-private fun FixtureCard(match: AdminMatch) {
+private fun FixtureCard(match: AdminMatch, onClick: (() -> Unit)? = null) {
     val colors = UrjaTheme.colors
     val spacing = UrjaTheme.spacing
     val showScores = match.status != MatchStatus.UPCOMING
-    UrjaCard(Modifier.fillMaxWidth()) {
+    UrjaCard(Modifier.fillMaxWidth(), onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
             StatusChip(match.status)
             Text(
