@@ -20,6 +20,9 @@ dependencies {
     testImplementation(libs.kotlin.test)
     testImplementation(libs.compose.foundation)
     testImplementation(compose.desktop.currentOs)
+    testImplementation(libs.compose.uiTest)
+    testImplementation(libs.ktor.client.core)
+    testImplementation(libs.ktor.client.cio)
 }
 
 // Firebase and Google OAuth settings are read from local.properties (never committed) or the

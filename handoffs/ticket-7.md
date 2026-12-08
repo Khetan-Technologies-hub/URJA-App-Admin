@@ -88,6 +88,14 @@ stays hidden until URJA-App#98 lands.
   - checks that the server refuses a 33-character or blank score and accepts 32 characters.
 
   It skips unless the `URJA_*_EMULATOR` variables are set.
+- `desktopApp/src/test/.../MatchPanelUiTest.kt` (new, 2 tests) clicks through the real `MatchesScreen` and panel with Compose UI test:
+  - opens a fixture and starts it through the confirmation dialog, then checks the "Started · server confirmed" line;
+  - checks the LIVE form and its push warning, and that empty or 33-character scores show the shared rule's messages and disable **Post score**;
+  - posts a score and sees it confirmed;
+  - checks that a double click while an update is in flight sends one request.
+
+  `againstFakeServer` always runs and also checks that a failure keeps the last confirmed score, labelled stale. `againstEmulator` runs the same clicks against the real `publishMatchUpdate` when the `URJA_*_EMULATOR` variables are set, then reads the match back from `getMatches`.
+- `desktopApp/build.gradle.kts`, `gradle/libs.versions.toml`: test-only dependencies for that test: `compose-uiTest` and the Ktor client.
 - `desktopApp/src/test/.../LayoutSnapshotTest.kt`: `matchPanel()` renders 6 snapshots: phone upcoming, phone live (confirmed), phone live at 2× font, phone stale + error, Desktop pane, and a viewer (read-only).
 
 **Docs**
@@ -110,8 +118,9 @@ stays hidden until URJA-App#98 lands.
    ```
    URJA_AUTH_EMULATOR=http://127.0.0.1:9099 URJA_FIRESTORE_EMULATOR=http://127.0.0.1:8080 URJA_FUNCTIONS_EMULATOR=http://127.0.0.1:5001 ./gradlew :sharedLogic:jvmTest --tests "*MatchUpdateEmulatorTest*" --rerun
    ```
-   Check that `TEST-*MatchUpdateEmulatorTest.xml` doesn't print "skipped".
-3. In the app, with the emulator set up as in the ticket #6 handoff (local.properties, seeded matches, owner role):
+   Check that `TEST-*MatchUpdateEmulatorTest.xml` doesn't print "skipped". With the same variables set, run
+   `./gradlew :desktopApp:test --tests "*MatchPanelUiTest*" --rerun` to click through the panel against the emulator.
+3. Optional, by hand in the app, with the emulator set up as in the ticket #6 handoff (local.properties, seeded matches, owner role):
    - **Start:** tap an Upcoming card, then **Start match**. Read the dialog and confirm. The panel shows "Started · server confirmed at …" and the card becomes Live after the refresh.
    - **Score:** on a Live card, change both scores and press **Post score** or Enter. "Server confirmed A – B at …" appears and the card updates.
    - **Validation:** clear a score, or type 33 characters. The field shows its error and **Post score** is disabled.
@@ -123,13 +132,14 @@ stays hidden until URJA-App#98 lands.
 
 - [x] **UPCOMING → LIVE and LIVE score updates work against the emulator; invalid transitions show the server's message.** Met at the logic level.
   - `MatchUpdateEmulatorTest` passed against an export of URJA Users `origin/main` (`publishMatchUpdate` and `getMatches`) running in the Auth, Firestore and Functions emulators. It covered the start, a refused second start carrying the server's "Cannot transition…" text, and a confirmed score read back.
-  - **Not done:** I didn't click through the app UI against the emulator on Android or Desktop. The panel's look was checked only in Desktop snapshots. Step 3 of How to test is the manual check still to do.
+  - The Desktop UI was also clicked through against the emulator by `MatchPanelUiTest.againstEmulator`: open the card, start it through the dialog, see the confirmation, post a score, and double-click while an update is in flight. It passed, and the match read back as LIVE with the posted score.
+  - **Not done:** no one has used the app by hand with a real Google sign-in. Android was not run on a device for this ticket; its build and host tests pass, and the panel UI is shared code.
 - [x] **Empty or over-long scores are blocked by the same shared rule the use case enforces.** Met.
   - `MatchPanel` uses `validateScoreUpdate` and `scoreFieldBlock`; `MatchUpdateStore.publishScore` uses `validateScoreUpdate`.
-  - Covered by `ScoreRulesTest` and `MatchUpdateTest.invalidScoresAreBlockedByTheSharedRuleAndNothingIsSent`.
+  - Covered by `ScoreRulesTest`, `MatchUpdateTest.invalidScoresAreBlockedByTheSharedRuleAndNothingIsSent`, and the UI checks in `MatchPanelUiTest` (field messages, **Post score** disabled, nothing sent).
   - The emulator test confirms the server draws the line in the same place: blank and 33 characters refused, 32 accepted.
 - [x] **A double tap never sends two updates; a failure never looks like a success.** Met.
-  - The `Mutex` in `MatchUpdateStore` makes the second call return `Ignored`, tested in `aDoubleTapSendsOneUpdate`.
+  - The `Mutex` in `MatchUpdateStore` makes the second call return `Ignored`, tested in `aDoubleTapSendsOneUpdate`. A real double click in the UI sends one request, against both the fake server and the emulator (`MatchPanelUiTest`).
   - The button and the confirmation dialog are disabled while sending.
   - Success comes only from `ConfirmedUpdate`, which is set only after a `{ matchId, status: "LIVE" }` answer (`anUnexpectedAnswerIsNeverShownAsSuccess`).
   - Failures keep the last confirmed score as stale (`aFailureKeepsTheLastConfirmedScoreAndMarksItStale`).
@@ -161,4 +171,4 @@ stays hidden until URJA-App#98 lands.
   - add the hidden clock field to the score form;
   - decide on the push warning, since with #98 a live update pushes only when `notify` is true, and throttled.
 - **Server timestamp:** if the PM wants the server's own update time rather than the device's, `publishMatchUpdate` (or `getAdminMatches`, URJA-App#97) should return `updatedAt`.
-- **A manual pass on a phone and on Desktop** against the emulator (How to test, step 3) before merge.
+- **A by-hand pass on an Android phone** (How to test, step 3) is still worth doing. Desktop is covered by `MatchPanelUiTest`, and the panel is the same shared code on Android.
