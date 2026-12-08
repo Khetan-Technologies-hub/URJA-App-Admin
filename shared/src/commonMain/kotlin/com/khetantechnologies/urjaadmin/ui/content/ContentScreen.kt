@@ -75,6 +75,7 @@ fun ContentScreen(
             val kind = CatalogKind.forPage(open)
             when {
                 open == ContentPage.ROLES && roles != null -> RolesScreen(roles, session, desktop)
+                open == ContentPage.SCORING && catalog != null -> ScoringScreen(catalog)
                 kind != null && catalog != null -> CatalogScreen(kind, catalog, desktop, location)
                 else -> EmptyState(message = LocalizationRegistry.t(Strings.section_placeholder, LocalizationRegistry.t(open.titleKey)))
             }

@@ -8,6 +8,10 @@ import com.khetantechnologies.urjaadmin.data.callAdmin
 import com.khetantechnologies.urjaadmin.data.stringOrNull
 import com.khetantechnologies.urjaadmin.data.unexpectedAnswer
 import com.khetantechnologies.urjaadmin.model.AdminPlatform
+import com.khetantechnologies.urjaadmin.scoring.ScoringBlockReason
+import com.khetantechnologies.urjaadmin.scoring.ScoringDefinition
+import com.khetantechnologies.urjaadmin.scoring.ScoringProblem
+import com.khetantechnologies.urjaadmin.scoring.ScoringRules
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -79,6 +83,8 @@ data class CatalogState(
     val saveServerMessage: String? = null,
     /** The field the server named in an `invalid-argument` refusal, e.g. `players[2].name`. */
     val saveServerField: String? = null,
+    /** The server's `details.reason`, e.g. `SPORT_LIVE` (#19). */
+    val saveServerReason: String? = null,
 ) {
     val loaded: Boolean get() = updatedMillis != null
     val stale: Boolean get() = loaded && loadError != null
@@ -87,6 +93,15 @@ data class CatalogState(
     fun find(kind: CatalogKind, id: String): CatalogRecord? = of(kind).firstOrNull { it.id == id }
     /** Known IDs of every kind, for link checks. */
     val knownIds: Map<CatalogKind, Set<String>> get() = records.mapValues { (_, list) -> list.map { it.id }.toSet() }
+}
+
+/** What one [CatalogStore.saveScoring] did. */
+sealed interface ScoringSaveOutcome {
+    data class Saved(val save: ConfirmedSave) : ScoringSaveOutcome
+    data class Blocked(val problems: List<ScoringProblem>) : ScoringSaveOutcome
+    /** [reason] is the server's scoring reason when it gave one, such as [ScoringBlockReason.SPORT_LIVE]. */
+    data class Failed(val error: AdminCallError, val reason: ScoringBlockReason?) : ScoringSaveOutcome
+    data object Ignored : ScoringSaveOutcome
 }
 
 /** What one [CatalogStore.save] did. */
@@ -144,7 +159,7 @@ class CatalogStore @OptIn(ExperimentalTime::class) constructor(
         if (problems.isNotEmpty()) return SaveOutcome.Blocked(problems)
         if (!saveLock.tryLock()) return SaveOutcome.Ignored
         val outcome = try {
-            _state.update { it.copy(saving = kind to id, saveError = null, saveServerMessage = null, saveServerField = null) }
+            _state.update { it.copy(saving = kind to id, saveError = null, saveServerMessage = null, saveServerField = null, saveServerReason = null) }
             val result = try {
                 repository.upsert(kind, id, CatalogForm.payload(kind, raw, original), platform)
             } catch (cancellation: CancellationException) {
@@ -154,7 +169,13 @@ class CatalogStore @OptIn(ExperimentalTime::class) constructor(
                 val call = failure as? AdminCallException
                 val error = failure.reason()
                 _state.update {
-                    it.copy(saving = null, saveError = error, saveServerMessage = call?.serverMessage, saveServerField = call?.field)
+                    it.copy(
+                        saving = null,
+                        saveError = error,
+                        saveServerMessage = call?.serverMessage,
+                        saveServerField = call?.field,
+                        saveServerReason = call?.serverReason,
+                    )
                 }
                 return SaveOutcome.Failed(error)
             }
@@ -169,7 +190,41 @@ class CatalogStore @OptIn(ExperimentalTime::class) constructor(
     }
 
     fun dismissSaveResult() {
-        _state.update { it.copy(saveError = null, saveServerMessage = null, saveServerField = null, lastSaved = null) }
+        _state.update { it.copy(saveError = null, saveServerMessage = null, saveServerField = null, saveServerReason = null, lastSaved = null) }
+    }
+
+    /**
+     * Saves a sport's scoring definition (ticket #19). It's validated with [ScoringRules] first and
+     * sent alone (`{ id, scoring }`), so no other sport field changes. Success only from the server.
+     */
+    @Throws(CancellationException::class)
+    suspend fun saveScoring(sportId: String, definition: ScoringDefinition): ScoringSaveOutcome {
+        val problems = ScoringRules.validate(definition)
+        if (problems.isNotEmpty()) return ScoringSaveOutcome.Blocked(problems)
+        if (!saveLock.tryLock()) return ScoringSaveOutcome.Ignored
+        val outcome = try {
+            _state.update { it.copy(saving = CatalogKind.SPORTS to sportId, saveError = null, saveServerMessage = null, saveServerField = null, saveServerReason = null) }
+            val result = try {
+                repository.upsert(CatalogKind.SPORTS, sportId, mapOf("scoring" to definition.toJson()), platform)
+            } catch (cancellation: CancellationException) {
+                _state.update { it.copy(saving = null) }
+                throw cancellation
+            } catch (failure: Exception) {
+                val call = failure as? AdminCallException
+                val error = failure.reason()
+                _state.update {
+                    it.copy(saving = null, saveError = error, saveServerMessage = call?.serverMessage, saveServerField = call?.field, saveServerReason = call?.serverReason)
+                }
+                return ScoringSaveOutcome.Failed(error, ScoringBlockReason.fromServer(call?.serverReason))
+            }
+            val confirmed = ConfirmedSave(CatalogKind.SPORTS, result.id, result.created, result.changed, nowMillis())
+            _state.update { it.copy(saving = null, lastSaved = confirmed) }
+            ScoringSaveOutcome.Saved(confirmed)
+        } finally {
+            saveLock.unlock()
+        }
+        refresh()
+        return outcome
     }
 
     private fun Exception.reason(): AdminCallError = (this as? AdminCallException)?.reason ?: AdminCallError.UNKNOWN

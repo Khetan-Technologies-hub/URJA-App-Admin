@@ -48,6 +48,8 @@ fun hasAdminAccess(role: AdminRole?): Boolean = visibleSections(role).isNotEmpty
 /** Pages inside the Content section, in the order they're listed. */
 enum class ContentPage(val titleKey: String, val bodyKey: String) {
     SPORTS(Strings.catalog_sports, Strings.catalog_sports_body),
+    /** Each sport's counters, score buttons and score text (#19). */
+    SCORING(Strings.scoring_title, Strings.scoring_body),
     EVENTS(Strings.catalog_events, Strings.catalog_events_body),
     COLLEGES(Strings.catalog_colleges, Strings.catalog_colleges_body),
     TEAMS(Strings.catalog_teams, Strings.catalog_teams_body),

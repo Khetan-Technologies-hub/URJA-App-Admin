@@ -22,6 +22,10 @@ data class CatalogRecord(val id: String, val data: JsonObject) {
     val published: Boolean get() = bool("published") == true
     val isSample: Boolean get() = bool("isSample") == true
     fun text(key: String): String? = string(key)
+
+    /** A sport's scoring definition (#19), or `null` when it isn't set up. */
+    val scoring: com.khetantechnologies.urjaadmin.scoring.ScoringDefinition?
+        get() = com.khetantechnologies.urjaadmin.scoring.ScoringDefinition.fromJson(data["scoring"])
 }
 
 /** Why a field's value can't be sent. Each reason has one message; [args] fill it in. */
