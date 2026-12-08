@@ -135,13 +135,17 @@ replace the temporary "Preview as" role menu from #4.
 
 ## Acceptance criteria
 
-- [ ] **Sign-in, session restore and sign-out work on Android, iOS and Desktop.** **Partly met.**
-  - The shared flow (sign-in, restore, sign-out) is verified against the Auth emulator.
-  - Desktop OAuth mechanics are verified with a simulated browser, and the Windows credential store with a real round trip.
-  - The Android APK builds.
-  - Real Google sign-in has **not** been run on any platform, because no Firebase API key or OAuth client IDs are configured yet.
-  - iOS is code-complete but **not built or tested**: this machine is Windows, and the iOS build needs macOS/Xcode.
-- [x] **An account with `organizer: true` reaches the match sections; an account without any claim sees access denied.** Met: `AdminClaimsTest`, `AuthRepositoryTest` and the emulator test.
+- [ ] **Sign-in, session restore and sign-out work on Android, iOS and Desktop.** **Met on Android and Desktop; iOS not tested.**
+  - **Android, on real devices against production `urja-sports-fest` (8 Dec):** Samsung Galaxy A15 phone (bottom bar) and Lenovo TB336ZU tablet (navigation rail).
+    - Credential Manager sign-in with the owner account reached all five sections, and the account menu showed **Role: Owner**.
+    - After a force-stop, the app relaunched straight into the sections (session restored).
+    - The stored session is ciphertext only; no token, email or claim is in plain text.
+    - Sign-out (with confirmation) emptied the store, and a relaunch showed the sign-in card.
+    - No crashes or app errors in logcat on either device.
+  - **Desktop, on Windows against production:** browser sign-in reached the Owner sections, and the session was saved to Windows Credential Manager.
+  - **Shared flow:** also verified against the Auth emulator. The Desktop OAuth mechanics are covered by a simulated-browser test.
+  - **iOS:** code-complete but **not built or tested**. This machine is Windows, and the iOS build needs macOS/Xcode.
+- [x] **An account with `organizer: true` reaches the match sections; an account without any claim sees access denied.** Met: `AdminClaimsTest`, `AuthRepositoryTest` and the emulator test. In production, the bootstrapped owner (`role: owner`, `organizer: true`) reached all sections on Android and Desktop. Access denied for a real no-claim account was checked only on the emulator, to avoid creating extra production accounts.
 - [x] **Role-to-section rules live in `sharedLogic` and are unit-tested.** Met: `resolveAdminRole`, `visibleSections`, `canAccess` and `hasAdminAccess` in `sharedLogic`, with tests.
 - [x] **No client secret, service-account key or token is committed; Firebase settings come from `FirebaseFunctionsConfig`.** Met.
   - Every value comes from `local.properties`, the environment or `Secrets.xcconfig`, which are git-ignored; only `.example` files with empty values are committed.
@@ -161,6 +165,9 @@ replace the temporary "Preview as" role menu from #4.
 - **The Android `allowBackup` setting is now `false`.** The Keystore key can't be restored on another device anyway.
 
 ## Open questions / follow-ups
+
+- **First owner bootstrapped (8 Dec):** `khetantechnologies@gmail.com` was made owner in production with `bootstrap-owner.mjs`. Further roles go through `setAdminRole`, which needs the #95 Functions deployed.
+- **UI polish:** on the tablet's navigation rail, the "Announcements" label fills the rail's full width. Consider a shorter label or a wider rail.
 
 - **Settings needed** before real sign-in can be tested:
   - Firebase Web API key;
