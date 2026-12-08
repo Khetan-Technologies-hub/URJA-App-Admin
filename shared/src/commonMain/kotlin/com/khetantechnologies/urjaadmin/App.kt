@@ -7,12 +7,12 @@ import com.khetantechnologies.urjaadmin.ui.theme.UrjaAdminTheme
 
 /**
  * Shared root for Android, iOS and Desktop. Each shell builds [AdminServices] with its platform
- * sign-in and secure store. [browserSignIn] is `true` on Desktop, where sign-in finishes in the
- * system browser.
+ * sign-in and secure store. [desktop] is `true` for the Desktop app: sign-in finishes in the system
+ * browser, and navigation follows window width instead of device orientation.
  */
 @Composable
-fun App(services: AdminServices, browserSignIn: Boolean = false) {
+fun App(services: AdminServices, desktop: Boolean = false) {
     UrjaAdminTheme {
-        AuthGate(services.auth, browserSignIn)
+        AuthGate(services.auth, desktop)
     }
 }

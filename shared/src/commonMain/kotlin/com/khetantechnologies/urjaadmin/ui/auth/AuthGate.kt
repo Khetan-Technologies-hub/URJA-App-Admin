@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
  * signing out and in as someone else starts from clean per-session UI state.
  */
 @Composable
-fun AuthGate(auth: AuthRepository, browserSignIn: Boolean) {
+fun AuthGate(auth: AuthRepository, desktop: Boolean) {
     val state by auth.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var signInJob by remember { mutableStateOf<Job?>(null) }
@@ -51,7 +51,7 @@ fun AuthGate(auth: AuthRepository, browserSignIn: Boolean) {
         AuthState.SigningIn, is AuthState.SignedOut -> SignInScreen(
             signingIn = current == AuthState.SigningIn,
             error = (current as? AuthState.SignedOut)?.error,
-            browserFlow = browserSignIn,
+            browserFlow = desktop,
             onSignIn = signIn,
             onCancel = { signInJob?.cancel() },
         )
@@ -63,7 +63,7 @@ fun AuthGate(auth: AuthRepository, browserSignIn: Boolean) {
             onSignOut = signOut,
         )
         is AuthState.SignedIn -> key(current.session.userId) {
-            AppShell(session = current.session, stale = current.stale, onSignOut = signOut)
+            AppShell(session = current.session, stale = current.stale, onSignOut = signOut, desktop = desktop)
         }
     }
 }

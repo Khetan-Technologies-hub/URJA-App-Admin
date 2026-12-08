@@ -29,7 +29,7 @@ fun main() {
             resizable = true,
         ) {
             window.minimumSize = Dimension(MIN_WIDTH_PX, MIN_HEIGHT_PX)
-            App(services, browserSignIn = true)
+            App(services, desktop = true)
         }
     }
 }

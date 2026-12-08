@@ -104,11 +104,21 @@ is only for secondary metadata.
 
 ## Layout and navigation
 
-| Window width | Class | Navigation |
+Navigation is chosen by `navLayoutFor` in `ui/shell/Navigation.kt`:
+
+| Device | Portrait (height ≥ width) | Landscape |
 |---|---|---|
-| < 600 dp | Compact (phone) | Bottom bar, icon + label, max 5 items |
-| 600–1023 dp | Medium (tablet, narrow desktop) | Navigation rail, icon + label |
-| ≥ 1024 dp | Expanded (desktop) | 240 dp sidebar with era stripe, app name and role |
+| Phone or tablet (touch) | **Bottom bar**: icon + label, max 5 items, each sharing the full width | **Rail**: the items share the full rail height |
+
+| Desktop window width | Class | Navigation |
+|---|---|---|
+| < 600 dp | Compact | Bottom bar |
+| 600–1023 dp | Medium | Rail |
+| ≥ 1024 dp | Expanded | 240 dp sidebar with era stripe, app name and role |
+
+The rail is `railWidth` (104 dp) wide, enough for "Announcements" on one line at 12 sp. At larger
+font scales it grows to fit the longest label, up to the sidebar width; past that, labels ellipsize
+and the full text stays in semantics. Labels never wrap to a second line.
 
 Desktop window: default 1280 × 800, minimum **360 × 600**; resizing reflows through the classes
 above rather than stretching a phone layout. Phone: respects safe areas and system insets.

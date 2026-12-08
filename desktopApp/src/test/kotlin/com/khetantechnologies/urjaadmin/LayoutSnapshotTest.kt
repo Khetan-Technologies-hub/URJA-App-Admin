@@ -47,10 +47,14 @@ class LayoutSnapshotTest {
     fun shellAtEveryWidthClass() {
         snapshot("shell-phone", 390, 844) { Shell(AdminRole.OWNER) }
         snapshot("shell-phone-font2x", 390, 844, fontScale = 2f) { Shell(AdminRole.OWNER) }
-        snapshot("shell-tablet", 800, 1000) { Shell(AdminRole.OWNER) }
-        snapshot("shell-desktop", 1280, 800) { Shell(AdminRole.OWNER) }
-        snapshot("shell-desktop-min", 360, 600) { Shell(AdminRole.OWNER) }
-        snapshot("shell-scorer", 1280, 800) { Shell(AdminRole.SCORER) }
+        snapshot("shell-phone-landscape", 844, 390) { Shell(AdminRole.OWNER) }
+        snapshot("shell-tablet-portrait", 800, 1280) { Shell(AdminRole.OWNER) }
+        snapshot("shell-tablet-landscape", 1280, 800) { Shell(AdminRole.OWNER) }
+        snapshot("shell-tablet-landscape-font2x", 1280, 800, fontScale = 2f) { Shell(AdminRole.OWNER) }
+        snapshot("shell-desktop", 1280, 800) { Shell(AdminRole.OWNER, desktop = true) }
+        snapshot("shell-desktop-medium", 800, 1000) { Shell(AdminRole.OWNER, desktop = true) }
+        snapshot("shell-desktop-min", 360, 600) { Shell(AdminRole.OWNER, desktop = true) }
+        snapshot("shell-scorer", 1280, 800) { Shell(AdminRole.SCORER, desktop = true) }
         snapshot("shell-organiser-offline", 390, 844) { Shell(AdminRole.ORGANISER, stale = true) }
     }
 
@@ -69,8 +73,8 @@ class LayoutSnapshotTest {
     }
 
     @Composable
-    private fun Shell(role: AdminRole, stale: Boolean = false) = Themed {
-        AppShell(UserSession("u", "asha@example.com", "Asha Rao", role), stale = stale)
+    private fun Shell(role: AdminRole, stale: Boolean = false, desktop: Boolean = false) = Themed {
+        AppShell(UserSession("u", "asha@example.com", "Asha Rao", role), stale = stale, desktop = desktop)
     }
 
     @Composable

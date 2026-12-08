@@ -47,14 +47,15 @@ import com.khetantechnologies.urjaadmin.ui.theme.WindowWidthClass
 import com.khetantechnologies.urjaadmin.ui.theme.widthClassFor
 
 /**
- * Adaptive frame around every screen: bottom bar on phones, rail on medium widths, sidebar on
- * desktop. Sections come from [visibleSections] for the current role.
+ * Adaptive frame around every screen. [navLayoutFor] picks the navigation: on phones and tablets a
+ * bottom bar in portrait and a rail in landscape; on [desktop] windows a bottom bar, rail or sidebar
+ * by width. Sections come from [visibleSections] for the current role.
  *
  * The role comes from the signed-in account's claims ([UserSession.role]). [stale] means the role
  * was read from a cached token while offline.
  */
 @Composable
-fun AppShell(session: UserSession, stale: Boolean = false, onSignOut: () -> Unit = {}) {
+fun AppShell(session: UserSession, stale: Boolean = false, onSignOut: () -> Unit = {}, desktop: Boolean = false) {
     val role = session.role
     val sections = visibleSections(role)
     var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -67,25 +68,26 @@ fun AppShell(session: UserSession, stale: Boolean = false, onSignOut: () -> Unit
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val widthClass = widthClassFor(maxWidth, UrjaTheme.sizes)
+        val navLayout = navLayoutFor(maxWidth, maxHeight, desktop, UrjaTheme.sizes)
         CompositionLocalProvider(LocalWindowWidthClass provides widthClass) {
             Scaffold(
                 containerColor = UrjaTheme.colors.background,
                 contentColor = UrjaTheme.colors.textPrimary,
                 bottomBar = {
-                    if (widthClass == WindowWidthClass.COMPACT && sections.isNotEmpty()) {
+                    if (navLayout == NavLayout.BOTTOM_BAR && sections.isNotEmpty()) {
                         BottomBar(sections, selected.takeUnless { showGallery }, select)
                     }
                 },
             ) { padding ->
                 Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
                     if (sections.isNotEmpty()) {
-                        when (widthClass) {
-                            WindowWidthClass.EXPANDED -> Sidebar(sections, selected.takeUnless { showGallery }, role, select)
-                            WindowWidthClass.MEDIUM -> {
+                        when (navLayout) {
+                            NavLayout.SIDEBAR -> Sidebar(sections, selected.takeUnless { showGallery }, role, select)
+                            NavLayout.RAIL -> {
                                 Rail(sections, selected.takeUnless { showGallery }, select)
                                 VerticalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
                             }
-                            WindowWidthClass.COMPACT -> Unit
+                            NavLayout.BOTTOM_BAR -> Unit
                         }
                     }
                     Column(Modifier.weight(1f).fillMaxHeight()) {

@@ -162,12 +162,16 @@ replace the temporary "Preview as" role menu from #4.
 - **Desktop settings are compiled into a generated resource at build time.** Google treats a Desktop OAuth client secret as non-confidential, but it is still kept out of the repository.
 - **The sign-in button uses the account icon, not the Google "G" mark**, because `material-icons-core` has no Google logo. Noted in `docs/design-system.md`.
 - **Firebase SDK on Android, for other features only** (developer decision, after the PR opened). The `google-services` plugin and the Firebase BoM are set up. The plugin is applied only when the git-ignored `androidApp/google-services.json` is present, so clones without it still build. No Firebase product library is added yet, and sign-in stays on the REST core.
+- **Tablet navigation follows orientation** (developer request, 8 Dec).
+  - Phones and tablets use a bottom bar in portrait and a rail in landscape. The rail's items share its full height.
+  - Desktop windows still choose by width.
+  - The rail is 104 dp and grows with the font size, so "Announcements" no longer overflows.
+  - Covered by `NavLayoutTest` and new snapshots, and checked on the Lenovo tablet in both orientations: the selection survives rotation.
 - **The Android `allowBackup` setting is now `false`.** The Keystore key can't be restored on another device anyway.
 
 ## Open questions / follow-ups
 
 - **First owner bootstrapped (8 Dec):** `khetantechnologies@gmail.com` was made owner in production with `bootstrap-owner.mjs`. Further roles go through `setAdminRole`, which needs the #95 Functions deployed.
-- **UI polish:** on the tablet's navigation rail, the "Announcements" label fills the rail's full width. Consider a shorter label or a wider rail.
 
 - **Settings needed** before real sign-in can be tested:
   - Firebase Web API key;
