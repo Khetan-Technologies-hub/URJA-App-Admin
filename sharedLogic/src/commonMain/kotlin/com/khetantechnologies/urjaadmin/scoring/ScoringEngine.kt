@@ -46,6 +46,40 @@ object ScoringEngine {
             if (match.groupValues[2] == "overs") oversFromBalls(value) else value.toString()
         }
 
+    /**
+     * Reads counters back from a score [text] built with [template], e.g. "164/4 (18.2)" →
+     * runs 164, wickets 4, balls 110. Used to resume a live match (#21). `null` when the text
+     * doesn't follow the template, or a counter appears twice with different values.
+     */
+    fun parse(template: String, text: String): Map<String, Int>? {
+        val keys = mutableListOf<Pair<String, Boolean>>()
+        val pattern = StringBuilder("^")
+        var last = 0
+        ScoringRules.PLACEHOLDER.findAll(template).forEach { match ->
+            pattern.append(Regex.escape(template.substring(last, match.range.first)))
+            val overs = match.groupValues[2] == "overs"
+            pattern.append(if (overs) """(\d+)\.([0-5])""" else """(\d+)""")
+            keys += match.groupValues[1] to overs
+            last = match.range.last + 1
+        }
+        pattern.append(Regex.escape(template.substring(last))).append("$")
+        val found = Regex(pattern.toString()).matchEntire(text.trim()) ?: return null
+        val values = mutableMapOf<String, Int>()
+        var group = 1
+        for ((key, overs) in keys) {
+            val value = if (overs) {
+                val whole = found.groupValues[group++].toIntOrNull() ?: return null
+                val balls = found.groupValues[group++].toInt()
+                whole * 6 + balls
+            } else {
+                found.groupValues[group++].toIntOrNull() ?: return null
+            }
+            if (values[key]?.let { it != value } == true) return null
+            values[key] = value
+        }
+        return values
+    }
+
     /** Presses [buttonId] for [side]. An unknown button changes nothing. */
     fun press(board: Scoreboard, side: Side, buttonId: String): Scoreboard {
         val button = board.definition.buttons.firstOrNull { it.id == buttonId } ?: return board

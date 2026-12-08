@@ -414,4 +414,11 @@ object Strings {
     const val scorers_saved_removed = "scorers_saved_removed"
     const val scorers_saved_unchanged = "scorers_saved_unchanged"
     const val scorers_no_sports = "scorers_no_sports"
+
+    // Scorer portal (ticket #21)
+    const val portal_unreadable_score = "portal_unreadable_score"
+    const val portal_start_from_zero = "portal_start_from_zero"
+    const val portal_undo = "portal_undo"
+    const val portal_pending = "portal_pending"
+    const val portal_shortcuts_hint = "portal_shortcuts_hint"
 }

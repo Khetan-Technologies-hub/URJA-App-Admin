@@ -217,6 +217,26 @@ Scorers are assigned per sport, not per match (URJA-App#114).
   - `sharedLogic/scorers` holds `ScorersRepository` (with `listScorers`), `validateAssignment`,
     `scorersOf` and `ScorersStore`: one change at a time, confirmed by the server, then a reload.
 
+## Scorer portal (ticket #21)
+
+When a match's sport has score buttons, opening the match shows the scoreboard (`ScoreboardPanel`,
+a side pane or a bottom sheet) instead of #7's free-text score form.
+
+- **Definitions:** `ScoringDefinitionsStore` loads them once per session through
+  `getScoringDefinitions` (URJA-App#141), which returns a scorer's own sports or every sport for
+  owners and organisers.
+- **Choosing the definition:** `scoringFor(match, sports)` picks it by `sportId`, or by the sport's
+  name while `getMatches` doesn't return `sportId`.
+- **The queue:** `ScorerBoardStore` (`sharedLogic/scoring`) applies each tap with `ScoringEngine` at
+  once and queues the resulting absolute scores. They are sent in order through
+  `publishLiveScore`, one at a time, so a retry can't double-count.
+  - A failure stops the queue and marks the last confirmed score stale; Retry resumes.
+  - Undo drops an unsent tap, or queues a correction for a sent one.
+  - A live match resumes from its current score by parsing it with the template
+    (`ScoringEngine.parse`). If the score can't be read, taps wait until the scorer chooses to count
+    from 0.
+- **Desktop keys:** a button's shortcut scores for the first team, and Shift+key for the second.
+
 ## Required practices
 
 - Keep business decisions, validation, projections, and user-facing strings in `sharedLogic`.

@@ -403,6 +403,12 @@ object EnglishStrings {
         Strings.scorers_saved_removed to "{0} no longer scores {1} ({2}).",
         Strings.scorers_saved_unchanged to "Nothing changed for {0} ({1}).",
         Strings.scorers_no_sports to "Add sports on the Sports page first.",
+
+        Strings.portal_unreadable_score to "The live score ({0} – {1}) doesn't follow this sport's score text, so the board can't continue from it. Starting from 0 will replace it with the first tap.",
+        Strings.portal_start_from_zero to "Count from 0",
+        Strings.portal_undo to "Undo last",
+        Strings.portal_pending to "{0} waiting to send…",
+        Strings.portal_shortcuts_hint to "On a keyboard: a button's key scores for the first team, Shift + key for the second.",
     )
 
     fun get(key: String): String = strings[key] ?: key

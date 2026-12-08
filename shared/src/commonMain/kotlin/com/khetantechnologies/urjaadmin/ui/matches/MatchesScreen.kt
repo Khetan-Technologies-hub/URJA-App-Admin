@@ -70,6 +70,10 @@ import com.khetantechnologies.urjaadmin.matches.fixtureSports
 import com.khetantechnologies.urjaadmin.matches.groupFixtures
 import com.khetantechnologies.urjaadmin.matches.kickoffTimeLabel
 import com.khetantechnologies.urjaadmin.matches.visibleTo
+import com.khetantechnologies.urjaadmin.scoring.DefinitionsState
+import com.khetantechnologies.urjaadmin.scoring.ScorerBoardStore
+import com.khetantechnologies.urjaadmin.scoring.ScoringDefinitionsStore
+import com.khetantechnologies.urjaadmin.scoring.scoringFor
 import com.khetantechnologies.urjaadmin.model.AdminMatch
 import com.khetantechnologies.urjaadmin.model.MatchStatus
 import com.khetantechnologies.urjaadmin.model.UserSession
@@ -98,6 +102,8 @@ fun MatchesScreen(
     session: UserSession,
     desktop: Boolean,
     updates: MatchUpdateRepository? = null,
+    /** Score buttons per sport (#21); with them, a match of a set-up sport opens the scoreboard. */
+    definitions: ScoringDefinitionsStore? = null,
 ) {
     val state by store.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -119,6 +125,19 @@ fun MatchesScreen(
     // panel never cancels an update the server may already be applying.
     val updateStore = remember(selected?.id, updates) {
         if (selected != null && updates != null) MatchUpdateStore(updates, onConfirmed = { store.refresh() }) else null
+    }
+    LaunchedEffect(definitions) { definitions?.load() }
+    val definitionsState = definitions?.state?.collectAsState()?.value
+    // The scorer portal (#21) for a match whose sport has score buttons; otherwise #7's panel.
+    val scoring = (definitionsState as? DefinitionsState.Loaded)?.let { loaded ->
+        selected?.let { scoringFor(it, loaded.sports)?.definition }
+    }
+    val boardStore = remember(selected?.id, scoring, updates) {
+        if (selected != null && scoring != null && updates != null) {
+            ScorerBoardStore(selected, scoring, updates, onConfirmed = { scope.launch { store.refresh() } })
+        } else {
+            null
+        }
     }
     val openMatch: ((String) -> Unit)? = if (updates != null) { id -> selectedId = id } else null
     val wide = UrjaTheme.widthClass == WindowWidthClass.EXPANDED
@@ -153,7 +172,16 @@ fun MatchesScreen(
                 if (desktop) body() else PullToRefresh(state.refreshing && state.hasLoaded, refresh, body)
             }
         }
-        if (wide && selected != null && updateStore != null) {
+        if (wide && selected != null && boardStore != null) {
+            VerticalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
+            ScoreboardPanel(
+                match = selected,
+                store = boardStore,
+                scope = scope,
+                onClose = { selectedId = null },
+                modifier = Modifier.width(UrjaTheme.sizes.matchPanelWidth).fillMaxHeight().background(UrjaTheme.colors.surface),
+            )
+        } else if (wide && selected != null && updateStore != null) {
             VerticalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
             MatchPanelHost(
                 match = selected,
@@ -166,7 +194,9 @@ fun MatchesScreen(
             )
         }
     }
-    if (!wide && selected != null && updateStore != null) {
+    if (!wide && selected != null && boardStore != null) {
+        ScoreboardSheet(selected, boardStore, scope, onClose = { selectedId = null })
+    } else if (!wide && selected != null && updateStore != null) {
         MatchSheet(selected, session, updateStore, state.lastUpdatedMillis, scope, onClose = { selectedId = null })
     }
 }
