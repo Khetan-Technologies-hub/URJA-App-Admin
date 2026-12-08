@@ -51,7 +51,7 @@ Build each feature from a ticket that cites the relevant section of the specific
 callables and fields are not available until their backend tickets land in the URJA Users repo,
 which owns `functions/` and `firestore.rules`.
 
-Start match and live scores are built (ticket #7). Finalise, notifications and streaming are not built yet; add them
+Start match and live scores (ticket #7) and the roles and audit-log screen (ticket #18) are built. Finalise, notifications and streaming are not built yet; add them
 with their approved feature work. No credentials or privileged tokens belong in the app.
 
 ## Sign-in (ticket #5)
@@ -125,6 +125,29 @@ lives in `sharedLogic/matches`:
 
 `MatchUpdateEmulatorTest` (jvmTest, opt-in) runs start, a refused second start, a score update
 and the server's score limits against the Functions emulator; see its KDoc for the commands.
+
+## Roles and audit log (ticket #18)
+
+The Roles section is owner only (`visibleSections`), and `AuthGate` builds a `RolesStore` only
+for an owner. Everything except the screen lives in `sharedLogic/roles`:
+
+- `RolesRepository` (implemented by `CallableRolesRepository`, exposed as `AdminServices.roles`)
+  calls `listAdminUsers`, `setAdminRole` and `getAuditLog`. `listAdminUsers` comes from
+  URJA-App#136. A `setAdminRole` answer for any role other than the one asked for is never
+  treated as success.
+- `RoleRules.kt` is the shared rule: email present and valid (the server's own check), reason up
+  to 500 characters, owner only, and no self-demotion. It returns typed `RoleChangeBlockReason`s.
+- `RolesStore` is the use case: one change at a time, success only after the server confirms, then
+  it reloads the admin list and the first audit page. Failed loads keep the last list, marked stale.
+- `AuditFilter` filters by person, action and IST date range. The server pages the log without
+  filters, so the filter applies to the pages loaded so far; the screen says so.
+
+Admin writes send a `platform` for the audit log. Each shell passes its `AdminPlatform` to `App`
+(Android and Desktop by default from `desktop`, iOS explicitly in `MainViewController`).
+
+Shared across admin features in `sharedLogic/data`: `AdminCallError` / `AdminCallException`
+map callable failures to typed reasons (with the server's message and `details.field` when sent),
+`callAdmin` wraps `FirebaseCallableClient`, and `JsonFields.kt` reads callable answers.
 
 ## Required practices
 

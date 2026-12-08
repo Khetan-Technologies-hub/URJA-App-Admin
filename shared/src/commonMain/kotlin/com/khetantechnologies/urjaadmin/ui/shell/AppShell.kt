@@ -39,6 +39,8 @@ import com.khetantechnologies.urjaadmin.matches.MatchUpdateRepository
 import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.navigation.Section
 import com.khetantechnologies.urjaadmin.navigation.visibleSections
+import com.khetantechnologies.urjaadmin.roles.RolesStore
+import com.khetantechnologies.urjaadmin.ui.roles.RolesScreen
 import com.khetantechnologies.urjaadmin.ui.auth.AccountMenu
 import com.khetantechnologies.urjaadmin.ui.components.EmptyState
 import com.khetantechnologies.urjaadmin.ui.components.NoticeBanner
@@ -57,7 +59,8 @@ import com.khetantechnologies.urjaadmin.ui.theme.widthClassFor
  * The role comes from the signed-in account's claims ([UserSession.role]). [stale] means the role
  * was read from a cached token while offline. With [fixtures], the Matches section shows the
  * server fixture list (ticket #6); without it (previews, snapshot tests) it shows a placeholder.
- * With [matchUpdates], tapping a fixture opens its match actions (ticket #7).
+ * With [matchUpdates], tapping a fixture opens its match actions (ticket #7). With [roles], the
+ * Roles section shows admin accounts and the audit log (ticket #18).
  */
 @Composable
 fun AppShell(
@@ -67,6 +70,7 @@ fun AppShell(
     desktop: Boolean = false,
     fixtures: FixturesStore? = null,
     matchUpdates: MatchUpdateRepository? = null,
+    roles: RolesStore? = null,
 ) {
     val role = session.role
     val sections = visibleSections(role)
@@ -135,6 +139,8 @@ fun AppShell(
                                 )
                                 selected == Section.MATCHES && fixtures != null ->
                                     MatchesScreen(fixtures, session, desktop, matchUpdates)
+                                selected == Section.ROLES && roles != null ->
+                                    RolesScreen(roles, session, desktop)
                                 else -> EmptyState(
                                     message = LocalizationRegistry.t(
                                         Strings.section_placeholder,
