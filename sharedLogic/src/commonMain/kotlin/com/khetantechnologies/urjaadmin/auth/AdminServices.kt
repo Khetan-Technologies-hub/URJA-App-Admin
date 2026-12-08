@@ -2,6 +2,8 @@ package com.khetantechnologies.urjaadmin.auth
 
 import com.khetantechnologies.urjaadmin.config.FirebaseFunctionsConfig
 import com.khetantechnologies.urjaadmin.data.FirebaseCallableClient
+import com.khetantechnologies.urjaadmin.matches.CallableMatchRepository
+import com.khetantechnologies.urjaadmin.matches.MatchRepository
 import io.ktor.client.HttpClient
 
 /**
@@ -32,4 +34,7 @@ class AdminServices(
             onPermissionDenied = auth::refreshAfterPermissionDenied,
         )
     }
+
+    /** Fixtures from the server (ticket #6); every load fails as not configured without [config]. */
+    val matches: MatchRepository = CallableMatchRepository(callables)
 }

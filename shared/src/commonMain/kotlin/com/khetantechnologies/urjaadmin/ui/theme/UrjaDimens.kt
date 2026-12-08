@@ -40,6 +40,8 @@ data class UrjaSizes(
     val formMaxWidth: Dp = 720.dp,
     val dialogMaxWidth: Dp = 480.dp,
     val authCardMaxWidth: Dp = 400.dp,
+    /** Narrowest fixture card; wider windows fit more columns instead of stretching one. */
+    val fixtureCardMinWidth: Dp = 320.dp,
     val mediumBreakpoint: Dp = 600.dp,
     val expandedBreakpoint: Dp = 1024.dp,
 )

@@ -17,6 +17,8 @@ import com.khetantechnologies.urjaadmin.auth.AuthRepository
 import com.khetantechnologies.urjaadmin.auth.AuthState
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
+import com.khetantechnologies.urjaadmin.matches.FixturesStore
+import com.khetantechnologies.urjaadmin.matches.MatchRepository
 import com.khetantechnologies.urjaadmin.ui.components.LoadingState
 import com.khetantechnologies.urjaadmin.ui.shell.AppShell
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
@@ -29,7 +31,7 @@ import kotlinx.coroutines.launch
  * signing out and in as someone else starts from clean per-session UI state.
  */
 @Composable
-fun AuthGate(auth: AuthRepository, desktop: Boolean) {
+fun AuthGate(auth: AuthRepository, desktop: Boolean, matches: MatchRepository? = null) {
     val state by auth.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var signInJob by remember { mutableStateOf<Job?>(null) }
@@ -63,7 +65,15 @@ fun AuthGate(auth: AuthRepository, desktop: Boolean) {
             onSignOut = signOut,
         )
         is AuthState.SignedIn -> key(current.session.userId) {
-            AppShell(session = current.session, stale = current.stale, onSignOut = signOut, desktop = desktop)
+            // One fixture list per signed-in user, kept while switching sections.
+            val fixtures = remember { matches?.let(::FixturesStore) }
+            AppShell(
+                session = current.session,
+                stale = current.stale,
+                onSignOut = signOut,
+                desktop = desktop,
+                fixtures = fixtures,
+            )
         }
     }
 }

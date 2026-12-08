@@ -8,6 +8,13 @@ import androidx.compose.ui.Modifier
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
 import androidx.compose.ui.unit.Density
 import com.khetantechnologies.urjaadmin.auth.SignInError
+import com.khetantechnologies.urjaadmin.matches.FixturesStore
+import com.khetantechnologies.urjaadmin.matches.MatchLoadError
+import com.khetantechnologies.urjaadmin.matches.MatchLoadException
+import com.khetantechnologies.urjaadmin.matches.MatchRepository
+import com.khetantechnologies.urjaadmin.model.AdminMatch
+import com.khetantechnologies.urjaadmin.model.MatchStatus
+import kotlinx.coroutines.runBlocking
 import com.khetantechnologies.urjaadmin.model.AdminRole
 import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.ui.auth.AccessDeniedScreen
@@ -75,6 +82,63 @@ class LayoutSnapshotTest {
     @Composable
     private fun Shell(role: AdminRole, stale: Boolean = false, desktop: Boolean = false) = Themed {
         AppShell(UserSession("u", "asha@example.com", "Asha Rao", role), stale = stale, desktop = desktop)
+    }
+
+    @Test
+    fun fixtureList() {
+        snapshot("fixtures-phone", 390, 1400) { Fixtures(loadedStore(), desktop = false) }
+        snapshot("fixtures-phone-font2x", 390, 1800, fontScale = 2f) { Fixtures(loadedStore(), desktop = false) }
+        snapshot("fixtures-phone-stale", 390, 1000) { Fixtures(loadedStore(failAfter = true), desktop = false) }
+        snapshot("fixtures-desktop", 1280, 900) { Fixtures(loadedStore(), desktop = true) }
+        snapshot("fixtures-desktop-medium", 800, 1000) { Fixtures(loadedStore(failAfter = true), desktop = true) }
+        snapshot("fixtures-desktop-error", 1280, 800) { Fixtures(failedStore(), desktop = true) }
+        snapshot("fixtures-desktop-empty", 1280, 800) { Fixtures(loadedStore(emptyList()), desktop = true) }
+    }
+
+    private val sampleFixtures = listOf(
+        AdminMatch("m1", "Football", "Quarter-Final 1", 1, "Day 1 · 12 Feb", "10:00 AM IST", venueName = "Main ground",
+            teamA = "North Campus College", teamAShort = "NCC", teamB = "River Valley College", teamBShort = "RVC",
+            scoreA = "2", scoreB = "2", status = MatchStatus.COMPLETED, officialWinner = "North Campus College"),
+        AdminMatch("m2", "Basketball", "Semi-Final", 1, "Day 1 · 12 Feb", "04:30 PM IST", venueName = "Court 2",
+            teamA = "Hillside Institute", teamAShort = "HIL", teamB = "Lakeview College", teamBShort = "LVC",
+            scoreA = "42", scoreB = "38", status = MatchStatus.LIVE, clockOrDetail = "Q3 · 04:12"),
+        AdminMatch("m3", "Kabaddi", "League", 1, "Day 1 · 12 Feb", "06:00 PM IST", venueName = "Indoor arena",
+            teamA = "Eastgate College", teamAShort = "EGC", teamB = "Sunrise Academy", teamBShort = "SRA"),
+        AdminMatch("m4", "Football", "Semi-Final 1", 2, "Day 2 · 13 Feb", "09:00 AM IST", venueName = "Main ground",
+            teamA = "North Campus College", teamAShort = "NCC", teamB = "Hillside Institute", teamBShort = "HIL"),
+        AdminMatch("m5", "Cricket", "Final", 2, "Day 2 · 13 Feb", "02:00 PM IST", venueName = "Cricket ground",
+            teamA = "Lakeview College", teamAShort = "LVC", teamB = "Sunrise Academy", teamBShort = "SRA"),
+    )
+
+    /** A store that has loaded [matches]; with [failAfter], a later refresh failed offline. */
+    private fun loadedStore(matches: List<AdminMatch> = sampleFixtures, failAfter: Boolean = false): FixturesStore {
+        var calls = 0
+        val store = FixturesStore(object : MatchRepository {
+            override suspend fun getMatches(): List<AdminMatch> =
+                if (calls++ == 0) matches else throw MatchLoadException(MatchLoadError.OFFLINE)
+        }, nowMillis = { 1_739_335_920_000 }) // 10:22 AM IST
+        runBlocking {
+            store.refresh()
+            if (failAfter) store.refresh()
+        }
+        return store
+    }
+
+    private fun failedStore(): FixturesStore {
+        val store = FixturesStore(object : MatchRepository {
+            override suspend fun getMatches(): List<AdminMatch> = throw MatchLoadException(MatchLoadError.DATA_PROBLEM)
+        })
+        runBlocking { store.refresh() }
+        return store
+    }
+
+    @Composable
+    private fun Fixtures(store: FixturesStore, desktop: Boolean) = Themed {
+        AppShell(
+            UserSession("u", "asha@example.com", "Asha Rao", AdminRole.ORGANISER),
+            desktop = desktop,
+            fixtures = store,
+        )
     }
 
     @Composable
