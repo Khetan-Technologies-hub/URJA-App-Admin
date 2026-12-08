@@ -41,7 +41,7 @@ class FirebaseCallableClient(
      */
     private val onPermissionDenied: suspend () -> Unit = {},
 ) {
-    @Throws(FirebaseCallableException::class)
+    @Throws(FirebaseCallableException::class, CancellationException::class)
     suspend fun call(functionName: String, data: JsonObject): JsonElement {
         val endpoint = try {
             config.endpoint(functionName)
