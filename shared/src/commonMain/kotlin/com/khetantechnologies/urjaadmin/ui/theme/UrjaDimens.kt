@@ -42,6 +42,8 @@ data class UrjaSizes(
     val authCardMaxWidth: Dp = 400.dp,
     /** Narrowest fixture card; wider windows fit more columns instead of stretching one. */
     val fixtureCardMinWidth: Dp = 320.dp,
+    /** Match actions side pane on wide Desktop windows (ticket #7). */
+    val matchPanelWidth: Dp = 400.dp,
     val mediumBreakpoint: Dp = 600.dp,
     val expandedBreakpoint: Dp = 1024.dp,
 )

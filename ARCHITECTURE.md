@@ -51,8 +51,8 @@ Build each feature from a ticket that cites the relevant section of the specific
 callables and fields are not available until their backend tickets land in the URJA Users repo,
 which owns `functions/` and `firestore.rules`.
 
-Match actions (start, score, finalise), notifications and streaming are not built yet; add them with their approved
-feature work. No credentials or privileged tokens belong in the app.
+Start match and live scores are built (ticket #7). Finalise, notifications and streaming are not built yet; add them
+with their approved feature work. No credentials or privileged tokens belong in the app.
 
 ## Sign-in (ticket #5)
 
@@ -98,6 +98,33 @@ The Matches section lists server fixtures. Everything except the screen lives in
   search, filter by sport, and limit scorers to their `scorerUids` once the server returns them.
 - Times are shown in IST (`IstTime`): from `kickoffAt` when the response has it, otherwise the
   server's `startTimeLabel`. Switch to `getAdminMatches` when URJA-App#97 lands.
+
+## Match actions (ticket #7)
+
+Start match and live score updates go through `publishMatchUpdate`. Everything except the panel
+lives in `sharedLogic/matches`:
+
+- `ScoreRules.kt` is the one rule the screen and the use case share: `validateStart` and
+  `validateScoreUpdate` return typed `StartBlockReason` / `ScoreBlockReason` values (score empty or
+  over 32 characters after trimming, match not UPCOMING / not LIVE, role cannot update matches).
+  Owner, Organiser and Scorer see the actions; the server still checks the `organizer` claim.
+- `MatchUpdateRepository` (implemented by `CallableMatchRepository`, exposed as
+  `AdminServices.matchUpdates`) sends `{ matchId, status: "LIVE" }` or
+  `{ matchId, status: "LIVE", scoreA, scoreB }` and accepts only the answer
+  `{ matchId, status: "LIVE" }`. Callable errors map to `MatchUpdateError`; an invalid transition
+  or score shows the server's own message.
+- `MatchUpdateStore` is the use case the scorer portal (#21) reuses. It validates first, sends one
+  request at a time (a call made while one is in flight returns `Ignored`), reports success only
+  after the server confirms, and keeps the last confirmed update visible, marked stale, after a
+  failure. A confirmed update refreshes the fixture list.
+- The server answers only `{ matchId, status }`, so the confirmed score is the exact value it
+  accepted and the time is when this device received the confirmation. `withConfirmed` overlays a
+  confirmed update on the fixture until a newer fixture list arrives.
+- Not yet: the clock/detail field and the `notify` flag wait for URJA-App#98; until throttling
+  ships the panel warns that every score update pushes to all users.
+
+`MatchUpdateEmulatorTest` (jvmTest, opt-in) runs start, a refused second start, a score update
+and the server's score limits against the Functions emulator; see its KDoc for the commands.
 
 ## Required practices
 

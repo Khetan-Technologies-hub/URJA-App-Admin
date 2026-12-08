@@ -12,6 +12,11 @@ import com.khetantechnologies.urjaadmin.matches.FixturesStore
 import com.khetantechnologies.urjaadmin.matches.MatchLoadError
 import com.khetantechnologies.urjaadmin.matches.MatchLoadException
 import com.khetantechnologies.urjaadmin.matches.MatchRepository
+import com.khetantechnologies.urjaadmin.matches.ConfirmedUpdate
+import com.khetantechnologies.urjaadmin.matches.MatchAction
+import com.khetantechnologies.urjaadmin.matches.MatchUpdateError
+import com.khetantechnologies.urjaadmin.matches.MatchUpdateState
+import com.khetantechnologies.urjaadmin.ui.matches.MatchPanel
 import com.khetantechnologies.urjaadmin.model.AdminMatch
 import com.khetantechnologies.urjaadmin.model.MatchStatus
 import kotlinx.coroutines.runBlocking
@@ -138,6 +143,35 @@ class LayoutSnapshotTest {
             UserSession("u", "asha@example.com", "Asha Rao", AdminRole.ORGANISER),
             desktop = desktop,
             fixtures = store,
+        )
+    }
+
+    @Test
+    fun matchPanel() {
+        val upcoming = sampleFixtures.first { it.id == "m3" }
+        val live = sampleFixtures.first { it.id == "m2" }
+        val confirmed = ConfirmedUpdate("m2", MatchAction.SCORE, MatchStatus.LIVE, "42", "38", 1_739_335_920_000)
+        val ok = MatchUpdateState(lastConfirmed = confirmed)
+        val stale = ok.copy(error = MatchUpdateError.INVALID_TRANSITION, serverMessage = "Cannot transition match from COMPLETED to LIVE.")
+        snapshot("match-panel-phone-upcoming", 390, 844) { Panel(upcoming, MatchUpdateState()) }
+        snapshot("match-panel-phone-live", 390, 1100) { Panel(live, ok) }
+        snapshot("match-panel-phone-live-font2x", 390, 2000, fontScale = 2f) { Panel(live, ok) }
+        snapshot("match-panel-phone-stale-error", 390, 1200) { Panel(live, stale) }
+        snapshot("match-panel-desktop-pane", 400, 900) { Panel(live, MatchUpdateState()) }
+        snapshot("match-panel-viewer", 390, 600) { Panel(live, MatchUpdateState(), AdminRole.VIEWER) }
+    }
+
+    @Composable
+    private fun Panel(match: AdminMatch, state: MatchUpdateState, role: AdminRole = AdminRole.SCORER) = Themed {
+        MatchPanel(
+            match = match,
+            role = role,
+            state = state,
+            onStart = {},
+            onPublishScore = { _, _ -> },
+            onEdit = {},
+            onClose = {},
+            modifier = Modifier.background(UrjaTheme.colors.surface),
         )
     }
 

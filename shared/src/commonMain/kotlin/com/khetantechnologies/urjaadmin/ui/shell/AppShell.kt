@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.matches.FixturesStore
+import com.khetantechnologies.urjaadmin.matches.MatchUpdateRepository
 import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.navigation.Section
 import com.khetantechnologies.urjaadmin.navigation.visibleSections
@@ -56,6 +57,7 @@ import com.khetantechnologies.urjaadmin.ui.theme.widthClassFor
  * The role comes from the signed-in account's claims ([UserSession.role]). [stale] means the role
  * was read from a cached token while offline. With [fixtures], the Matches section shows the
  * server fixture list (ticket #6); without it (previews, snapshot tests) it shows a placeholder.
+ * With [matchUpdates], tapping a fixture opens its match actions (ticket #7).
  */
 @Composable
 fun AppShell(
@@ -64,6 +66,7 @@ fun AppShell(
     onSignOut: () -> Unit = {},
     desktop: Boolean = false,
     fixtures: FixturesStore? = null,
+    matchUpdates: MatchUpdateRepository? = null,
 ) {
     val role = session.role
     val sections = visibleSections(role)
@@ -131,7 +134,7 @@ fun AppShell(
                                     modifier = Modifier.align(Alignment.Center),
                                 )
                                 selected == Section.MATCHES && fixtures != null ->
-                                    MatchesScreen(fixtures, session, desktop)
+                                    MatchesScreen(fixtures, session, desktop, matchUpdates)
                                 else -> EmptyState(
                                     message = LocalizationRegistry.t(
                                         Strings.section_placeholder,
