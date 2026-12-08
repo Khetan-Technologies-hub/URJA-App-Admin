@@ -6,6 +6,15 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
+// Firebase SDK for Android features beyond sign-in (App Check, messaging, ...). Sign-in itself uses
+// the shared REST core. google-services.json is git-ignored: put it in androidApp/ locally, and the
+// plugin is only applied when it is there, so clones without it still build.
+if (file("google-services.json").exists()) {
+    apply(plugin = libs.plugins.googleServices.get().pluginId)
+} else {
+    logger.lifecycle("androidApp: google-services.json not found; Firebase SDK config is not applied")
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_11
@@ -25,6 +34,8 @@ dependencies {
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.playServicesAuth)
     implementation(libs.googleid)
+    // Add Firebase products here without versions (e.g. libs for App Check) when a feature needs them.
+    implementation(platform(libs.firebase.bom))
 
     implementation(libs.androidx.activity.compose)
 
