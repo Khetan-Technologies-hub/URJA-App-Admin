@@ -37,13 +37,26 @@ interface CatalogRepository {
     /** Creates or edits one record. [fields] holds only what to send besides `id` and `platform`. */
     @Throws(AdminCallException::class, CancellationException::class)
     suspend fun upsert(kind: CatalogKind, id: String, fields: Map<String, JsonElement>, platform: AdminPlatform): UpsertResult
+
+    /** Fest settings and content (#14, `listContent`). Defaults to none for fakes that don't need it. */
+    @Throws(AdminCallException::class, CancellationException::class)
+    suspend fun listContent(): Map<CatalogKind, List<CatalogRecord>> = emptyMap()
+
+    /**
+     * Records the caller as fact-checker of [contentVersion], the version they read
+     * (`factCheckContent`); returns the checker's uid. The server refuses a version that has
+     * changed since (`STALE`) and the last content editor (`SAME_PERSON`).
+     */
+    @Throws(AdminCallException::class, CancellationException::class)
+    suspend fun factCheck(kind: CatalogKind, id: String, contentVersion: Int, platform: AdminPlatform): String =
+        throw AdminCallException(AdminCallError.NOT_CONFIGURED)
 }
 
 class CallableCatalogRepository(private val callables: FirebaseCallableClient?) : CatalogRepository {
     @Throws(AdminCallException::class, CancellationException::class)
     override suspend fun listCatalog(): Map<CatalogKind, List<CatalogRecord>> {
         val answer = callables.callAdmin(LIST, JsonObject(emptyMap())) as? JsonObject ?: throw unexpectedAnswer(LIST)
-        return CatalogKind.entries.associateWith { kind ->
+        return CatalogKind.entries.filter { !it.isContent }.associateWith { kind ->
             val list = answer[kind.collection] as? JsonArray ?: throw unexpectedAnswer(LIST)
             list.map { element ->
                 val obj = element as? JsonObject ?: throw unexpectedAnswer(LIST)
@@ -63,14 +76,43 @@ class CallableCatalogRepository(private val callables: FirebaseCallableClient?) 
         return UpsertResult(confirmedId, created, changed)
     }
 
+    @Throws(AdminCallException::class, CancellationException::class)
+    override suspend fun listContent(): Map<CatalogKind, List<CatalogRecord>> {
+        val answer = callables.callAdmin(LIST_CONTENT, JsonObject(emptyMap())) as? JsonObject ?: throw unexpectedAnswer(LIST_CONTENT)
+        return CatalogKind.entries.filter { it.isContent }.associateWith { kind ->
+            val list = answer[kind.collection] as? JsonArray ?: throw unexpectedAnswer(LIST_CONTENT)
+            list.map { element ->
+                val obj = element as? JsonObject ?: throw unexpectedAnswer(LIST_CONTENT)
+                CatalogRecord(obj.stringOrNull("id") ?: throw unexpectedAnswer(LIST_CONTENT), obj)
+            }
+        }
+    }
+
+    @Throws(AdminCallException::class, CancellationException::class)
+    override suspend fun factCheck(kind: CatalogKind, id: String, contentVersion: Int, platform: AdminPlatform): String {
+        val data = JsonObject(
+            mapOf(
+                "collection" to JsonPrimitive(kind.collection),
+                "id" to JsonPrimitive(id),
+                "contentVersion" to JsonPrimitive(contentVersion),
+                "platform" to JsonPrimitive(platform.wireValue),
+            ),
+        )
+        val answer = callables.callAdmin(FACT_CHECK, data) as? JsonObject ?: throw unexpectedAnswer(FACT_CHECK)
+        if (answer.stringOrNull("id") != id) throw unexpectedAnswer(FACT_CHECK)
+        return answer.stringOrNull("factCheckedBy") ?: throw unexpectedAnswer(FACT_CHECK)
+    }
+
     private companion object {
         const val LIST = "listCatalog"
+        const val LIST_CONTENT = "listContent"
+        const val FACT_CHECK = "factCheckContent"
     }
 }
 
 /**
  * A save the server confirmed, and when this device received the answer. [requestedNew] is true
- * when the form was for a new record.
+ * when the form was for a new record; [factCheck] when it was a fact check (#14), not an edit.
  */
 data class ConfirmedSave(
     val kind: CatalogKind,
@@ -79,6 +121,7 @@ data class ConfirmedSave(
     val changed: Boolean,
     val atMillis: Long,
     val requestedNew: Boolean = false,
+    val factCheck: Boolean = false,
 ) {
     /**
      * The form was for a new record, but a record with this ID already existed (created by someone
@@ -93,6 +136,8 @@ data class CatalogState(
     val updatedMillis: Long? = null,
     val loading: Boolean = false,
     val loadError: AdminCallError? = null,
+    /** `listContent` failed while the catalogue loaded (e.g. the #106 backend isn't deployed). */
+    val contentLoadError: AdminCallError? = null,
     /** The record being saved; `null` when nothing is in flight. */
     val saving: Pair<CatalogKind, String>? = null,
     val lastSaved: ConfirmedSave? = null,
@@ -159,7 +204,20 @@ class CatalogStore @OptIn(ExperimentalTime::class) constructor(
                 _state.update { it.copy(loading = false, loadError = failure.reason()) }
                 return
             }
-            _state.update { it.copy(records = records, updatedMillis = nowMillis(), loading = false, loadError = null) }
+            // Content is listed separately, so the catalogue still works if it fails.
+            var contentError: AdminCallError? = null
+            val content = try {
+                repository.listContent()
+            } catch (cancellation: CancellationException) {
+                _state.update { it.copy(loading = false) }
+                throw cancellation
+            } catch (failure: Exception) {
+                contentError = failure.reason()
+                _state.value.records.filterKeys { it.isContent }
+            }
+            _state.update {
+                it.copy(records = records + content, updatedMillis = nowMillis(), loading = false, loadError = null, contentLoadError = contentError)
+            }
         } finally {
             loadLock.unlock()
         }
@@ -172,7 +230,7 @@ class CatalogStore @OptIn(ExperimentalTime::class) constructor(
     @Throws(CancellationException::class)
     suspend fun save(kind: CatalogKind, id: String, raw: Map<String, String>, original: Map<String, String>?): SaveOutcome {
         val known = _state.value.knownIds
-        val problems = CatalogForm.validate(kind, raw, known, id.takeIf { original == null })
+        val problems = CatalogForm.validate(kind, raw, known, id.takeIf { original == null }, existingId = id.takeIf { original != null })
         if (problems.isNotEmpty()) return SaveOutcome.Blocked(problems)
         return when (val sent = send(kind, id, CatalogForm.payload(kind, raw, original), requestedNew = original == null)) {
             is Sent.Confirmed -> SaveOutcome.Saved(sent.save)
@@ -200,6 +258,27 @@ class CatalogStore @OptIn(ExperimentalTime::class) constructor(
         }
     }
 
+    /**
+     * Marks [id] of [kind] fact-checked by the signed-in account (#14), for the `contentVersion` this
+     * device last loaded, so a checker never approves text they haven't seen. The server refuses a
+     * version that changed since (`STALE`) and the last content editor (`SAME_PERSON`). Reloads
+     * either way, so the record shows its checker or its newer version.
+     */
+    @Throws(CancellationException::class)
+    suspend fun factCheck(kind: CatalogKind, id: String): SaveOutcome {
+        val version = _state.value.find(kind, id)?.contentVersion
+            ?: return SaveOutcome.Failed(AdminCallError.UNKNOWN)
+        val sent = write(kind, id, refreshOnFailure = true) {
+            repository.factCheck(kind, id, version, platform)
+            ConfirmedSave(kind, id, created = false, changed = true, atMillis = nowMillis(), factCheck = true)
+        }
+        return when (sent) {
+            is Sent.Confirmed -> SaveOutcome.Saved(sent.save)
+            is Sent.Refused -> SaveOutcome.Failed(sent.error)
+            Sent.Busy -> SaveOutcome.Ignored
+        }
+    }
+
     /** What one [send] did. */
     private sealed interface Sent {
         data class Confirmed(val save: ConfirmedSave) : Sent
@@ -209,39 +288,48 @@ class CatalogStore @OptIn(ExperimentalTime::class) constructor(
     }
 
     /**
-     * The one write path for [save] and [saveScoring]: one save at a time, the server's refusal kept
+     * The write path for [save] and [saveScoring]: one save at a time, the server's refusal kept
      * in state, success only from the server's answer, then a reload of the catalogue.
      */
-    private suspend fun send(kind: CatalogKind, id: String, fields: Map<String, JsonElement>, requestedNew: Boolean): Sent {
+    private suspend fun send(kind: CatalogKind, id: String, fields: Map<String, JsonElement>, requestedNew: Boolean): Sent =
+        write(kind, id) {
+            val result = repository.upsert(kind, id, fields, platform)
+            ConfirmedSave(kind, result.id, result.created, result.changed, nowMillis(), requestedNew)
+        }
+
+    /**
+     * Runs one server write ([call] returns what the server confirmed). [refreshOnFailure] also
+     * reloads after a refusal, e.g. a stale fact check, so the newer version is on screen.
+     */
+    private suspend fun write(kind: CatalogKind, id: String, refreshOnFailure: Boolean = false, call: suspend () -> ConfirmedSave): Sent {
         if (!saveLock.tryLock()) return Sent.Busy
-        val sent = try {
+        val sent: Sent = try {
             _state.update { it.copy(saving = kind to id, saveError = null, saveServerMessage = null, saveServerField = null, saveServerReason = null) }
-            val result = try {
-                repository.upsert(kind, id, fields, platform)
+            try {
+                val confirmed = call()
+                _state.update { it.copy(saving = null, lastSaved = confirmed) }
+                Sent.Confirmed(confirmed)
             } catch (cancellation: CancellationException) {
                 _state.update { it.copy(saving = null) }
                 throw cancellation
             } catch (failure: Exception) {
-                val call = failure as? AdminCallException
+                val refusal = failure as? AdminCallException
                 val error = failure.reason()
                 _state.update {
                     it.copy(
                         saving = null,
                         saveError = error,
-                        saveServerMessage = call?.serverMessage,
-                        saveServerField = call?.field,
-                        saveServerReason = call?.serverReason,
+                        saveServerMessage = refusal?.serverMessage,
+                        saveServerField = refusal?.field,
+                        saveServerReason = refusal?.serverReason,
                     )
                 }
-                return Sent.Refused(error, call?.serverReason)
+                Sent.Refused(error, refusal?.serverReason)
             }
-            val confirmed = ConfirmedSave(kind, result.id, result.created, result.changed, nowMillis(), requestedNew)
-            _state.update { it.copy(saving = null, lastSaved = confirmed) }
-            Sent.Confirmed(confirmed)
         } finally {
             saveLock.unlock()
         }
-        refresh()
+        if (sent is Sent.Confirmed || refreshOnFailure) refresh()
         return sent
     }
 

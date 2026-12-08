@@ -56,6 +56,14 @@ enum class ContentPage(val titleKey: String, val bodyKey: String) {
     COLLEGES(Strings.catalog_colleges, Strings.catalog_colleges_body),
     TEAMS(Strings.catalog_teams, Strings.catalog_teams_body),
     VENUES(Strings.catalog_venues, Strings.catalog_venues_body),
+    /** Fest settings and editorial content (#14), each fact-checked by a second person. */
+    FEST_SETTINGS(Strings.content_fest_title, Strings.content_fest_body),
+    ERA_CONTENT(Strings.content_era_title, Strings.content_era_body),
+    HERITAGE(Strings.content_heritage_title, Strings.content_heritage_body),
+    LEGENDS(Strings.content_legends_title, Strings.content_legends_body),
+    PAST_EDITIONS(Strings.content_editions_title, Strings.content_editions_body),
+    MILESTONES(Strings.content_milestones_title, Strings.content_milestones_body),
+    CHAMPIONS(Strings.content_champions_title, Strings.content_champions_body),
     /** Owner only (§4.3): admin roles and the audit log (#18). */
     ROLES(Strings.section_roles, Strings.content_roles_body),
 }

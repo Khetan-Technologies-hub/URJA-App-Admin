@@ -210,7 +210,7 @@ class CatalogTest {
             ),
         )
         val all = repo.listCatalog()
-        assertEquals(CatalogKind.entries.toSet(), all.keys)
+        assertEquals(CatalogKind.entries.filter { !it.isContent }.toSet(), all.keys)
         val cricket = all.getValue(CatalogKind.SPORTS).single()
         assertTrue(cricket.isSample && cricket.published)
 
@@ -246,8 +246,8 @@ class CatalogTest {
         val saved = store.save(CatalogKind.SPORTS, "football", raw, original = null)
         assertEquals(SaveOutcome.Saved(ConfirmedSave(CatalogKind.SPORTS, "football", true, true, 9L, requestedNew = true)), saved)
         assertTrue(!(saved as SaveOutcome.Saved).save.mergedIntoExisting)
-        assertEquals(listOf("listCatalog", "upsertSport", "listCatalog"), sent.map { it.first })
-        assertEquals("ios", sent[1].second.getValue("platform").jsonPrimitive.content)
+        assertEquals(listOf("listCatalog", "upsertSport", "listCatalog"), sent.map { it.first }.filter { it != "listContent" })
+        assertEquals("ios", sent.first { it.first == "upsertSport" }.second.getValue("platform").jsonPrimitive.content)
 
         val refused = store.save(CatalogKind.SPORTS, "cricket", raw, original = CatalogForm.defaults(CatalogKind.SPORTS) + sport)
         assertEquals(SaveOutcome.Failed(AdminCallError.INVALID_INPUT), refused)
@@ -288,7 +288,7 @@ class CatalogTest {
         val outcome = store.save(CatalogKind.SPORTS, "cricket", CatalogForm.defaults(CatalogKind.SPORTS) + sport, original = null)
         assertIs<SaveOutcome.Blocked>(outcome)
         assertEquals(FieldBlockReason.DUPLICATE_ID, outcome.problems.single().reason)
-        assertEquals(listOf("listCatalog"), sent.map { it.first })
+        assertEquals(listOf("listCatalog"), sent.map { it.first }.filter { it != "listContent" })
         assertNull(store.state.value.lastSaved)
     }
 }

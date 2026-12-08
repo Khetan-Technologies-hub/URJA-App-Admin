@@ -86,7 +86,7 @@ fun ContentScreen(
                     LaunchedEffect(roles) { if (roles != null && roles.state.value.usersUpdatedMillis == null) roles.refreshUsers() }
                     ScorersScreen(scorers, catalog, session, admins.associate { it.uid to it.email })
                 }
-                kind != null && catalog != null -> CatalogScreen(kind, catalog, desktop, location)
+                kind != null && catalog != null -> CatalogScreen(kind, catalog, desktop, location, session.userId)
                 else -> EmptyState(message = LocalizationRegistry.t(Strings.section_placeholder, LocalizationRegistry.t(open.titleKey)))
             }
         }

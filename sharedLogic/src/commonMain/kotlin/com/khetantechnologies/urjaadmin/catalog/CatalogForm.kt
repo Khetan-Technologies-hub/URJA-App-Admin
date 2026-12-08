@@ -24,6 +24,13 @@ data class CatalogRecord(val id: String, val data: JsonObject) {
     val isSample: Boolean get() = bool("isSample") == true
     fun text(key: String): String? = string(key)
 
+    /** Who last changed the content, and who fact-checked it (uids; URJA-App#106). */
+    val contentEditedBy: String? get() = string("contentEditedBy")
+    val factCheckedBy: String? get() = string("factCheckedBy")
+
+    /** The content version `listContent` returned; a fact check is for this version (URJA-App#106). */
+    val contentVersion: Int? get() = (data["contentVersion"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull?.toInt()
+
     /** A sport's scoring definition (#19), or `null` when it isn't set up. */
     val scoring: com.khetantechnologies.urjaadmin.scoring.ScoringDefinition?
         get() = com.khetantechnologies.urjaadmin.scoring.ScoringDefinition.fromJson(data["scoring"])
@@ -48,7 +55,22 @@ enum class FieldBlockReason(val messageKey: String) {
     CLOSES_BEFORE_OPENS(Strings.catalog_block_closes_before_opens),
     BAD_ID(Strings.catalog_block_id),
     DUPLICATE_ID(Strings.catalog_block_duplicate_id),
+    /** Only certain IDs exist for this collection, e.g. `current` or the four eras (#14). */
+    NOT_AN_ALLOWED_ID(Strings.content_block_fixed_id),
+    BAD_DAY(Strings.content_block_day),
+    BAD_KEY_MOMENT(Strings.content_block_key_moment),
+    ENDS_BEFORE_START(Strings.content_block_end_before_start),
+    HERO_TEXT_WITH_MATCH(Strings.content_block_hero_text_with_match),
+    /** A fest day isn't the calendar day after the one before it. */
+    DAYS_NOT_CONSECUTIVE(Strings.content_block_days_gap),
+    /** A fest day falls outside the fest's start and end dates (IST). */
+    DAY_OUTSIDE_FEST(Strings.content_block_day_outside),
+    /** A past edition's year must equal its ID. */
+    YEAR_NOT_ID(Strings.content_block_year_id),
 }
+
+/** One parsed fest-day line. */
+data class DayLine(val dayNumber: Int, val date: String, val era: String)
 
 /** A problem with one field. [field] is the field key, or `id` for the record ID. */
 data class FieldProblem(val field: String, val reason: FieldBlockReason, val args: List<String> = emptyList())
@@ -101,6 +123,14 @@ object CatalogForm {
                 val role = (obj["role"] as? JsonPrimitive)?.contentOrNull
                 listOfNotNull(name, jersey?.toString() ?: if (role != null) "" else null, role).joinToString(" | ")
             }?.joinToString("\n").orEmpty()
+            FieldType.DAYS -> (value as? JsonArray)?.mapNotNull { day ->
+                val obj = day as? JsonObject ?: return@mapNotNull null
+                listOf("dayNumber", "date", "era").joinToString(" | ") { (obj[it] as? JsonPrimitive)?.contentOrNull.orEmpty() }
+            }?.joinToString("\n").orEmpty()
+            FieldType.KEY_MOMENTS -> (value as? JsonArray)?.mapNotNull { moment ->
+                val obj = moment as? JsonObject ?: return@mapNotNull null
+                listOf("label", "iconKey").joinToString(" | ") { (obj[it] as? JsonPrimitive)?.contentOrNull.orEmpty() }
+            }?.joinToString("\n").orEmpty()
             FieldType.WHOLE_NUMBER -> (value as? JsonPrimitive)?.let { it.longOrNull?.toString() ?: it.contentOrNull }.orEmpty()
             FieldType.DECIMAL -> (value as? JsonPrimitive)?.contentOrNull.orEmpty()
             // Stored as UTC; shown and edited in IST (spec §3.6, §12).
@@ -124,6 +154,32 @@ object CatalogForm {
     fun items(raw: String, lowercase: Boolean = false): List<String> =
         raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.map { if (lowercase) it.lowercase() else it }
 
+    private val DATE = Regex("""^\d{4}-\d{2}-\d{2}$""")
+
+    /** Fest-day lines (`1 | 2027-02-18 | AADI`); `null` for a line that can't be read. */
+    fun days(raw: String): List<DayLine?> = raw.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { line ->
+        val parts = line.split('|').map { it.trim() }
+        if (parts.size != 3) return@map null
+        val number = parts[0].toIntOrNull()?.takeIf { it in 1..30 } ?: return@map null
+        val era = parts[2].uppercase().takeIf { it in CatalogSchema.ERAS } ?: return@map null
+        if (!DATE.matches(parts[1]) || dayIndexOf(parts[1]) == null) return@map null
+        DayLine(number, parts[1], era)
+    }
+
+    /** The IST calendar day of a `YYYY-MM-DD` date, or `null` when it isn't a real date. */
+    fun dayIndexOf(date: String): Long? {
+        val millis = IstTime.parseEntry("$date 00:00") ?: return null
+        // Rejects dates the parser rolls over, such as 2027-02-30.
+        return if (IstTime.formatEntry(millis).startsWith(date)) IstTime.dayIndex(millis) else null
+    }
+
+    /** Key-moment lines (`Torch relay | torch`); `null` for a line that can't be read. */
+    fun keyMoments(raw: String): List<Pair<String, String>?> = raw.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { line ->
+        val parts = line.split('|').map { it.trim() }
+        if (parts.size != 2 || parts[0].length !in 1..16 || !Regex("^[a-z0-9_-]{1,40}$").matches(parts[1])) return@map null
+        parts[0] to parts[1]
+    }
+
     /** Player lines; `null` for a line that can't be read. */
     fun players(raw: String): List<PlayerLine?> = raw.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { line ->
         val parts = line.split('|').map { it.trim() }
@@ -139,20 +195,56 @@ object CatalogForm {
     /**
      * Every problem with the form, empty when it can be sent. [known] lists the IDs of each kind,
      * so a link to a record that doesn't exist is caught before the server refuses it. For a new
-     * record, [id] must be a valid, unused ID.
+     * record, [id] must be a valid, unused ID. [existingId] is the ID of the record being edited,
+     * for rules that compare a field with the ID.
      */
     fun validate(
         kind: CatalogKind,
         raw: Map<String, String>,
         known: Map<CatalogKind, Set<String>>,
         id: String? = null,
+        existingId: String? = null,
     ): List<FieldProblem> = buildList {
         if (id != null) {
-            if (!CatalogSchema.ID_PATTERN.matches(id)) add(FieldProblem("id", FieldBlockReason.BAD_ID))
+            val allowed = kind.fixedIds
+            if (allowed != null && id !in allowed) add(FieldProblem("id", FieldBlockReason.NOT_AN_ALLOWED_ID, listOf(allowed.joinToString(", "))))
+            else if (!CatalogSchema.ID_PATTERN.matches(id)) add(FieldProblem("id", FieldBlockReason.BAD_ID))
             else if (id in known[kind].orEmpty()) add(FieldProblem("id", FieldBlockReason.DUPLICATE_ID))
         }
         kind.fields.forEach { field -> fieldProblem(field, raw[field.key].orEmpty(), known)?.let(::add) }
         // Cross-field rules from the server.
+        if (kind == CatalogKind.FEST_CONFIG) {
+            val start = instantMillis(raw["festStartAt"])
+            val end = instantMillis(raw["festEndAt"])
+            if (start != null && end != null && end <= start) add(FieldProblem("festEndAt", FieldBlockReason.ENDS_BEFORE_START))
+            // Each day is the calendar day after the one before, inside the fest window (IST).
+            val days = days(raw["days"].orEmpty())
+            if (none { it.field == "days" } && days.isNotEmpty() && days.all { it != null }) {
+                val dayIndexes = days.map { dayIndexOf(it!!.date)!! }
+                val gap = (1 until dayIndexes.size).firstOrNull { dayIndexes[it] != dayIndexes[it - 1] + 1 }
+                val outside = if (start != null && end != null && end > start) {
+                    dayIndexes.indexOfFirst { it < IstTime.dayIndex(start) || it > IstTime.dayIndex(end) }.takeIf { it >= 0 }
+                } else {
+                    null
+                }
+                when {
+                    gap != null -> add(FieldProblem("days", FieldBlockReason.DAYS_NOT_CONSECUTIVE, listOf((gap + 1).toString())))
+                    outside != null -> add(FieldProblem("days", FieldBlockReason.DAY_OUTSIDE_FEST, listOf((outside + 1).toString())))
+                }
+            }
+        }
+        if (kind == CatalogKind.PAST_EDITIONS) {
+            val recordId = (id ?: existingId)?.trim()
+            val year = raw["year"]?.trim()
+            if (!recordId.isNullOrEmpty() && !year.isNullOrEmpty() && none { it.field == "year" } && year != recordId) {
+                add(FieldProblem("year", FieldBlockReason.YEAR_NOT_ID, listOf(recordId)))
+            }
+        }
+        if (kind == CatalogKind.ERA_CONTENT && !raw["heroMatchId"].isNullOrBlank()) {
+            listOf("heroVenueText", "heroKickoffText").filter { !raw[it].isNullOrBlank() }.forEach {
+                add(FieldProblem(it, FieldBlockReason.HERO_TEXT_WITH_MATCH))
+            }
+        }
         if (kind == CatalogKind.EVENTS) {
             val min = raw["minTeamSize"]?.trim()?.toIntOrNull()
             val max = raw["maxTeamSize"]?.trim()?.toIntOrNull()
@@ -216,6 +308,23 @@ object CatalogForm {
             }
             FieldType.URL -> if (value.length <= 500 && Regex("^https://[^\\s/$.?#][^\\s]*$", RegexOption.IGNORE_CASE).matches(value)) null else problem(FieldBlockReason.NOT_HTTPS)
             FieldType.INSTANT -> if (instantMillis(value) != null) null else problem(FieldBlockReason.BAD_INSTANT)
+            FieldType.DAYS -> {
+                val lines = days(value)
+                when {
+                    max != null && lines.size > max -> problem(FieldBlockReason.TOO_MANY_ITEMS, max.toInt())
+                    lines.any { it == null } -> problem(FieldBlockReason.BAD_DAY, lines.indexOfFirst { it == null } + 1)
+                    lines.filterNotNull().mapIndexed { i, d -> d.dayNumber == i + 1 }.contains(false) -> problem(FieldBlockReason.BAD_DAY, 1)
+                    else -> null
+                }
+            }
+            FieldType.KEY_MOMENTS -> {
+                val lines = keyMoments(value)
+                when {
+                    max != null && lines.size > max -> problem(FieldBlockReason.TOO_MANY_ITEMS, max.toInt())
+                    lines.any { it == null } -> problem(FieldBlockReason.BAD_KEY_MOMENT, lines.indexOfFirst { it == null } + 1)
+                    else -> null
+                }
+            }
             FieldType.PLAYERS -> {
                 val lines = players(value)
                 when {
@@ -233,7 +342,7 @@ object CatalogForm {
         if (value.isEmpty()) return when (field.type) {
             FieldType.BOOLEAN -> JsonPrimitive(false)
             FieldType.TEXT, FieldType.LONG_TEXT -> if (field.nullable) JsonNull else JsonPrimitive("")
-            FieldType.TEXT_LIST, FieldType.LINK_LIST, FieldType.PLAYERS -> JsonArray(emptyList())
+            FieldType.TEXT_LIST, FieldType.LINK_LIST, FieldType.PLAYERS, FieldType.DAYS, FieldType.KEY_MOMENTS -> JsonArray(emptyList())
             else -> JsonNull
         }
         return when (field.type) {
@@ -243,6 +352,19 @@ object CatalogForm {
             FieldType.DECIMAL -> JsonPrimitive(value.toDouble())
             FieldType.BOOLEAN -> JsonPrimitive(value == "true")
             FieldType.TEXT_LIST, FieldType.LINK_LIST -> JsonArray(items(value, field.lowercase).map(::JsonPrimitive))
+            FieldType.DAYS -> JsonArray(days(value).filterNotNull().map { day ->
+                buildJsonObject {
+                    put("dayNumber", JsonPrimitive(day.dayNumber))
+                    put("date", JsonPrimitive(day.date))
+                    put("era", JsonPrimitive(day.era))
+                }
+            })
+            FieldType.KEY_MOMENTS -> JsonArray(keyMoments(value).filterNotNull().map { (label, icon) ->
+                buildJsonObject {
+                    put("label", JsonPrimitive(label))
+                    put("iconKey", JsonPrimitive(icon))
+                }
+            })
             FieldType.PLAYERS -> JsonArray(players(value).filterNotNull().map { player ->
                 buildJsonObject {
                     put("name", JsonPrimitive(player.name))
@@ -253,20 +375,26 @@ object CatalogForm {
         }
     }
 
-    /** All field values for [raw], with the `eligibility.*` fields folded into one object. */
+    /**
+     * All field values for [raw]. Dotted fields (`eligibility.gender`, `minAppVersion.ios`) are folded
+     * into one object per prefix, which is `null` when all its parts are empty.
+     */
     private fun values(kind: CatalogKind, raw: Map<String, String>): Map<String, JsonElement> {
         val result = linkedMapOf<String, JsonElement>()
-        val eligibility = linkedMapOf<String, JsonElement>()
+        val nested = linkedMapOf<String, LinkedHashMap<String, JsonElement>>()
         kind.fields.forEach { field ->
             val value = valueOf(field, raw[field.key].orEmpty())
-            if (field.key.startsWith("eligibility.")) {
-                val inner = field.key.removePrefix("eligibility.")
-                if (value !is JsonNull && !(value is JsonArray && value.isEmpty())) eligibility[inner] = value
+            val dot = field.key.indexOf('.')
+            if (dot > 0) {
+                val parts = nested.getOrPut(field.key.substring(0, dot)) { linkedMapOf() }
+                if (value !is JsonNull && !(value is JsonArray && value.isEmpty()) && !(value is JsonPrimitive && value.isString && value.content.isEmpty())) {
+                    parts[field.key.substring(dot + 1)] = value
+                }
             } else {
                 result[field.key] = value
             }
         }
-        if (kind == CatalogKind.EVENTS) result["eligibility"] = if (eligibility.isEmpty()) JsonNull else JsonObject(eligibility)
+        nested.forEach { (key, parts) -> result[key] = if (parts.isEmpty()) JsonNull else JsonObject(parts) }
         return result
     }
 

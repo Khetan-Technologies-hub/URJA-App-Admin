@@ -255,6 +255,24 @@ a side pane or a bottom sheet) instead of #7's free-text score form.
 - **Pushes:** score updates don't push; since URJA-App#98, `publishMatchUpdate` pushes a score only
   when asked (`notify: true`), and the app never asks. Only Start match notifies everyone.
 
+## Fest settings and content (ticket #14)
+
+`CatalogKind` also covers the seven content collections from URJA-App#106: fest settings, era
+cards, heritage sports, legends, past editions, UDAAN milestones and future champions.
+
+- **Flags on each kind:** `isContent`, `factChecked` and `fixedIds` (`current`, or the four eras).
+- **Same editor as the catalogue:** each kind has its own Content page and uses #12's
+  schema-driven editor.
+- **New field types:** `DAYS` (`1 | 2027-02-18 | AADI` per line) and `KEY_MOMENTS`
+  (`label | iconKey`). Dotted fields (`minAppVersion.android`) fold into one object, as
+  `eligibility.*` does.
+- **Loading:** `CatalogStore.refresh` loads `listContent` after `listCatalog`. A content failure is
+  kept in `contentLoadError` and doesn't block the catalogue.
+- **Fact check:** `CatalogStore.factCheck` calls `factCheckContent`, and the editor shows each
+  record's fact-check state. Anyone other than the last content editor gets **Mark as
+  fact-checked**. The server's `NOT_FACT_CHECKED` and `SAME_PERSON` refusals have their own
+  messages.
+
 ## Required practices
 
 - Keep business decisions, validation, projections, and user-facing strings in `sharedLogic`.
