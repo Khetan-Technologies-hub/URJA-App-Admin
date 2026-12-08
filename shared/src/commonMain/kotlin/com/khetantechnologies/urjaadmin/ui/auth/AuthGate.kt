@@ -25,6 +25,8 @@ import com.khetantechnologies.urjaadmin.model.AdminRole
 import com.khetantechnologies.urjaadmin.roles.RolesRepository
 import com.khetantechnologies.urjaadmin.catalog.CatalogRepository
 import com.khetantechnologies.urjaadmin.catalog.CatalogStore
+import com.khetantechnologies.urjaadmin.scorers.ScorersRepository
+import com.khetantechnologies.urjaadmin.scorers.ScorersStore
 import com.khetantechnologies.urjaadmin.location.CurrentLocationSource
 import com.khetantechnologies.urjaadmin.navigation.visibleContentPages
 import com.khetantechnologies.urjaadmin.roles.RolesStore
@@ -47,6 +49,7 @@ fun AuthGate(
     matchUpdates: MatchUpdateRepository? = null,
     roles: RolesRepository? = null,
     catalog: CatalogRepository? = null,
+    scorers: ScorersRepository? = null,
     location: CurrentLocationSource? = null,
     platform: AdminPlatform = if (desktop) AdminPlatform.DESKTOP else AdminPlatform.ANDROID,
 ) {
@@ -90,6 +93,9 @@ fun AuthGate(
                 roles?.takeIf { current.session.role == AdminRole.OWNER }?.let { RolesStore(it, platform) }
             }
             // The catalogue for owners and organisers (#12).
+            val scorersStore = remember {
+                scorers?.takeIf { visibleContentPages(current.session.role).isNotEmpty() }?.let { ScorersStore(it, platform) }
+            }
             val catalogStore = remember {
                 catalog?.takeIf { visibleContentPages(current.session.role).isNotEmpty() }?.let { CatalogStore(it, platform) }
             }
@@ -102,6 +108,7 @@ fun AuthGate(
                 matchUpdates = matchUpdates,
                 roles = rolesStore,
                 catalog = catalogStore,
+                scorers = scorersStore,
                 location = location,
             )
         }

@@ -36,8 +36,11 @@ data class AdminMatch(
     val officialBonusAnswers: Map<String, String> = emptyMap(),
     /** Kickoff in epoch milliseconds, when the server returns it; otherwise use [startTimeLabel]. */
     val kickoffAtMillis: Long? = null,
-    /** Assigned scorers; `null` while the server does not return the field (URJA-App#97). */
-    val scorerUids: List<String>? = null,
+    /**
+     * The sport's stable ID (URJA-App#85). Scorers are assigned per sport (#20); `null` while the
+     * server doesn't return the field (`getAdminMatches`, URJA-App#97).
+     */
+    val sportId: String? = null,
 )
 
 /** A prediction bonus question on a match (specification §5.11). */

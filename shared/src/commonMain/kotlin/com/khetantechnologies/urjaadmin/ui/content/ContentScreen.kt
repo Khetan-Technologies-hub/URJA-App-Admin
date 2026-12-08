@@ -38,6 +38,7 @@ import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.navigation.ContentPage
 import com.khetantechnologies.urjaadmin.navigation.visibleContentPages
 import com.khetantechnologies.urjaadmin.roles.RolesStore
+import com.khetantechnologies.urjaadmin.scorers.ScorersStore
 import com.khetantechnologies.urjaadmin.ui.components.EmptyState
 import com.khetantechnologies.urjaadmin.ui.components.UrjaCard
 import com.khetantechnologies.urjaadmin.ui.roles.RolesScreen
@@ -55,6 +56,7 @@ fun ContentScreen(
     roles: RolesStore?,
     catalog: CatalogStore?,
     location: CurrentLocationSource?,
+    scorers: ScorersStore? = null,
 ) {
     val pages = visibleContentPages(session.role)
     var openName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -76,6 +78,7 @@ fun ContentScreen(
             when {
                 open == ContentPage.ROLES && roles != null -> RolesScreen(roles, session, desktop)
                 open == ContentPage.SCORING && catalog != null -> ScoringScreen(catalog)
+                open == ContentPage.SCORERS && catalog != null && scorers != null -> ScorersScreen(scorers, catalog, session)
                 kind != null && catalog != null -> CatalogScreen(kind, catalog, desktop, location)
                 else -> EmptyState(message = LocalizationRegistry.t(Strings.section_placeholder, LocalizationRegistry.t(open.titleKey)))
             }

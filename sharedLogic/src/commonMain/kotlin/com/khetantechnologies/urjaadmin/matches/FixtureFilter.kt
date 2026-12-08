@@ -5,6 +5,7 @@ import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.model.AdminMatch
 import com.khetantechnologies.urjaadmin.model.AdminRole
 import com.khetantechnologies.urjaadmin.model.MatchStatus
+import com.khetantechnologies.urjaadmin.model.UserSession
 
 /** What the user typed in search and which sport chip is selected (`null` = all sports). */
 data class FixtureQuery(
@@ -20,12 +21,23 @@ data class FixtureDay(
 )
 
 /**
- * Matches [role] may see. A scorer sees only matches listing them in `scorerUids`; until the server
- * returns that field (URJA-App#97) every match is shown. The server still enforces every action.
+ * Matches [session] may see (#20). A scorer sees only matches of their assigned sports
+ * ([sportsScorableBy]); a match whose `sportId` the server doesn't return yet (URJA-App#97) is still
+ * shown, and the server refuses any update outside the scorer's sports. Everyone else sees all.
  */
-fun visibleTo(matches: List<AdminMatch>, role: AdminRole?, userId: String): List<AdminMatch> {
-    if (role != AdminRole.SCORER) return matches
-    return matches.filter { match -> match.scorerUids?.contains(userId) ?: true }
+fun visibleTo(matches: List<AdminMatch>, session: UserSession): List<AdminMatch> {
+    val sports = sportsScorableBy(session) ?: return matches
+    return matches.filter { match -> match.sportId?.let { it in sports } ?: true }
+}
+
+/**
+ * Sports [session] may score: `null` means every sport (owner, organiser); a scorer gets their
+ * assigned sports; other roles score none. The server's `publishMatchUpdate` is the real check.
+ */
+fun sportsScorableBy(session: UserSession): Set<String>? = when (session.role) {
+    AdminRole.OWNER, AdminRole.ORGANISER -> null
+    AdminRole.SCORER -> session.assignedSportIds.toSet()
+    else -> emptySet()
 }
 
 /** Distinct sports for the filter chips, alphabetically. */

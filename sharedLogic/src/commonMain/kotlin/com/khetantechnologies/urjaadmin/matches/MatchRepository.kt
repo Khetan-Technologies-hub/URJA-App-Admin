@@ -20,7 +20,7 @@ interface MatchRepository {
 /**
  * Loads fixtures through the `getMatches` callable (specification §5.9).
  *
- * Switch to `getAdminMatches` when URJA-App#97 lands: it adds `kickoffAt`, drafts and `scorerUids`,
+ * Switch to `getAdminMatches` when URJA-App#97 lands: it adds `kickoffAt`, drafts and `sportId`,
  * which [parseMatches] already reads when present.
  *
  * [callables] is `null` when the build has no Firebase settings; every load then fails with

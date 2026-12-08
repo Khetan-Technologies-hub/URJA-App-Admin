@@ -30,6 +30,7 @@ fun App(
             matchUpdates = services.matchUpdates,
             roles = services.roles,
             catalog = services.catalog,
+            scorers = services.scorers,
             platform = platform,
             location = location,
         )

@@ -56,7 +56,7 @@ internal fun JsonObject.toAdminMatch(): AdminMatch? {
             ?.toMap()
             .orEmpty(),
         kickoffAtMillis = long("kickoffAt")?.takeIf { it > 0 },
-        scorerUids = (get("scorerUids") as? JsonArray)?.mapNotNull { it.asString() },
+        sportId = get("sportId")?.asString()?.takeIf { it.isNotBlank() },
     )
 }
 

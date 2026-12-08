@@ -3,6 +3,7 @@ package com.khetantechnologies.urjaadmin.matches
 import com.khetantechnologies.urjaadmin.model.AdminMatch
 import com.khetantechnologies.urjaadmin.model.AdminRole
 import com.khetantechnologies.urjaadmin.model.MatchStatus
+import com.khetantechnologies.urjaadmin.model.UserSession
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -17,12 +18,12 @@ class FixtureFilterTest {
         teamA: String = "Alpha",
         teamB: String = "Beta",
         dayLabel: String = "Day $day · 1$day Feb",
-        scorers: List<String>? = null,
+        sportId: String? = null,
         kickoff: Long? = null,
     ) = AdminMatch(
         id = id, dayNumber = day, status = status, startTimeLabel = time, sport = sport,
         teamA = teamA, teamB = teamB, teamAShort = teamA.take(3).uppercase(), teamBShort = teamB.take(3).uppercase(),
-        dayLabel = dayLabel, scorerUids = scorers, kickoffAtMillis = kickoff,
+        dayLabel = dayLabel, sportId = sportId, kickoffAtMillis = kickoff,
     )
 
     @Test
@@ -98,17 +99,31 @@ class FixtureFilterTest {
         assertEquals(listOf("Football", "kabaddi"), sports)
     }
 
+    private fun session(role: AdminRole?, vararg sports: String) = UserSession("u1", role = role, assignedSportIds = sports.toList())
+
     @Test
-    fun scorersSeeEverythingUntilScorerUidsExist() {
+    fun scorersSeeEverythingUntilTheServerReturnsSportIds() {
         val all = listOf(match("a"), match("b"))
-        assertEquals(all, visibleTo(all, AdminRole.SCORER, "u1"))
+        assertEquals(all, visibleTo(all, session(AdminRole.SCORER, "cricket")))
     }
 
     @Test
-    fun scorersSeeOnlyAssignedMatchesOnceScorerUidsExist() {
-        val all = listOf(match("mine", scorers = listOf("u1")), match("other", scorers = listOf("u2")), match("unset"))
-        assertEquals(listOf("mine", "unset"), visibleTo(all, AdminRole.SCORER, "u1").map { it.id })
-        assertEquals(all, visibleTo(all, AdminRole.ORGANISER, "u1"))
+    fun scorersSeeOnlyTheirSportsOnceSportIdsExist() {
+        val all = listOf(match("mine", sportId = "cricket"), match("other", sportId = "football"), match("unset"))
+        assertEquals(listOf("mine", "unset"), visibleTo(all, session(AdminRole.SCORER, "cricket")).map { it.id })
+        assertEquals(listOf("unset"), visibleTo(all, session(AdminRole.SCORER)).map { it.id })
+        assertEquals(all, visibleTo(all, session(AdminRole.ORGANISER)))
+        assertEquals(all, visibleTo(all, session(AdminRole.OWNER)))
+    }
+
+    @Test
+    fun sportsScorableByFollowsTheRole() {
+        assertEquals(null, sportsScorableBy(session(AdminRole.OWNER)))
+        assertEquals(null, sportsScorableBy(session(AdminRole.ORGANISER)))
+        assertEquals(setOf("cricket", "chess"), sportsScorableBy(session(AdminRole.SCORER, "cricket", "chess")))
+        assertEquals(emptySet(), sportsScorableBy(session(AdminRole.DESK, "cricket")))
+        assertEquals(emptySet(), sportsScorableBy(session(AdminRole.VIEWER)))
+        assertEquals(emptySet(), sportsScorableBy(session(null)))
     }
 
     @Test

@@ -3,6 +3,8 @@ package com.khetantechnologies.urjaadmin.auth
 import com.khetantechnologies.urjaadmin.catalog.CallableCatalogRepository
 import com.khetantechnologies.urjaadmin.catalog.CatalogRepository
 import com.khetantechnologies.urjaadmin.roles.CallableRolesRepository
+import com.khetantechnologies.urjaadmin.scorers.CallableScorersRepository
+import com.khetantechnologies.urjaadmin.scorers.ScorersRepository
 import com.khetantechnologies.urjaadmin.roles.RolesRepository
 import com.khetantechnologies.urjaadmin.config.FirebaseFunctionsConfig
 import com.khetantechnologies.urjaadmin.data.FirebaseCallableClient
@@ -53,4 +55,7 @@ class AdminServices(
 
     /** The fest catalogue (ticket #12); owner or organiser on the server. */
     val catalog: CatalogRepository = CallableCatalogRepository(callables)
+
+    /** Scorers per sport (ticket #20): `listScorers` and `assignSportScorer`. */
+    val scorers: ScorersRepository = CallableScorersRepository(callables)
 }

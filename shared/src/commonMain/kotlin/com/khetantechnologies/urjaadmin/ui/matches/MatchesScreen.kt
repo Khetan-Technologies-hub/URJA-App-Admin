@@ -109,7 +109,7 @@ fun MatchesScreen(
         if (!store.state.value.hasLoaded) store.refresh()
     }
 
-    val visible = remember(state.matches, session) { visibleTo(state.matches, session.role, session.userId) }
+    val visible = remember(state.matches, session) { visibleTo(state.matches, session) }
     val sports = remember(visible) { fixtureSports(visible) }
     val selectedSport = sport?.takeIf { it in sports }
     val days = remember(visible, search, selectedSport) { groupFixtures(visible, FixtureQuery(search, selectedSport)) }

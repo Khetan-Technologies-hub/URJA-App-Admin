@@ -199,6 +199,24 @@ text. Everything except the screen lives in `sharedLogic/scoring`:
 changes. A `SPORT_LIVE` refusal is shown with its own message. `AdminCallException.serverReason`
 now carries the server's `details.reason`.
 
+## Scorers per sport (ticket #20)
+
+Scorers are assigned per sport, not per match (URJA-App#114).
+
+- **The token:** `AdminClaims.sportIds` reads the `sportIds` claim, and `UserSession.assignedSportIds`
+  carries it.
+- **What a scorer sees:** `sportsScorableBy(session)` (in `matches/FixtureFilter.kt`) returns `null`
+  (all sports) for owners and organisers, the assigned sports for a scorer, and none for anyone
+  else. `visibleTo(matches, session)` uses it. `AdminMatch.sportId` replaces `scorerUids`; a
+  fixture without `sportId` (until `getAdminMatches`, URJA-App#97) is still shown, and the server
+  refuses any update outside the scorer's sports.
+- **Refusals:** `MatchUpdateError.SPORT_NOT_ASSIGNED` and `NO_SPORT` map the server's
+  `details.reason` to their own messages.
+- **Content → Scorers:** lists each sport's scorer emails, including pending ones.
+  - Owners add and remove emails through `assignSportScorer`; organisers see the list read-only.
+  - `sharedLogic/scorers` holds `ScorersRepository` (with `listScorers`), `validateAssignment`,
+    `scorersOf` and `ScorersStore`: one change at a time, confirmed by the server, then a reload.
+
 ## Required practices
 
 - Keep business decisions, validation, projections, and user-facing strings in `sharedLogic`.
