@@ -17,3 +17,8 @@ captures
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
+
+# Sign-in settings (ticket #5)
+iosApp/Configuration/Secrets.xcconfig
+GoogleService-Info.plist
+google-services.json

@@ -11,26 +11,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,10 +34,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
-import com.khetantechnologies.urjaadmin.model.AdminRole
+import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.navigation.Section
 import com.khetantechnologies.urjaadmin.navigation.visibleSections
+import com.khetantechnologies.urjaadmin.ui.auth.AccountMenu
 import com.khetantechnologies.urjaadmin.ui.components.EmptyState
+import com.khetantechnologies.urjaadmin.ui.components.NoticeBanner
 import com.khetantechnologies.urjaadmin.ui.screens.ComponentGallery
 import com.khetantechnologies.urjaadmin.ui.theme.LocalWindowWidthClass
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
@@ -51,15 +47,16 @@ import com.khetantechnologies.urjaadmin.ui.theme.WindowWidthClass
 import com.khetantechnologies.urjaadmin.ui.theme.widthClassFor
 
 /**
- * Adaptive frame around every screen: bottom bar on phones, rail on medium widths, sidebar on
- * desktop. Sections come from [visibleSections] for the current role.
+ * Adaptive frame around every screen. [navLayoutFor] picks the navigation: on phones and tablets a
+ * bottom bar in portrait and a rail in landscape; on [desktop] windows a bottom bar, rail or sidebar
+ * by width. Sections come from [visibleSections] for the current role.
  *
- * Until sign-in lands the role is a local preview, switchable from the top bar.
+ * The role comes from the signed-in account's claims ([UserSession.role]). [stale] means the role
+ * was read from a cached token while offline.
  */
 @Composable
-fun AppShell(initialRole: AdminRole? = AdminRole.OWNER) {
-    var roleClaim by rememberSaveable { mutableStateOf(initialRole?.claimValue) }
-    val role = AdminRole.fromClaim(roleClaim)
+fun AppShell(session: UserSession, stale: Boolean = false, onSignOut: () -> Unit = {}, desktop: Boolean = false) {
+    val role = session.role
     val sections = visibleSections(role)
     var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = sections.firstOrNull { it.name == selectedName } ?: sections.firstOrNull()
@@ -71,25 +68,26 @@ fun AppShell(initialRole: AdminRole? = AdminRole.OWNER) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val widthClass = widthClassFor(maxWidth, UrjaTheme.sizes)
+        val navLayout = navLayoutFor(maxWidth, maxHeight, desktop, UrjaTheme.sizes)
         CompositionLocalProvider(LocalWindowWidthClass provides widthClass) {
             Scaffold(
                 containerColor = UrjaTheme.colors.background,
                 contentColor = UrjaTheme.colors.textPrimary,
                 bottomBar = {
-                    if (widthClass == WindowWidthClass.COMPACT && sections.isNotEmpty()) {
+                    if (navLayout == NavLayout.BOTTOM_BAR && sections.isNotEmpty()) {
                         BottomBar(sections, selected.takeUnless { showGallery }, select)
                     }
                 },
             ) { padding ->
                 Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
                     if (sections.isNotEmpty()) {
-                        when (widthClass) {
-                            WindowWidthClass.EXPANDED -> Sidebar(sections, selected.takeUnless { showGallery }, role, select)
-                            WindowWidthClass.MEDIUM -> {
+                        when (navLayout) {
+                            NavLayout.SIDEBAR -> Sidebar(sections, selected.takeUnless { showGallery }, role, select)
+                            NavLayout.RAIL -> {
                                 Rail(sections, selected.takeUnless { showGallery }, select)
                                 VerticalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
                             }
-                            WindowWidthClass.COMPACT -> Unit
+                            NavLayout.BOTTOM_BAR -> Unit
                         }
                     }
                     Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -100,13 +98,20 @@ fun AppShell(initialRole: AdminRole? = AdminRole.OWNER) {
                         }
                         TopBar(
                             title = title,
-                            role = role,
-                            onRoleChange = { roleClaim = it?.claimValue },
+                            session = session,
+                            stale = stale,
+                            onSignOut = onSignOut,
                             showBack = showGallery,
                             onBack = { showGallery = false },
                             onOpenGallery = { showGallery = true },
                         )
                         HorizontalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
+                        if (stale) {
+                            NoticeBanner(
+                                LocalizationRegistry.t(Strings.account_role_stale),
+                                Modifier.padding(UrjaTheme.spacing.sm),
+                            )
+                        }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             when {
                                 showGallery -> ComponentGallery()
@@ -136,8 +141,9 @@ fun AppShell(initialRole: AdminRole? = AdminRole.OWNER) {
 @Composable
 private fun TopBar(
     title: String,
-    role: AdminRole?,
-    onRoleChange: (AdminRole?) -> Unit,
+    session: UserSession,
+    stale: Boolean,
+    onSignOut: () -> Unit,
     showBack: Boolean,
     onBack: () -> Unit,
     onOpenGallery: () -> Unit,
@@ -166,54 +172,11 @@ private fun TopBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(horizontal = spacing.sm).semantics { heading() },
         )
-        RolePreviewMenu(role, onRoleChange)
         if (!showBack) {
             IconButton(onClick = onOpenGallery) {
                 Icon(Icons.Default.Build, LocalizationRegistry.t(Strings.gallery_open), tint = colors.textSecondary)
             }
         }
-    }
-}
-
-/** Stub role switcher until sign-in (ticket #5) supplies the real `role` claim. */
-@Composable
-private fun RolePreviewMenu(role: AdminRole?, onRoleChange: (AdminRole?) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val colors = UrjaTheme.colors
-    Box {
-        TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = UrjaTheme.sizes.touchTarget)) {
-            Icon(
-                Icons.Default.AccountCircle,
-                contentDescription = LocalizationRegistry.t(Strings.role_preview_hint),
-                tint = colors.primary,
-                modifier = Modifier.size(UrjaTheme.sizes.icon),
-            )
-            if (UrjaTheme.widthClass != WindowWidthClass.COMPACT) {
-                Text(
-                    LocalizationRegistry.t(Strings.role_preview_label, roleLabel(role)),
-                    style = UrjaTheme.type.label,
-                    color = colors.primary,
-                    modifier = Modifier.padding(start = UrjaTheme.spacing.sm),
-                )
-            }
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = colors.surface) {
-            (AdminRole.entries + listOf<AdminRole?>(null)).forEach { option ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            roleLabel(option),
-                            style = UrjaTheme.type.body,
-                            color = if (option == role) colors.primary else colors.textPrimary,
-                        )
-                    },
-                    onClick = {
-                        onRoleChange(option)
-                        open = false
-                    },
-                    modifier = Modifier.heightIn(min = UrjaTheme.sizes.touchTarget),
-                )
-            }
-        }
+        AccountMenu(session, stale, onSignOut)
     }
 }

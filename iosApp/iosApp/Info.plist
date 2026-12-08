@@ -4,5 +4,27 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<!-- Sign-in settings: values come from Configuration/Secrets.xcconfig (not committed). -->
+	<key>GIDClientID</key>
+	<string>$(GOOGLE_CLIENT_ID)</string>
+	<key>URJAFirebaseProjectId</key>
+	<string>$(URJA_FIREBASE_PROJECT_ID)</string>
+	<key>URJAFirebaseApiKey</key>
+	<string>$(URJA_FIREBASE_API_KEY)</string>
+	<key>URJAFunctionsRegion</key>
+	<string>$(URJA_FUNCTIONS_REGION)</string>
+	<key>URJAAuthEmulatorUrl</key>
+	<string>$(URJA_AUTH_EMULATOR_URL)</string>
+	<key>URJAFunctionsEmulatorUrl</key>
+	<string>$(URJA_FUNCTIONS_EMULATOR_URL)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(GOOGLE_REVERSED_CLIENT_ID)</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

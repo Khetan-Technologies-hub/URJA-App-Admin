@@ -33,11 +33,13 @@ data class UrjaSizes(
     val border: Dp = 1.dp,
     val focusRing: Dp = 2.dp,
     val sidebarWidth: Dp = 240.dp,
+    val railWidth: Dp = 104.dp,
     val eraStripeHeight: Dp = 4.dp,
     val navIndicatorWidth: Dp = 3.dp,
     val liveDot: Dp = 8.dp,
     val formMaxWidth: Dp = 720.dp,
     val dialogMaxWidth: Dp = 480.dp,
+    val authCardMaxWidth: Dp = 400.dp,
     val mediumBreakpoint: Dp = 600.dp,
     val expandedBreakpoint: Dp = 1024.dp,
 )

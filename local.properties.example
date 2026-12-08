@@ -1,0 +1,22 @@
+# Copy these keys into local.properties (git-ignored) to run sign-in on Android and Desktop.
+# Each key can also come from an environment variable: upper-case it and replace dots with
+# underscores (urja.firebase.apiKey -> URJA_FIREBASE_APIKEY). Never commit real values.
+# iOS reads the same settings from iosApp/Configuration/Secrets.xcconfig.
+
+# Firebase project (Project settings -> General)
+urja.firebase.projectId=
+urja.firebase.region=us-central1
+urja.firebase.apiKey=
+
+# Google OAuth clients (Google Cloud console -> APIs & Services -> Credentials)
+# Android: the project's *Web* client ID, so Firebase accepts the Google ID token.
+urja.google.webClientId=
+# Desktop: a "Desktop app" OAuth client. Its secret is not confidential to Google but stays out of git.
+urja.google.desktopClientId=
+urja.google.desktopClientSecret=
+
+# Optional: Firebase emulators. Desktop uses 127.0.0.1; the Android emulator reaches the host at 10.0.2.2.
+urja.authEmulatorUrl=
+urja.functionsEmulatorUrl=
+urja.android.authEmulatorUrl=
+urja.android.functionsEmulatorUrl=

@@ -7,7 +7,12 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
 import androidx.compose.ui.unit.Density
+import com.khetantechnologies.urjaadmin.auth.SignInError
 import com.khetantechnologies.urjaadmin.model.AdminRole
+import com.khetantechnologies.urjaadmin.model.UserSession
+import com.khetantechnologies.urjaadmin.ui.auth.AccessDeniedScreen
+import com.khetantechnologies.urjaadmin.ui.auth.SignInScreen
+import com.khetantechnologies.urjaadmin.ui.shell.AppShell
 import com.khetantechnologies.urjaadmin.ui.screens.ComponentGallery
 import com.khetantechnologies.urjaadmin.ui.theme.LocalWindowWidthClass
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaAdminTheme
@@ -40,14 +45,40 @@ class LayoutSnapshotTest {
 
     @Test
     fun shellAtEveryWidthClass() {
-        snapshot("shell-phone", 390, 844) { App() }
-        snapshot("shell-phone-font2x", 390, 844, fontScale = 2f) { App() }
-        snapshot("shell-tablet", 800, 1000) { App() }
-        snapshot("shell-desktop", 1280, 800) { App() }
-        snapshot("shell-desktop-min", 360, 600) { App() }
-        snapshot("shell-scorer", 1280, 800) { App(previewRole = AdminRole.SCORER) }
-        snapshot("shell-no-role", 390, 844) { App(previewRole = null) }
+        snapshot("shell-phone", 390, 844) { Shell(AdminRole.OWNER) }
+        snapshot("shell-phone-font2x", 390, 844, fontScale = 2f) { Shell(AdminRole.OWNER) }
+        snapshot("shell-phone-landscape", 844, 390) { Shell(AdminRole.OWNER) }
+        snapshot("shell-tablet-portrait", 800, 1280) { Shell(AdminRole.OWNER) }
+        snapshot("shell-tablet-landscape", 1280, 800) { Shell(AdminRole.OWNER) }
+        snapshot("shell-tablet-landscape-font2x", 1280, 800, fontScale = 2f) { Shell(AdminRole.OWNER) }
+        snapshot("shell-desktop", 1280, 800) { Shell(AdminRole.OWNER, desktop = true) }
+        snapshot("shell-desktop-medium", 800, 1000) { Shell(AdminRole.OWNER, desktop = true) }
+        snapshot("shell-desktop-min", 360, 600) { Shell(AdminRole.OWNER, desktop = true) }
+        snapshot("shell-scorer", 1280, 800) { Shell(AdminRole.SCORER, desktop = true) }
+        snapshot("shell-organiser-offline", 390, 844) { Shell(AdminRole.ORGANISER, stale = true) }
     }
+
+    @Test
+    fun signInAndAccessDenied() {
+        snapshot("sign-in-phone", 390, 844) { Themed { SignInScreen(false, null, false, {}, {}) } }
+        snapshot("sign-in-phone-font2x", 390, 844, fontScale = 2f) { Themed { SignInScreen(false, SignInError.OFFLINE, false, {}, {}) } }
+        snapshot("sign-in-desktop-waiting", 1280, 800) { Themed { SignInScreen(true, null, true, {}, {}) } }
+        snapshot("sign-in-desktop-min-cancelled", 360, 600) { Themed { SignInScreen(false, SignInError.CANCELLED, true, {}, {}) } }
+        snapshot("access-denied-phone", 390, 844) {
+            Themed { AccessDeniedScreen(UserSession("u", "athlete@example.com"), false, null, {}, {}) }
+        }
+        snapshot("access-denied-desktop-error", 1280, 800) {
+            Themed { AccessDeniedScreen(UserSession("u", "athlete@example.com"), false, SignInError.OFFLINE, {}, {}) }
+        }
+    }
+
+    @Composable
+    private fun Shell(role: AdminRole, stale: Boolean = false, desktop: Boolean = false) = Themed {
+        AppShell(UserSession("u", "asha@example.com", "Asha Rao", role), stale = stale, desktop = desktop)
+    }
+
+    @Composable
+    private fun Themed(content: @Composable () -> Unit) = UrjaAdminTheme { content() }
 
     @Test
     fun componentGallery() {

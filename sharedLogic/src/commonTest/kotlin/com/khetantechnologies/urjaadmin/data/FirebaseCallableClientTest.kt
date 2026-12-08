@@ -57,6 +57,36 @@ class FirebaseCallableClientTest {
     }
 
     @Test
+    fun permissionDeniedRefreshesClaimsWithoutRetrying() = runTest {
+        var requests = 0
+        var refreshes = 0
+        val httpClient = HttpClient(MockEngine {
+            requests++
+            respond(
+                content = """{"error":{"status":"PERMISSION_DENIED","message":"Organizer access required"}}""",
+                status = HttpStatusCode.Forbidden,
+                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        })
+        val client = FirebaseCallableClient(
+            httpClient = httpClient,
+            config = FirebaseFunctionsConfig("project-id", "us-central1"),
+            idTokenProvider = fixedTokenProvider(),
+            onPermissionDenied = { refreshes++ },
+        )
+
+        try {
+            assertFailsWith<FirebaseCallableException> {
+                client.call("publishMatchUpdate", buildJsonObject {})
+            }
+            assertEquals(1, refreshes)
+            assertEquals(1, requests, "a denied request must not be retried")
+        } finally {
+            httpClient.close()
+        }
+    }
+
+    @Test
     fun surfacesCallableErrors() = runTest {
         val httpClient = HttpClient(MockEngine {
             respond(

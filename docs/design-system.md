@@ -104,17 +104,27 @@ is only for secondary metadata.
 
 ## Layout and navigation
 
-| Window width | Class | Navigation |
+Navigation is chosen by `navLayoutFor` in `ui/shell/Navigation.kt`:
+
+| Device | Portrait (height ≥ width) | Landscape |
 |---|---|---|
-| < 600 dp | Compact (phone) | Bottom bar, icon + label, max 5 items |
-| 600–1023 dp | Medium (tablet, narrow desktop) | Navigation rail, icon + label |
-| ≥ 1024 dp | Expanded (desktop) | 240 dp sidebar with era stripe, app name and role |
+| Phone or tablet (touch) | **Bottom bar**: icon + label, max 5 items, each sharing the full width | **Rail**: the items share the full rail height |
+
+| Desktop window width | Class | Navigation |
+|---|---|---|
+| < 600 dp | Compact | Bottom bar |
+| 600–1023 dp | Medium | Rail |
+| ≥ 1024 dp | Expanded | 240 dp sidebar with era stripe, app name and role |
+
+The rail is `railWidth` (104 dp) wide, enough for "Announcements" on one line at 12 sp. At larger
+font scales it grows to fit the longest label, up to the sidebar width; past that, labels ellipsize
+and the full text stays in semantics. Labels never wrap to a second line.
 
 Desktop window: default 1280 × 800, minimum **360 × 600**; resizing reflows through the classes
 above rather than stretching a phone layout. Phone: respects safe areas and system insets.
 
 Sections are typed (`Section` enum in `sharedLogic`) and filtered by role (`visibleSections`).
-A signed-in user with no role sees an access-denied state.
+A signed-in user with no role sees the access-denied screen (see Sign-in and access screens).
 
 ## Components (`ui/components`)
 
@@ -127,8 +137,33 @@ A signed-in user with no role sees an access-denied state.
 | `DataTable` | Header row on `surfaceAlt`; scrolls horizontally on narrow widths instead of squashing |
 | `ConfirmationDialog` | Title, consequence text, Cancel + Confirm; destructive actions use the Danger button |
 | `ErrorBanner` | `dangerContainer`, warning icon, message + optional Retry |
+| `NoticeBanner` | `warningContainer`, info icon, message; for non-error heads-up (e.g. offline role) |
 | `StaleBanner` | `warningContainer`, shows "last updated" time; data stays visible underneath |
 | `EmptyState`, `LoadingState` | Icon/spinner + message from i18n keys; loading announces itself |
+
+## Sign-in and access screens (ticket #5)
+
+`ui-ux-pro-max` pass (8 Dec 2026): `ux` searches for accessible authentication, error recovery
+and loading feedback, plus `jetpack-compose` state guidance. All screens reuse the tokens above.
+
+- **Layout:** a centred `UrjaCard` (`authCardMaxWidth` 400 dp, full width on phones) on
+  `background`, headed by the era stripe. Scrolls at large font scales; respects safe areas.
+- **Sign-in:** app name (`headline`), one line of `body`, and one full-width Primary
+  "Continue with Google". No password field, so nothing to memorise or transcribe (WCAG 2.2
+  accessible authentication). Desktop adds a caption that the browser opens.
+- **In progress:** the button shows its spinner and is disabled (no duplicate sign-ins). Desktop
+  shows "Waiting for your browser" with a Text **Cancel**. A cold-start restore shows
+  `LoadingState` ("Checking your session…"), never a flash of the sign-in card.
+- **Errors:** each `SignInError` has one actionable message in an `ErrorBanner` (live region).
+  A cancelled sign-in is shown quietly as muted text, not as an error.
+- **Access denied:** lock + "No admin access", what to do next, the signed-in email in `mono`
+  (wrong-account mistakes are obvious), Primary **Check again** (forces a token refresh) and
+  Secondary **Sign out**. No navigation is shown.
+- **Account menu:** an initial avatar (`primary` circle, content description "Account: name") at
+  the end of the top bar opens name, email, role and **Sign out**, which asks for confirmation.
+  When the role comes from a cached token offline, a `NoticeBanner` under the top bar says so.
+- **Google mark:** `material-icons-core` has no Google logo, so the button uses the account icon.
+  Swap in the official Google "G" asset if strict Google branding is required.
 
 ## Motion
 

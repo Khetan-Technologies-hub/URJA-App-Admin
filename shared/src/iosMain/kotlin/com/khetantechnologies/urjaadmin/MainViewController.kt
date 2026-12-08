@@ -1,5 +1,7 @@
 package com.khetantechnologies.urjaadmin
 
 import androidx.compose.ui.window.ComposeUIViewController
+import com.khetantechnologies.urjaadmin.auth.AdminServices
 
-fun MainViewController() = ComposeUIViewController { App() }
+/** Called from Swift with services built from the Swift Google sign-in bridge and Keychain store. */
+fun MainViewController(services: AdminServices) = ComposeUIViewController { App(services) }
