@@ -51,9 +51,36 @@ Build each feature from a ticket that cites the relevant section of the specific
 callables and fields are not available until their backend tickets land in the URJA Users repo,
 which owns `functions/` and `firestore.rules`.
 
-This architecture setup does not implement sign-in, match operations, notifications, or
-streaming yet. Platform Firebase-auth adapters and product features should be added with their
-approved feature work; no credentials or privileged tokens belong in the app.
+Match operations, notifications and streaming are not built yet; add them with their approved
+feature work. No credentials or privileged tokens belong in the app.
+
+## Sign-in (ticket #5)
+
+All three platforms share one Firebase Auth path in `sharedLogic/auth`:
+
+- `FirebaseRestAuth` calls the Firebase Auth REST API: `accounts:signInWithIdp` to exchange a
+  Google ID token, and the secure-token endpoint to refresh. It works against the Auth emulator
+  when `FirebaseFunctionsConfig.authEmulatorUrl` is set.
+- `AuthRepository` owns the session and is the app's `FirebaseIdTokenProvider`. It forces a token
+  refresh after sign-in and after a PERMISSION_DENIED callable response
+  (`FirebaseCallableClient.onPermissionDenied`), and exposes `AuthState` to the UI.
+- Roles: `resolveAdminRole` reads the `role` claim; `organizer: true` with no `role` means
+  Organiser; no claim means access denied. `visibleSections`/`canAccess` decide what is shown.
+  The Functions remain the authorization boundary.
+- `AdminServices` is the manual composition root each shell builds once.
+
+Each shell supplies only two platform pieces, injected at the entry point (no `expect`/`actual`):
+
+| Platform | `GoogleIdTokenSource` | `SecureTokenStore` |
+|---|---|---|
+| Android | `CredentialManagerGoogleSignIn` (Credential Manager, Web client ID) | `KeystoreTokenStore` (AES-GCM key in Android Keystore) |
+| iOS | `GoogleSignInBridge.swift` (GoogleSignIn SDK) via `BridgedGoogleIdTokenSource` | `KeychainTokenStore.swift` |
+| Desktop | `LoopbackGoogleSignIn` (system browser, PKCE, `127.0.0.1` redirect) | `OsCredentialTokenStore` (OS credential store via java-keyring) |
+
+Only the refresh token and last known claims are stored; the ID token lives in memory.
+Firebase and OAuth settings come from `local.properties` (Android, Desktop) or
+`iosApp/Configuration/Secrets.xcconfig` (iOS), none of which are committed; see
+`local.properties.example`.
 
 ## Required practices
 

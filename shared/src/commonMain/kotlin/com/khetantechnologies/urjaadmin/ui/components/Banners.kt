@@ -60,6 +60,21 @@ fun StaleBanner(lastUpdated: String, modifier: Modifier = Modifier, onRetry: (()
     )
 }
 
+/** A neutral heads-up in the stale (warning) style, for state that is not an error. */
+@Composable
+fun NoticeBanner(message: String, modifier: Modifier = Modifier) {
+    val colors = UrjaTheme.colors
+    Banner(
+        message = message,
+        icon = Icons.Default.Info,
+        container = colors.warningContainer,
+        ink = colors.warningInk,
+        border = colors.warningBorder,
+        onRetry = null,
+        modifier = modifier,
+    )
+}
+
 @Composable
 private fun Banner(
     message: String,

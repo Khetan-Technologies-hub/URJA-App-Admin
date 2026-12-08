@@ -1,8 +1,10 @@
 package com.khetantechnologies.urjaadmin.model
 
+/** The signed-in account as the app sees it. Built from the Firebase ID token's claims. */
 data class UserSession(
     val userId: String = "",
+    val email: String? = null,
     val displayName: String? = null,
-    /** From the `role` custom claim; `null` means no admin role (access denied). */
+    /** Resolved by [com.khetantechnologies.urjaadmin.auth.resolveAdminRole]; `null` means access denied. */
     val role: AdminRole? = null,
 )

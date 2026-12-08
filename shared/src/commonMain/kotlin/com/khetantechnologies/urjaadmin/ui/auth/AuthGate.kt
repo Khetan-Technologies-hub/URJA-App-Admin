@@ -1,0 +1,69 @@
+package com.khetantechnologies.urjaadmin.ui.auth
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.khetantechnologies.urjaadmin.auth.AuthRepository
+import com.khetantechnologies.urjaadmin.auth.AuthState
+import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
+import com.khetantechnologies.urjaadmin.i18n.Strings
+import com.khetantechnologies.urjaadmin.ui.components.LoadingState
+import com.khetantechnologies.urjaadmin.ui.shell.AppShell
+import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/**
+ * Root of the signed-in experience: restores the session once, then shows sign-in, the
+ * access-denied screen or the shell for the current [AuthState]. The shell is keyed by user, so
+ * signing out and in as someone else starts from clean per-session UI state.
+ */
+@Composable
+fun AuthGate(auth: AuthRepository, browserSignIn: Boolean) {
+    val state by auth.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var signInJob by remember { mutableStateOf<Job?>(null) }
+
+    LaunchedEffect(auth) {
+        if (auth.state.value == AuthState.Restoring) auth.restore()
+    }
+
+    val signIn: () -> Unit = {
+        if (signInJob?.isActive != true) signInJob = scope.launch { auth.signIn() }
+    }
+    val signOut: () -> Unit = { scope.launch { auth.signOut() } }
+
+    when (val current = state) {
+        AuthState.Restoring -> LoadingState(
+            modifier = Modifier.fillMaxSize().background(UrjaTheme.colors.background).safeDrawingPadding(),
+            message = LocalizationRegistry.t(Strings.sign_in_restoring),
+        )
+        AuthState.SigningIn, is AuthState.SignedOut -> SignInScreen(
+            signingIn = current == AuthState.SigningIn,
+            error = (current as? AuthState.SignedOut)?.error,
+            browserFlow = browserSignIn,
+            onSignIn = signIn,
+            onCancel = { signInJob?.cancel() },
+        )
+        is AuthState.AccessDenied -> AccessDeniedScreen(
+            session = current.session,
+            checking = current.checking,
+            error = current.error,
+            onCheckAgain = { scope.launch { auth.checkAccessAgain() } },
+            onSignOut = signOut,
+        )
+        is AuthState.SignedIn -> key(current.session.userId) {
+            AppShell(session = current.session, stale = current.stale, onSignOut = signOut)
+        }
+    }
+}

@@ -38,6 +38,7 @@ data class UrjaSizes(
     val liveDot: Dp = 8.dp,
     val formMaxWidth: Dp = 720.dp,
     val dialogMaxWidth: Dp = 480.dp,
+    val authCardMaxWidth: Dp = 400.dp,
     val mediumBreakpoint: Dp = 600.dp,
     val expandedBreakpoint: Dp = 1024.dp,
 )

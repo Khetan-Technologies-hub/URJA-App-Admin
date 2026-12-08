@@ -34,6 +34,12 @@ class FirebaseCallableClient(
     private val config: FirebaseFunctionsConfig,
     private val idTokenProvider: FirebaseIdTokenProvider,
     private val json: Json = Json { ignoreUnknownKeys = true },
+    /**
+     * Called after a PERMISSION_DENIED answer, before the error is thrown. The app passes
+     * `AuthRepository::refreshAfterPermissionDenied` so a changed role is picked up (§4.3).
+     * The request itself is never retried: a consequential action must not be sent twice.
+     */
+    private val onPermissionDenied: suspend () -> Unit = {},
 ) {
     @Throws(FirebaseCallableException::class)
     suspend fun call(functionName: String, data: JsonObject): JsonElement {
@@ -119,9 +125,10 @@ class FirebaseCallableClient(
             }
         }
         if (error != null) {
+            val status = (error["status"] as? JsonPrimitive)?.contentOrNull ?: "INTERNAL"
+            if (status == PERMISSION_DENIED) notifyPermissionDenied()
             throw FirebaseCallableException(
-                status = (error["status"] as? JsonPrimitive)?.contentOrNull
-                    ?: "INTERNAL",
+                status = status,
                 message = (error["message"] as? JsonPrimitive)?.contentOrNull
                     ?: "Firebase callable failed",
                 details = error["details"],
@@ -129,6 +136,7 @@ class FirebaseCallableClient(
         }
 
         if (!response.status.isSuccess()) {
+            if (response.status.value == HTTP_FORBIDDEN) notifyPermissionDenied()
             throw FirebaseCallableException(
                 status = "HTTP_${response.status.value}",
                 message = "Firebase callable returned HTTP ${response.status.value}",
@@ -141,5 +149,20 @@ class FirebaseCallableClient(
                 status = "INTERNAL",
                 message = "Firebase callable response did not contain a result",
             )
+    }
+
+    private suspend fun notifyPermissionDenied() {
+        try {
+            onPermissionDenied()
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (exception: Exception) {
+            // The permission error is what the caller reports.
+        }
+    }
+
+    private companion object {
+        const val PERMISSION_DENIED = "PERMISSION_DENIED"
+        const val HTTP_FORBIDDEN = 403
     }
 }

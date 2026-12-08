@@ -36,3 +36,9 @@ fun visibleSections(role: AdminRole?): List<Section> {
     }
     return Section.entries.filter { it in allowed }
 }
+
+/** Whether [role] may open [section]. The callable Functions still enforce every action. */
+fun canAccess(role: AdminRole?, section: Section): Boolean = section in visibleSections(role)
+
+/** Whether [role] may use the app at all; `false` means the access-denied screen. */
+fun hasAdminAccess(role: AdminRole?): Boolean = visibleSections(role).isNotEmpty()

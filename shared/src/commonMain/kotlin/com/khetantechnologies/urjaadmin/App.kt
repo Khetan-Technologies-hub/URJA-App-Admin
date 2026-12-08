@@ -1,17 +1,18 @@
 package com.khetantechnologies.urjaadmin
 
 import androidx.compose.runtime.Composable
-import com.khetantechnologies.urjaadmin.model.AdminRole
-import com.khetantechnologies.urjaadmin.ui.shell.AppShell
+import com.khetantechnologies.urjaadmin.auth.AdminServices
+import com.khetantechnologies.urjaadmin.ui.auth.AuthGate
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaAdminTheme
 
 /**
- * Shared root for Android, iOS and Desktop. Until sign-in lands the shell starts with a preview
- * role; afterwards the role comes from the signed-in user's `role` claim.
+ * Shared root for Android, iOS and Desktop. Each shell builds [AdminServices] with its platform
+ * sign-in and secure store. [browserSignIn] is `true` on Desktop, where sign-in finishes in the
+ * system browser.
  */
 @Composable
-fun App(previewRole: AdminRole? = AdminRole.OWNER) {
+fun App(services: AdminServices, browserSignIn: Boolean = false) {
     UrjaAdminTheme {
-        AppShell(initialRole = previewRole)
+        AuthGate(services.auth, browserSignIn)
     }
 }
