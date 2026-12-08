@@ -34,12 +34,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
+import com.khetantechnologies.urjaadmin.matches.FixturesStore
 import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.navigation.Section
 import com.khetantechnologies.urjaadmin.navigation.visibleSections
 import com.khetantechnologies.urjaadmin.ui.auth.AccountMenu
 import com.khetantechnologies.urjaadmin.ui.components.EmptyState
 import com.khetantechnologies.urjaadmin.ui.components.NoticeBanner
+import com.khetantechnologies.urjaadmin.ui.matches.MatchesScreen
 import com.khetantechnologies.urjaadmin.ui.screens.ComponentGallery
 import com.khetantechnologies.urjaadmin.ui.theme.LocalWindowWidthClass
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
@@ -52,10 +54,17 @@ import com.khetantechnologies.urjaadmin.ui.theme.widthClassFor
  * by width. Sections come from [visibleSections] for the current role.
  *
  * The role comes from the signed-in account's claims ([UserSession.role]). [stale] means the role
- * was read from a cached token while offline.
+ * was read from a cached token while offline. With [fixtures], the Matches section shows the
+ * server fixture list (ticket #6); without it (previews, snapshot tests) it shows a placeholder.
  */
 @Composable
-fun AppShell(session: UserSession, stale: Boolean = false, onSignOut: () -> Unit = {}, desktop: Boolean = false) {
+fun AppShell(
+    session: UserSession,
+    stale: Boolean = false,
+    onSignOut: () -> Unit = {},
+    desktop: Boolean = false,
+    fixtures: FixturesStore? = null,
+) {
     val role = session.role
     val sections = visibleSections(role)
     var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -121,6 +130,8 @@ fun AppShell(session: UserSession, stale: Boolean = false, onSignOut: () -> Unit
                                     icon = Icons.Default.Lock,
                                     modifier = Modifier.align(Alignment.Center),
                                 )
+                                selected == Section.MATCHES && fixtures != null ->
+                                    MatchesScreen(fixtures, session, desktop)
                                 else -> EmptyState(
                                     message = LocalizationRegistry.t(
                                         Strings.section_placeholder,

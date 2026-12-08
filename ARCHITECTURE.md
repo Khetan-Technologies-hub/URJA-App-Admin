@@ -51,7 +51,7 @@ Build each feature from a ticket that cites the relevant section of the specific
 callables and fields are not available until their backend tickets land in the URJA Users repo,
 which owns `functions/` and `firestore.rules`.
 
-Match operations, notifications and streaming are not built yet; add them with their approved
+Match actions (start, score, finalise), notifications and streaming are not built yet; add them with their approved
 feature work. No credentials or privileged tokens belong in the app.
 
 ## Sign-in (ticket #5)
@@ -81,6 +81,23 @@ Only the refresh token and last known claims are stored; the ID token lives in m
 Firebase and OAuth settings come from `local.properties` (Android, Desktop) or
 `iosApp/Configuration/Secrets.xcconfig` (iOS), none of which are committed; see
 `local.properties.example`.
+
+## Fixtures (ticket #6)
+
+The Matches section lists server fixtures. Everything except the screen lives in
+`sharedLogic/matches`:
+
+- `CallableMatchRepository` calls `getMatches` through `FirebaseCallableClient` (built in
+  `AdminServices.matches`) and maps the result with `parseMatches` into `AdminMatch`, where every
+  field has a default. Failures become a typed `MatchLoadError` (not signed in, no permission,
+  offline, malformed fixture on the server, not configured, unknown).
+- `FixturesStore` holds the list for one signed-in user (created in `AuthGate`). A failed refresh
+  keeps the last server-confirmed list and marks it stale with its update time; overlapping
+  refreshes are dropped.
+- `groupFixtures`, `matchesQuery`, `fixtureSports` and `visibleTo` group by day, put LIVE first,
+  search, filter by sport, and limit scorers to their `scorerUids` once the server returns them.
+- Times are shown in IST (`IstTime`): from `kickoffAt` when the response has it, otherwise the
+  server's `startTimeLabel`. Switch to `getAdminMatches` when URJA-App#97 lands.
 
 ## Required practices
 

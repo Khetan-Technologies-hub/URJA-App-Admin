@@ -165,6 +165,29 @@ and loading feedback, plus `jetpack-compose` state guidance. All screens reuse t
 - **Google mark:** `material-icons-core` has no Google logo, so the button uses the account icon.
   Swap in the official Google "G" asset if strict Google branding is required.
 
+## Fixture list (ticket #6)
+
+`ui-ux-pro-max` pass (8 Dec 2026): `ux` searches for pull-to-refresh, empty search results and
+sticky headers, plus `jetpack-compose` list guidance. Built from the tokens and components above.
+
+- **Toolbar:** labelled search field ("Search teams or sports", capped at `formMaxWidth`), a
+  48 dp refresh icon button (spinner and disabled while a refresh runs), the last server update in
+  `caption` ("Updated 10:22 AM IST", always IST), and horizontally scrolling sport filter chips
+  (All sports + one per sport; selected = `primaryContainer` + check icon, not colour alone).
+- **List:** a lazy grid with stable keys. Cards are at least `fixtureCardMinWidth` (320 dp), so
+  phones show one column and wide Desktop windows add columns instead of stretching a card.
+  Each day has a full-width `title` heading with its match count in `caption`.
+- **Card:** `StatusChip` + sport · stage; both teams with scores (`mono`, bold) once a match has
+  started; LIVE clock text in `live`; the winner in `successInk` once completed; kickoff time
+  (`mono`, IST) and venue in `textMuted`. LIVE cards are a polite live region.
+- **States:** first load = `LoadingState`; first load failed = warning `EmptyState` with the typed
+  reason and **Retry**; no fixtures = `EmptyState`; no search results = `EmptyState` with
+  **Clear filters**. A failed refresh keeps the list and pins `StaleBanner` (with Retry) under the toolbar,
+  so it stays visible however far the list is scrolled; an `ErrorBanner` is added only when the
+  reason needs action (signed out, no permission, bad server data), not for plain offline.
+- **Refresh:** pull-to-refresh on phones and tablets only; Desktop uses the button, so a stray
+  scroll gesture never triggers a refresh.
+
 ## Motion
 
 Subtle only: 150–200 ms state changes, no decorative animation, no scroll reveals.

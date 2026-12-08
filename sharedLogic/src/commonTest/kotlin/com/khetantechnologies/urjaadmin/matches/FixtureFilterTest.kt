@@ -1,0 +1,119 @@
+package com.khetantechnologies.urjaadmin.matches
+
+import com.khetantechnologies.urjaadmin.model.AdminMatch
+import com.khetantechnologies.urjaadmin.model.AdminRole
+import com.khetantechnologies.urjaadmin.model.MatchStatus
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class FixtureFilterTest {
+    private fun match(
+        id: String,
+        day: Int = 1,
+        status: MatchStatus = MatchStatus.UPCOMING,
+        time: String = "10:00 AM IST",
+        sport: String = "Football",
+        teamA: String = "Alpha",
+        teamB: String = "Beta",
+        dayLabel: String = "Day $day · 1$day Feb",
+        scorers: List<String>? = null,
+        kickoff: Long? = null,
+    ) = AdminMatch(
+        id = id, dayNumber = day, status = status, startTimeLabel = time, sport = sport,
+        teamA = teamA, teamB = teamB, teamAShort = teamA.take(3).uppercase(), teamBShort = teamB.take(3).uppercase(),
+        dayLabel = dayLabel, scorerUids = scorers, kickoffAtMillis = kickoff,
+    )
+
+    @Test
+    fun groupsByDayAscendingWithUnscheduledLast() {
+        val days = groupFixtures(listOf(match("a", day = 2), match("b", day = 0), match("c", day = 1)))
+        assertEquals(listOf(1, 2, 0), days.map { it.dayNumber })
+        assertEquals("Day 1 · 11 Feb", days[0].label)
+        assertEquals("Unscheduled", days[2].label)
+    }
+
+    @Test
+    fun fallsBackToDayNumberWhenLabelMissing() {
+        assertEquals("Day 3", groupFixtures(listOf(match("a", day = 3, dayLabel = ""))).single().label)
+    }
+
+    @Test
+    fun liveFirstThenUpcomingThenCompletedEachByTime() {
+        val day = groupFixtures(
+            listOf(
+                match("done", status = MatchStatus.COMPLETED, time = "08:00 AM IST"),
+                match("late", time = "01:00 PM IST"),
+                match("early", time = "11:00 AM IST"),
+                match("live", status = MatchStatus.LIVE, time = "09:00 AM IST"),
+                match("noon", time = "12:00 PM IST"),
+            ),
+        ).single()
+        assertEquals(listOf("live", "early", "noon", "late", "done"), day.matches.map { it.id })
+    }
+
+    @Test
+    fun kickoffAtWinsOverTheLabelAndTiesBreakById() {
+        // 04:30 UTC = 10:00 AM IST; 03:30 UTC = 09:00 AM IST.
+        val day = groupFixtures(
+            listOf(
+                match("b", time = "08:00 AM IST", kickoff = 1_739_507_400_000 + 3_600_000),
+                match("a", time = "11:00 AM IST", kickoff = 1_739_507_400_000),
+                match("c", time = "garbled"),
+                match("d", time = "garbled"),
+            ),
+        ).single()
+        assertEquals(listOf("a", "b", "c", "d"), day.matches.map { it.id })
+    }
+
+    @Test
+    fun searchMatchesTeamsShortNamesAndSportIgnoringCase() {
+        val all = listOf(
+            match("1", teamA = "Kirori Mal", teamB = "Hansraj"),
+            match("2", sport = "Kabaddi", teamA = "Ramjas", teamB = "Hindu"),
+            match("3", teamA = "Stephens", teamB = "Miranda"),
+        )
+        fun ids(search: String) = groupFixtures(all, FixtureQuery(search = search)).flatMap { it.matches }.map { it.id }
+        assertEquals(listOf("1"), ids("  hansRAJ "))
+        assertEquals(listOf("2"), ids("kabaddi"))
+        assertEquals(listOf("3"), ids("MIR"))
+        assertEquals(listOf("1", "2", "3"), ids(""))
+        assertTrue(ids("nobody").isEmpty())
+    }
+
+    @Test
+    fun sportFilterCombinesWithSearch() {
+        val all = listOf(
+            match("1", sport = "Football", teamA = "Alpha"),
+            match("2", sport = "Cricket", teamA = "Alpha"),
+            match("3", sport = "Cricket", teamA = "Gamma"),
+        )
+        val ids = groupFixtures(all, FixtureQuery(search = "alpha", sport = "cricket")).flatMap { it.matches }.map { it.id }
+        assertEquals(listOf("2"), ids)
+    }
+
+    @Test
+    fun sportsAreDistinctAndSorted() {
+        val sports = fixtureSports(listOf(match("1", sport = "kabaddi"), match("2", sport = "Football"), match("3", sport = "Football"), match("4", sport = " ")))
+        assertEquals(listOf("Football", "kabaddi"), sports)
+    }
+
+    @Test
+    fun scorersSeeEverythingUntilScorerUidsExist() {
+        val all = listOf(match("a"), match("b"))
+        assertEquals(all, visibleTo(all, AdminRole.SCORER, "u1"))
+    }
+
+    @Test
+    fun scorersSeeOnlyAssignedMatchesOnceScorerUidsExist() {
+        val all = listOf(match("mine", scorers = listOf("u1")), match("other", scorers = listOf("u2")), match("unset"))
+        assertEquals(listOf("mine", "unset"), visibleTo(all, AdminRole.SCORER, "u1").map { it.id })
+        assertEquals(all, visibleTo(all, AdminRole.ORGANISER, "u1"))
+    }
+
+    @Test
+    fun kickoffLabelIsAlwaysIst() {
+        assertEquals("10:00 AM IST", kickoffTimeLabel(match("a", kickoff = 1_739_507_400_000)))
+        assertEquals("04:30 PM IST", kickoffTimeLabel(match("a", time = "04:30 PM IST")))
+    }
+}
