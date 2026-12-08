@@ -142,10 +142,12 @@ replace the temporary "Preview as" role menu from #4.
     - The stored session is ciphertext only; no token, email or claim is in plain text.
     - Sign-out (with confirmation) emptied the store, and a relaunch showed the sign-in card.
     - No crashes or app errors in logcat on either device.
-  - **Desktop, on Windows against production:** browser sign-in reached the Owner sections, and the session was saved to Windows Credential Manager.
+  - **Desktop, on Windows against production:**
+    - Browser sign-in reached the Owner sections.
+    - Session restore was checked from the session saved in Windows Credential Manager: the session was found, a fresh token came back, and the role was re-read. That stored session belonged to a no-role account (`akhetan_be25@…`), so restore correctly led to access denied.
   - **Shared flow:** also verified against the Auth emulator. The Desktop OAuth mechanics are covered by a simulated-browser test.
   - **iOS:** code-complete but **not built or tested**. This machine is Windows, and the iOS build needs macOS/Xcode.
-- [x] **An account with `organizer: true` reaches the match sections; an account without any claim sees access denied.** Met: `AdminClaimsTest`, `AuthRepositoryTest` and the emulator test. In production, the bootstrapped owner (`role: owner`, `organizer: true`) reached all sections on Android and Desktop. Access denied for a real no-claim account was checked only on the emulator, to avoid creating extra production accounts.
+- [x] **An account with `organizer: true` reaches the match sections; an account without any claim sees access denied.** Met: `AdminClaimsTest`, `AuthRepositoryTest` and the emulator test. In production, the bootstrapped owner (`role: owner`, `organizer: true`) reached all sections on Android and Desktop. Access denied for a real no-claim account was also confirmed in production on Desktop, through session restore.
 - [x] **Role-to-section rules live in `sharedLogic` and are unit-tested.** Met: `resolveAdminRole`, `visibleSections`, `canAccess` and `hasAdminAccess` in `sharedLogic`, with tests.
 - [x] **No client secret, service-account key or token is committed; Firebase settings come from `FirebaseFunctionsConfig`.** Met.
   - Every value comes from `local.properties`, the environment or `Secrets.xcconfig`, which are git-ignored; only `.example` files with empty values are committed.
