@@ -18,6 +18,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -50,7 +51,7 @@ internal fun Section.icon(): ImageVector = when (this) {
     Section.ANNOUNCEMENTS -> Icons.Default.Notifications
     Section.LEADERBOARD -> Icons.Default.Star
     Section.REDEMPTION -> Icons.Default.ShoppingCart
-    Section.ROLES -> Icons.Default.Lock
+    Section.CONTENT -> Icons.Default.Edit
 }
 
 internal fun roleLabel(role: AdminRole?): String =

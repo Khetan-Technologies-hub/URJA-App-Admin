@@ -2,6 +2,7 @@ package com.khetantechnologies.urjaadmin
 
 import androidx.compose.runtime.Composable
 import com.khetantechnologies.urjaadmin.auth.AdminServices
+import com.khetantechnologies.urjaadmin.location.CurrentLocationSource
 import com.khetantechnologies.urjaadmin.model.AdminPlatform
 import com.khetantechnologies.urjaadmin.ui.auth.AuthGate
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaAdminTheme
@@ -18,6 +19,8 @@ fun App(
     services: AdminServices,
     desktop: Boolean = false,
     platform: AdminPlatform = if (desktop) AdminPlatform.DESKTOP else AdminPlatform.ANDROID,
+    /** "Use my current location" for venues; Android and iOS pass one, Desktop none (#12). */
+    location: CurrentLocationSource? = null,
 ) {
     UrjaAdminTheme {
         AuthGate(
@@ -26,7 +29,9 @@ fun App(
             matches = services.matches,
             matchUpdates = services.matchUpdates,
             roles = services.roles,
+            catalog = services.catalog,
             platform = platform,
+            location = location,
         )
     }
 }

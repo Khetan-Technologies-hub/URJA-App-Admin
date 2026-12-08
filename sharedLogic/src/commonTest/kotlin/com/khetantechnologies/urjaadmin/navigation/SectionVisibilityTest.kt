@@ -32,8 +32,18 @@ class SectionVisibilityTest {
 
     @Test
     fun onlyOwnerManagesRoles() {
+        assertTrue(ContentPage.ROLES in visibleContentPages(AdminRole.OWNER))
         AdminRole.entries.filter { it != AdminRole.OWNER }.forEach { role ->
-            assertTrue(Section.ROLES !in visibleSections(role), "$role must not see roles")
+            assertTrue(ContentPage.ROLES !in visibleContentPages(role), "$role must not see roles")
+        }
+    }
+
+    @Test
+    fun onlyOwnersAndOrganisersSeeContent() {
+        assertEquals(ContentPage.entries.filter { it != ContentPage.ROLES }, visibleContentPages(AdminRole.ORGANISER))
+        listOf(AdminRole.SCORER, AdminRole.DESK, AdminRole.VIEWER, null).forEach { role ->
+            assertTrue(Section.CONTENT !in visibleSections(role))
+            assertTrue(visibleContentPages(role).isEmpty())
         }
     }
 
@@ -52,6 +62,7 @@ class SectionVisibilityTest {
     @Test
     fun everyKeyHasEnglishText() {
         val keys = Section.entries.map { it.titleKey } +
+            ContentPage.entries.flatMap { listOf(it.titleKey, it.bodyKey) } +
             AdminRole.entries.map { it.labelKey } +
             MatchStatus.entries.map { it.labelKey }
         keys.forEach { assertTrue(it in EnglishStrings.strings, "Missing English text for $it") }

@@ -4,6 +4,8 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>URJA Admin uses your location only when you tap "Use my current location", to fill in a venue's coordinates.</string>
 	<!-- Sign-in settings: values come from Configuration/Secrets.xcconfig (not committed). -->
 	<key>GIDClientID</key>
 	<string>$(GOOGLE_CLIENT_ID)</string>

@@ -23,6 +23,10 @@ import com.khetantechnologies.urjaadmin.matches.MatchUpdateRepository
 import com.khetantechnologies.urjaadmin.model.AdminPlatform
 import com.khetantechnologies.urjaadmin.model.AdminRole
 import com.khetantechnologies.urjaadmin.roles.RolesRepository
+import com.khetantechnologies.urjaadmin.catalog.CatalogRepository
+import com.khetantechnologies.urjaadmin.catalog.CatalogStore
+import com.khetantechnologies.urjaadmin.location.CurrentLocationSource
+import com.khetantechnologies.urjaadmin.navigation.visibleContentPages
 import com.khetantechnologies.urjaadmin.roles.RolesStore
 import com.khetantechnologies.urjaadmin.ui.components.LoadingState
 import com.khetantechnologies.urjaadmin.ui.shell.AppShell
@@ -42,6 +46,8 @@ fun AuthGate(
     matches: MatchRepository? = null,
     matchUpdates: MatchUpdateRepository? = null,
     roles: RolesRepository? = null,
+    catalog: CatalogRepository? = null,
+    location: CurrentLocationSource? = null,
     platform: AdminPlatform = if (desktop) AdminPlatform.DESKTOP else AdminPlatform.ANDROID,
 ) {
     val state by auth.state.collectAsStateWithLifecycle()
@@ -83,6 +89,10 @@ fun AuthGate(
             val rolesStore = remember {
                 roles?.takeIf { current.session.role == AdminRole.OWNER }?.let { RolesStore(it, platform) }
             }
+            // The catalogue for owners and organisers (#12).
+            val catalogStore = remember {
+                catalog?.takeIf { visibleContentPages(current.session.role).isNotEmpty() }?.let { CatalogStore(it, platform) }
+            }
             AppShell(
                 session = current.session,
                 stale = current.stale,
@@ -91,6 +101,8 @@ fun AuthGate(
                 fixtures = fixtures,
                 matchUpdates = matchUpdates,
                 roles = rolesStore,
+                catalog = catalogStore,
+                location = location,
             )
         }
     }

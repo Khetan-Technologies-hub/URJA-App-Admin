@@ -40,7 +40,9 @@ import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.navigation.Section
 import com.khetantechnologies.urjaadmin.navigation.visibleSections
 import com.khetantechnologies.urjaadmin.roles.RolesStore
-import com.khetantechnologies.urjaadmin.ui.roles.RolesScreen
+import com.khetantechnologies.urjaadmin.catalog.CatalogStore
+import com.khetantechnologies.urjaadmin.location.CurrentLocationSource
+import com.khetantechnologies.urjaadmin.ui.content.ContentScreen
 import com.khetantechnologies.urjaadmin.ui.auth.AccountMenu
 import com.khetantechnologies.urjaadmin.ui.components.EmptyState
 import com.khetantechnologies.urjaadmin.ui.components.NoticeBanner
@@ -60,7 +62,8 @@ import com.khetantechnologies.urjaadmin.ui.theme.widthClassFor
  * was read from a cached token while offline. With [fixtures], the Matches section shows the
  * server fixture list (ticket #6); without it (previews, snapshot tests) it shows a placeholder.
  * With [matchUpdates], tapping a fixture opens its match actions (ticket #7). With [roles], the
- * Roles section shows admin accounts and the audit log (ticket #18).
+ * Content section's Roles page shows admin accounts and the audit log (ticket #18). With
+ * [catalog], the Content section manages sports, events, colleges, teams and venues (ticket #12).
  */
 @Composable
 fun AppShell(
@@ -71,6 +74,8 @@ fun AppShell(
     fixtures: FixturesStore? = null,
     matchUpdates: MatchUpdateRepository? = null,
     roles: RolesStore? = null,
+    catalog: CatalogStore? = null,
+    location: CurrentLocationSource? = null,
 ) {
     val role = session.role
     val sections = visibleSections(role)
@@ -139,8 +144,8 @@ fun AppShell(
                                 )
                                 selected == Section.MATCHES && fixtures != null ->
                                     MatchesScreen(fixtures, session, desktop, matchUpdates)
-                                selected == Section.ROLES && roles != null ->
-                                    RolesScreen(roles, session, desktop)
+                                selected == Section.CONTENT ->
+                                    ContentScreen(session, desktop, roles, catalog, location)
                                 else -> EmptyState(
                                     message = LocalizationRegistry.t(
                                         Strings.section_placeholder,

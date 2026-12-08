@@ -1,0 +1,512 @@
+package com.khetantechnologies.urjaadmin.ui.content
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import com.khetantechnologies.urjaadmin.catalog.CatalogField
+import com.khetantechnologies.urjaadmin.catalog.CatalogForm
+import com.khetantechnologies.urjaadmin.catalog.CatalogKind
+import com.khetantechnologies.urjaadmin.catalog.CatalogRecord
+import com.khetantechnologies.urjaadmin.catalog.CatalogState
+import com.khetantechnologies.urjaadmin.catalog.CatalogStore
+import com.khetantechnologies.urjaadmin.catalog.ConfirmedSave
+import com.khetantechnologies.urjaadmin.catalog.FieldBlockReason
+import com.khetantechnologies.urjaadmin.catalog.FieldProblem
+import com.khetantechnologies.urjaadmin.catalog.FieldType
+import com.khetantechnologies.urjaadmin.data.AdminCallError
+import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
+import com.khetantechnologies.urjaadmin.i18n.Strings
+import com.khetantechnologies.urjaadmin.location.CurrentLocationSource
+import com.khetantechnologies.urjaadmin.location.LocationResult
+import com.khetantechnologies.urjaadmin.matches.IstTime
+import com.khetantechnologies.urjaadmin.ui.components.EmptyState
+import com.khetantechnologies.urjaadmin.ui.components.ErrorBanner
+import com.khetantechnologies.urjaadmin.ui.components.LoadingState
+import com.khetantechnologies.urjaadmin.ui.components.NoticeBanner
+import com.khetantechnologies.urjaadmin.ui.components.StaleBanner
+import com.khetantechnologies.urjaadmin.ui.components.UrjaButton
+import com.khetantechnologies.urjaadmin.ui.components.UrjaButtonVariant
+import com.khetantechnologies.urjaadmin.ui.components.UrjaCard
+import com.khetantechnologies.urjaadmin.ui.components.UrjaFilterChip
+import com.khetantechnologies.urjaadmin.ui.components.UrjaTextField
+import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
+import com.khetantechnologies.urjaadmin.ui.theme.WindowWidthClass
+import kotlinx.coroutines.launch
+
+/**
+ * List and editor for one catalogue kind (ticket #12, spec §5.6–5.8). Wide windows show the list
+ * and the editor side by side; elsewhere the editor replaces the list. Every field follows the
+ * shared [CatalogForm] rules; a save shows as done only after the server confirms it.
+ */
+@Composable
+fun CatalogScreen(kind: CatalogKind, store: CatalogStore, desktop: Boolean, location: CurrentLocationSource?) {
+    val state by store.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    // `null` = list only; "" = a new record; otherwise the ID being edited.
+    var editing by rememberSaveable(kind) { mutableStateOf<String?>(null) }
+    var search by rememberSaveable(kind) { mutableStateOf("") }
+
+    LaunchedEffect(store) { if (!store.state.value.loaded) store.refresh() }
+
+    val wide = UrjaTheme.widthClass == WindowWidthClass.EXPANDED
+    val openEditor: (String) -> Unit = {
+        store.dismissSaveResult()
+        editing = it
+    }
+    val list: @Composable (Modifier) -> Unit = { modifier ->
+        RecordList(
+            kind = kind,
+            state = state,
+            search = search,
+            onSearch = { search = it },
+            selectedId = editing,
+            onOpen = openEditor,
+            onNew = { openEditor("") },
+            onRefresh = { scope.launch { store.refresh() } },
+            modifier = modifier,
+        )
+    }
+    val editor: @Composable (String, Modifier) -> Unit = { id, modifier ->
+        // Keyed by record, so switching records starts from that record's stored values.
+        androidx.compose.runtime.key(kind, id) {
+            RecordEditor(
+                kind = kind,
+                store = store,
+                state = state,
+                recordId = id.ifEmpty { null },
+                location = location,
+                onClose = { editing = null },
+                onCreated = { editing = it },
+                modifier = modifier,
+            )
+        }
+    }
+    val current = editing
+    when {
+        current == null -> list(Modifier.fillMaxSize())
+        wide -> Row(Modifier.fillMaxSize()) {
+            list(Modifier.weight(1f).fillMaxHeight())
+            VerticalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
+            editor(current, Modifier.weight(1.2f).fillMaxHeight().background(UrjaTheme.colors.surface))
+        }
+        else -> editor(current, Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+private fun gutter() = if (UrjaTheme.widthClass == WindowWidthClass.COMPACT) UrjaTheme.spacing.md else UrjaTheme.spacing.lg
+
+@Composable
+private fun RecordList(
+    kind: CatalogKind,
+    state: CatalogState,
+    search: String,
+    onSearch: (String) -> Unit,
+    selectedId: String?,
+    onOpen: (String) -> Unit,
+    onNew: () -> Unit,
+    onRefresh: () -> Unit,
+    modifier: Modifier,
+) {
+    val spacing = UrjaTheme.spacing
+    val query = search.trim().lowercase()
+    val records = state.of(kind).filter { query.isEmpty() || it.name.lowercase().contains(query) || it.id.contains(query) }
+    Column(modifier) {
+        Column(Modifier.padding(horizontal = gutter(), vertical = spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                Column(Modifier.weight(1f)) {
+                    state.updatedMillis?.let {
+                        Text(LocalizationRegistry.t(Strings.catalog_last_updated, IstTime.formatTime(it)), style = UrjaTheme.type.caption, color = UrjaTheme.colors.textMuted)
+                    }
+                }
+                if (state.loading) {
+                    CircularProgressIndicator(Modifier.size(UrjaTheme.sizes.spinnerInline), strokeWidth = UrjaTheme.sizes.spinnerStroke, color = UrjaTheme.colors.primary)
+                } else {
+                    IconButton(onClick = onRefresh) {
+                        Icon(Icons.Default.Refresh, LocalizationRegistry.t(Strings.catalog_refresh), tint = UrjaTheme.colors.textSecondary)
+                    }
+                }
+                UrjaButton(text = LocalizationRegistry.t(Strings.catalog_new), onClick = onNew, icon = Icons.Default.Add, enabled = state.loaded)
+            }
+            UrjaTextField(value = search, onValueChange = onSearch, label = LocalizationRegistry.t(Strings.catalog_search), modifier = Modifier.fillMaxWidth())
+            val error = state.loadError
+            when {
+                !state.loaded && state.loading -> LoadingState(Modifier.fillMaxWidth().padding(spacing.xl))
+                !state.loaded && error != null -> ErrorBanner(LocalizationRegistry.t(error.messageKey), onRetry = onRefresh)
+                state.stale && error != null -> {
+                    StaleBanner(IstTime.formatTime(state.updatedMillis ?: 0), onRetry = if (state.loading) null else onRefresh)
+                    if (error != AdminCallError.OFFLINE) ErrorBanner(LocalizationRegistry.t(error.messageKey))
+                }
+            }
+        }
+        HorizontalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
+        if (state.loaded && records.isEmpty()) {
+            EmptyState(
+                message = LocalizationRegistry.t(if (query.isEmpty()) Strings.catalog_empty else Strings.catalog_no_results),
+                modifier = Modifier.fillMaxWidth().padding(spacing.xl),
+            )
+        }
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = gutter(), vertical = spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
+        ) {
+            items(records, key = { it.id }) { record ->
+                RecordRow(kind, record, selected = record.id == selectedId, onClick = { onOpen(record.id) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecordRow(kind: CatalogKind, record: CatalogRecord, selected: Boolean, onClick: () -> Unit) {
+    val colors = UrjaTheme.colors
+    val spacing = UrjaTheme.spacing
+    UrjaCard(onClick = onClick, modifier = if (selected) Modifier.background(colors.primaryContainer, UrjaTheme.shapes.md) else Modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+            Text(record.name, style = UrjaTheme.type.subtitle, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(summary(kind, record), style = UrjaTheme.type.bodySmall, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                Flag(
+                    LocalizationRegistry.t(if (record.published) Strings.catalog_published else Strings.catalog_draft),
+                    if (record.published) colors.successContainer else colors.completedContainer,
+                    if (record.published) colors.successInk else colors.completedInk,
+                )
+                if (record.isSample) Flag(LocalizationRegistry.t(Strings.catalog_sample), colors.warningContainer, colors.warningInk)
+                Text(record.id, style = UrjaTheme.type.mono, color = colors.textMuted)
+            }
+        }
+    }
+}
+
+/** One line under the name, from the fields that identify a record of this kind. */
+private fun summary(kind: CatalogKind, record: CatalogRecord): String = when (kind) {
+    CatalogKind.SPORTS -> listOfNotNull(record.text("category"), record.text("eraLink")).joinToString(" · ")
+    CatalogKind.EVENTS -> listOfNotNull(record.text("sportId"), record.text("venueName")).joinToString(" · ")
+    CatalogKind.COLLEGES -> listOfNotNull(record.text("shortName"), record.text("city")).joinToString(" · ")
+    CatalogKind.TEAMS -> listOfNotNull(record.text("shortName"), record.text("collegeId"), record.text("eventId")).joinToString(" · ")
+    CatalogKind.VENUES -> listOfNotNull(record.text("coordinatesLabel"), record.text("campusZone")?.takeIf { it.isNotBlank() }).joinToString(" · ")
+}
+
+@Composable
+private fun Flag(text: String, container: Color, ink: Color) {
+    Text(
+        text,
+        style = UrjaTheme.type.caption,
+        color = ink,
+        modifier = Modifier.background(container, UrjaTheme.shapes.sm).padding(horizontal = UrjaTheme.spacing.sm, vertical = UrjaTheme.spacing.xxs),
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RecordEditor(
+    kind: CatalogKind,
+    store: CatalogStore,
+    state: CatalogState,
+    recordId: String?,
+    location: CurrentLocationSource?,
+    onClose: () -> Unit,
+    onCreated: (String) -> Unit,
+    modifier: Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val spacing = UrjaTheme.spacing
+    val record = recordId?.let { state.find(kind, it) }
+    val original = remember(record) { record?.let { CatalogForm.toRaw(kind, it) } }
+    var raw by remember { mutableStateOf(original ?: CatalogForm.defaults(kind)) }
+    var newId by rememberSaveable { mutableStateOf(kind.idPrefix) }
+    var tried by rememberSaveable { mutableStateOf(false) }
+    val isNew = recordId == null
+    val problems = remember(raw, newId, state.records) {
+        CatalogForm.validate(kind, raw, state.knownIds, newId.trim().takeIf { isNew })
+    }
+    val saving = state.isSaving
+    val title = LocalizationRegistry.t(
+        if (isNew) Strings.catalog_new_title else Strings.catalog_edit_title,
+        LocalizationRegistry.t(kind.page.titleKey),
+    )
+    val save: () -> Unit = {
+        tried = true
+        if (problems.isEmpty() && !saving) {
+            val id = if (isNew) newId.trim() else recordId.orEmpty()
+            scope.launch {
+                val outcome = store.save(kind, id, raw, original)
+                if (isNew && outcome is com.khetantechnologies.urjaadmin.catalog.SaveOutcome.Saved) onCreated(id)
+            }
+        }
+    }
+    val update: (String, String) -> Unit = { key, value -> raw = raw + (key to value) }
+
+    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = gutter(), vertical = spacing.lg), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = UrjaTheme.type.title, color = UrjaTheme.colors.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
+            UrjaButton(text = LocalizationRegistry.t(Strings.catalog_back), onClick = onClose, variant = UrjaButtonVariant.TEXT, enabled = !saving)
+        }
+        SaveOutcomeLine(kind, recordId, state)
+        if (record?.isSample == true) NoticeBanner(LocalizationRegistry.t(Strings.catalog_sample_note))
+        if (!isNew) NoticeBanner(LocalizationRegistry.t(Strings.catalog_unpublish_hint))
+
+        if (isNew) {
+            UrjaTextField(
+                value = newId,
+                onValueChange = { newId = it.lowercase() },
+                label = LocalizationRegistry.t(Strings.catalog_id_label),
+                helper = LocalizationRegistry.t(Strings.catalog_id_helper, kind.idPrefix.ifEmpty { "cricket" }),
+                error = problems.firstOrNull { it.field == "id" }?.takeIf { tried || newId != kind.idPrefix }?.let(::problemText),
+                enabled = !saving,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            Text(LocalizationRegistry.t(Strings.catalog_id_fixed, recordId), style = UrjaTheme.type.mono, color = UrjaTheme.colors.textMuted)
+        }
+
+        kind.fields.forEach { field ->
+            val value = raw[field.key].orEmpty()
+            val changed = original != null && original[field.key] != value
+            val serverProblem = state.saveServerMessage?.takeIf {
+                state.saveError == AdminCallError.INVALID_INPUT && serverFieldMatches(state.saveServerField, field.key)
+            }
+            val error = serverProblem
+                ?: problems.firstOrNull { it.field == field.key }?.takeIf { tried || changed || (isNew && value.isNotEmpty()) }?.let(::problemText)
+            FieldInput(kind, field, value, error, enabled = !saving, state = state, onChange = { update(field.key, it) })
+            if (kind == CatalogKind.VENUES && field.key == "lng") {
+                LocationButton(location, enabled = !saving) { lat, lng ->
+                    raw = raw + ("lat" to lat) + ("lng" to lng)
+                }
+            }
+        }
+
+        if (tried && problems.isNotEmpty()) ErrorBanner(LocalizationRegistry.t(Strings.catalog_fix_fields))
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            UrjaButton(
+                text = LocalizationRegistry.t(Strings.catalog_save),
+                onClick = save,
+                enabled = !saving && (problems.isEmpty() || !tried),
+                loading = saving,
+                modifier = Modifier.weight(1f),
+            )
+            UrjaButton(text = LocalizationRegistry.t(Strings.catalog_cancel), onClick = onClose, variant = UrjaButtonVariant.SECONDARY, enabled = !saving)
+        }
+    }
+}
+
+/** A server field path such as `players[2].name` or `eligibility.gender` belongs to a form field. */
+private fun serverFieldMatches(serverField: String?, key: String): Boolean {
+    val path = serverField ?: return false
+    return path == key || path.startsWith("$key[") || path.startsWith("$key.") ||
+        (key.startsWith("eligibility.") && path.startsWith(key))
+}
+
+/** The server's confirmation or refusal of the last save of this record. */
+@Composable
+private fun SaveOutcomeLine(kind: CatalogKind, recordId: String?, state: CatalogState) {
+    val error = state.saveError
+    if (error != null) {
+        val message = buildString {
+            append(LocalizationRegistry.t(error.messageKey))
+            val server = state.saveServerMessage
+            if (error.showsServerMessage && !server.isNullOrBlank()) append("\n").append(LocalizationRegistry.t(Strings.call_error_server_said, server))
+            state.saveServerField?.let { append("\n").append(LocalizationRegistry.t(Strings.catalog_server_field, it)) }
+        }
+        ErrorBanner(message)
+        return
+    }
+    val saved = state.lastSaved?.takeIf { it.kind == kind && (recordId == null || it.id == recordId) } ?: return
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(UrjaTheme.spacing.xs),
+        modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = UrjaTheme.colors.successInk, modifier = Modifier.size(UrjaTheme.sizes.iconSmall))
+        Text(savedText(saved), style = UrjaTheme.type.label, color = UrjaTheme.colors.successInk)
+    }
+}
+
+private fun savedText(saved: ConfirmedSave): String {
+    val time = IstTime.formatTime(saved.atMillis)
+    return LocalizationRegistry.t(
+        when {
+            saved.created -> Strings.catalog_saved_created
+            saved.changed -> Strings.catalog_saved_changed
+            else -> Strings.catalog_saved_unchanged
+        },
+        saved.id,
+        time,
+    )
+}
+
+private fun problemText(problem: FieldProblem): String {
+    val args = if (problem.reason == FieldBlockReason.PATTERN) problem.args.map { LocalizationRegistry.t(it) } else problem.args
+    return LocalizationRegistry.t(problem.reason.messageKey, *args.toTypedArray())
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FieldInput(
+    kind: CatalogKind,
+    field: CatalogField,
+    value: String,
+    error: String?,
+    enabled: Boolean,
+    state: CatalogState,
+    onChange: (String) -> Unit,
+) {
+    val label = LocalizationRegistry.t(field.labelKey)
+    val helper = field.helperKey?.let { LocalizationRegistry.t(it) }
+    val spacing = UrjaTheme.spacing
+    when (field.type) {
+        FieldType.BOOLEAN -> {
+            val checked = value == "true"
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = UrjaTheme.sizes.touchTarget)
+                    .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = { onChange(it.toString()) }),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(label, style = UrjaTheme.type.label, color = UrjaTheme.colors.textPrimary)
+                    helper?.let { Text(it, style = UrjaTheme.type.caption, color = UrjaTheme.colors.textSecondary) }
+                }
+                Switch(
+                    checked = checked,
+                    onCheckedChange = null,
+                    enabled = enabled,
+                    colors = SwitchDefaults.colors(checkedTrackColor = UrjaTheme.colors.primary),
+                )
+            }
+        }
+        FieldType.CHOICE, FieldType.LINK -> {
+            val options: List<Pair<String, String>> = if (field.type == FieldType.CHOICE) {
+                field.choices.map { it to it }
+            } else {
+                state.of(field.link ?: kind).map { it.id to it.name }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                Text(label + if (field.required) " *" else "", style = UrjaTheme.type.label, color = UrjaTheme.colors.textSecondary)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    if (!field.required) UrjaFilterChip(LocalizationRegistry.t(Strings.catalog_none), value.isEmpty(), { onChange("") }, enabled = enabled)
+                    options.forEach { (id, name) -> UrjaFilterChip(name, value == id, { onChange(id) }, enabled = enabled) }
+                }
+                helper?.let { Text(it, style = UrjaTheme.type.caption, color = UrjaTheme.colors.textSecondary) }
+                error?.let { Text(it, style = UrjaTheme.type.caption, color = UrjaTheme.colors.dangerInk) }
+            }
+        }
+        else -> UrjaTextField(
+            value = value,
+            onValueChange = onChange,
+            label = label + if (field.required) " *" else "",
+            helper = helper,
+            error = error,
+            enabled = enabled,
+            singleLine = field.type != FieldType.LONG_TEXT && field.type != FieldType.PLAYERS,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = when (field.type) {
+                    FieldType.WHOLE_NUMBER -> KeyboardType.Number
+                    FieldType.DECIMAL -> KeyboardType.Decimal
+                    FieldType.URL -> KeyboardType.Uri
+                    else -> KeyboardType.Text
+                },
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** "Use my current location" for a venue (Android and iOS only; Desktop passes no source). */
+@Composable
+private fun LocationButton(location: CurrentLocationSource?, enabled: Boolean, onFound: (String, String) -> Unit) {
+    val spacing = UrjaTheme.spacing
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        if (location != null) {
+            val scope = rememberCoroutineScope()
+            var busy by remember { mutableStateOf(false) }
+            var message by remember { mutableStateOf<String?>(null) }
+            UrjaButton(
+                text = LocalizationRegistry.t(if (busy) Strings.catalog_locating else Strings.catalog_use_location),
+                onClick = {
+                    busy = true
+                    scope.launch {
+                        message = when (val result = location.currentLocation()) {
+                            is LocationResult.Found -> {
+                                onFound(result.lat.roundTo(6), result.lng.roundTo(6))
+                                LocalizationRegistry.t(Strings.catalog_location_filled, result.accuracyMeters.toInt())
+                            }
+                            LocationResult.PermissionDenied -> LocalizationRegistry.t(Strings.catalog_location_denied)
+                            LocationResult.Unavailable -> LocalizationRegistry.t(Strings.catalog_location_unavailable)
+                        }
+                        busy = false
+                    }
+                },
+                icon = Icons.Default.LocationOn,
+                variant = UrjaButtonVariant.SECONDARY,
+                enabled = enabled && !busy,
+                loading = busy,
+            )
+            message?.let {
+                Text(it, style = UrjaTheme.type.caption, color = UrjaTheme.colors.textSecondary, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
+        }
+        Text(LocalizationRegistry.t(Strings.catalog_map_note), style = UrjaTheme.type.caption, color = UrjaTheme.colors.textMuted)
+    }
+}
+
+/** Six decimal places is about 10 cm: plenty for a venue. */
+private fun Double.roundTo(places: Int): String {
+    var factor = 1.0
+    repeat(places) { factor *= 10 }
+    val rounded = kotlin.math.round(this * factor) / factor
+    return rounded.toString()
+}

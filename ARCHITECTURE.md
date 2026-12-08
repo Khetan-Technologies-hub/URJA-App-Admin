@@ -149,6 +149,38 @@ Shared across admin features in `sharedLogic/data`: `AdminCallError` / `AdminCal
 map callable failures to typed reasons (with the server's message and `details.field` when sent),
 `callAdmin` wraps `FirebaseCallableClient`, and `JsonFields.kt` reads callable answers.
 
+## Content section and catalogue (ticket #12)
+
+The fifth section is **Content** (owner and organiser). It lists `ContentPage`s from
+`visibleContentPages(role)`: Sports, Events, Colleges, Teams and Venues for both roles, and Roles
+(ticket #18) for owners only. Roles moved here from its own section so no role sees more than five
+sections.
+
+Everything except the screens lives in `sharedLogic/catalog`:
+
+- `CatalogSchema` describes each kind's fields (type, required, ranges, patterns, links), mirroring
+  the backend's `catalog.ts` parsers (URJA-App#96).
+- `CatalogForm` is the shared rule set:
+  - it edits every field as text;
+  - it validates with typed `FieldBlockReason`s, including links to records that don't exist,
+    min ≤ max team size, and registration closing after it opens;
+  - it builds the payload: all values for a new record, only changed fields for an edit, `null`
+    to clear an optional link or URL.
+- `CatalogRepository` (`CallableCatalogRepository`, exposed as `AdminServices.catalog`) calls
+  `listCatalog` and the five `upsert*` callables. It accepts only an answer for the same ID.
+- `CatalogStore`:
+  - one save at a time, confirmed by the server, then a reload;
+  - a failed load keeps the list, marked stale;
+  - an `invalid-argument` refusal keeps the server's `details.field`, so the form marks that field.
+
+"Use my current location" for venues comes through `CurrentLocationSource`, passed to `App`:
+
+- `AndroidCurrentLocation` (androidApp, `LocationManager`, permission at the point of use);
+- `IosCurrentLocation` (shared/iosMain, `CLLocationManager`);
+- none on Desktop.
+
+There is no map picker yet.
+
 ## Required practices
 
 - Keep business decisions, validation, projections, and user-facing strings in `sharedLogic`.
