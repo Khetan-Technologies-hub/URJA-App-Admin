@@ -4,6 +4,8 @@ import com.khetantechnologies.urjaadmin.catalog.CallableCatalogRepository
 import com.khetantechnologies.urjaadmin.catalog.CatalogRepository
 import com.khetantechnologies.urjaadmin.roles.CallableRolesRepository
 import com.khetantechnologies.urjaadmin.scorers.CallableScorersRepository
+import com.khetantechnologies.urjaadmin.fixtures.CallableFixtureRepository
+import com.khetantechnologies.urjaadmin.fixtures.FixtureRepository
 import com.khetantechnologies.urjaadmin.scoring.CallableScoringDefinitionsRepository
 import com.khetantechnologies.urjaadmin.scoring.ScoringDefinitionsRepository
 import com.khetantechnologies.urjaadmin.scorers.ScorersRepository
@@ -65,6 +67,9 @@ class AdminServices(
 
     /** Scorers per sport (ticket #20): `listScorers` and `assignSportScorer`. */
     val scorers: ScorersRepository = CallableScorersRepository(callables)
+
+    /** Fixture writes (ticket #11): `upsertFixture` and `importFixtures`. */
+    val fixtureWrites: FixtureRepository = CallableFixtureRepository(callables)
 
     /** Score buttons for the sports the caller may score (ticket #21, `getScoringDefinitions`). */
     val scoringDefinitions: ScoringDefinitionsRepository = CallableScoringDefinitionsRepository(callables)

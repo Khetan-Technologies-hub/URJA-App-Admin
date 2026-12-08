@@ -47,6 +47,8 @@ fun hasAdminAccess(role: AdminRole?): Boolean = visibleSections(role).isNotEmpty
 
 /** Pages inside the Content section, in the order they're listed. */
 enum class ContentPage(val titleKey: String, val bodyKey: String) {
+    /** Create, edit and import fixtures (#11). */
+    FIXTURES(Strings.fixtures_page_title, Strings.fixtures_page_body),
     SPORTS(Strings.catalog_sports, Strings.catalog_sports_body),
     /** Each sport's counters, score buttons and score text (#19). */
     SCORING(Strings.scoring_title, Strings.scoring_body),

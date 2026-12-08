@@ -42,6 +42,7 @@ import com.khetantechnologies.urjaadmin.navigation.visibleSections
 import com.khetantechnologies.urjaadmin.roles.RolesStore
 import com.khetantechnologies.urjaadmin.catalog.CatalogStore
 import com.khetantechnologies.urjaadmin.scorers.ScorersStore
+import com.khetantechnologies.urjaadmin.fixtures.FixtureRepository
 import com.khetantechnologies.urjaadmin.scoring.ScoringDefinitionsStore
 import com.khetantechnologies.urjaadmin.location.CurrentLocationSource
 import com.khetantechnologies.urjaadmin.ui.content.ContentScreen
@@ -78,6 +79,7 @@ fun AppShell(
     roles: RolesStore? = null,
     catalog: CatalogStore? = null,
     scorers: ScorersStore? = null,
+    fixtureWrites: FixtureRepository? = null,
     definitions: ScoringDefinitionsStore? = null,
     location: CurrentLocationSource? = null,
 ) {
@@ -149,7 +151,7 @@ fun AppShell(
                                 selected == Section.MATCHES && fixtures != null ->
                                     MatchesScreen(fixtures, session, desktop, matchUpdates, definitions)
                                 selected == Section.CONTENT ->
-                                    ContentScreen(session, desktop, roles, catalog, location, scorers)
+                                    ContentScreen(session, desktop, roles, catalog, location, scorers, fixtures, fixtureWrites)
                                 else -> EmptyState(
                                     message = LocalizationRegistry.t(
                                         Strings.section_placeholder,

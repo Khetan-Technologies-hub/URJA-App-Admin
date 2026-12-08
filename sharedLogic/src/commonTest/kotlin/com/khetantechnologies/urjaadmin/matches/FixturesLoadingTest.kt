@@ -48,6 +48,32 @@ class FixturesLoadingTest {
         http to """{"error":{"status":"$status","message":"nope"}}"""
 
     @Test
+    fun prefersGetAdminMatchesWithDraftsAndCatalogueIds() = runTest {
+        val engine = MockEngine { request ->
+            assertTrue(request.url.toString().endsWith("/getAdminMatches"))
+            respond(
+                """{"result":{"matches":[{"id":"m1","status":"UPCOMING","published":false,"sportId":"cricket","eventId":"ev_c","teamAId":"t_a","durationMinutes":90}]}}""",
+                HttpStatusCode.OK,
+                headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        }
+        val repo = CallableMatchRepository(
+            FirebaseCallableClient(
+                HttpClient(engine),
+                FirebaseFunctionsConfig("project-id", "asia-south1"),
+                object : FirebaseIdTokenProvider {
+                    override suspend fun getIdToken(forceRefresh: Boolean): String = "token"
+                },
+            ),
+        )
+        val match = repo.getMatches().single()
+        assertFalse(match.published)
+        assertEquals("cricket", match.sportId)
+        assertEquals("ev_c", match.eventId)
+        assertEquals(90, match.durationMinutes)
+    }
+
+    @Test
     fun loadsFixturesFromTheServer() = runTest {
         val store = FixturesStore(repository(HttpStatusCode.OK to oneMatch), nowMillis = { 42L })
         store.refresh()

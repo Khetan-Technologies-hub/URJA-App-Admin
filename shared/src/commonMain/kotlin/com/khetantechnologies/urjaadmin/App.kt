@@ -31,6 +31,7 @@ fun App(
             roles = services.roles,
             catalog = services.catalog,
             scorers = services.scorers,
+            fixtureWrites = services.fixtureWrites,
             scoringDefinitions = services.scoringDefinitions,
             platform = platform,
             location = location,

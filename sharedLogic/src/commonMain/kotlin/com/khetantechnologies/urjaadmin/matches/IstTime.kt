@@ -47,6 +47,18 @@ object IstTime {
         return "${day.pad()} ${MONTHS[month - 1]} $year"
     }
 
+    /** `2027-02-18`: the IST calendar date, for date fields (#11). */
+    fun isoDate(epochMillis: Long): String {
+        val (year, month, day) = civilDate(dayIndex(epochMillis))
+        return "$year-${month.pad()}-${day.pad()}"
+    }
+
+    /** `19:30`: the IST clock time, for time fields (#11). */
+    fun clock24(epochMillis: Long): String {
+        val minutes = minutesOfDay(epochMillis)
+        return "${(minutes / 60).pad()}:${(minutes % 60).pad()}"
+    }
+
     /** `09 Dec 2026, 07:30 PM IST`. */
     fun formatDateTime(epochMillis: Long): String = "${formatDate(epochMillis)}, ${formatTime(epochMillis)}"
 

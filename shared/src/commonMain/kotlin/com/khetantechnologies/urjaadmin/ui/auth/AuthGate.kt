@@ -27,6 +27,7 @@ import com.khetantechnologies.urjaadmin.catalog.CatalogRepository
 import com.khetantechnologies.urjaadmin.catalog.CatalogStore
 import com.khetantechnologies.urjaadmin.scorers.ScorersRepository
 import com.khetantechnologies.urjaadmin.scorers.ScorersStore
+import com.khetantechnologies.urjaadmin.fixtures.FixtureRepository
 import com.khetantechnologies.urjaadmin.matches.canUpdateMatches
 import com.khetantechnologies.urjaadmin.scoring.ScoringDefinitionsRepository
 import com.khetantechnologies.urjaadmin.scoring.ScoringDefinitionsStore
@@ -53,6 +54,7 @@ fun AuthGate(
     roles: RolesRepository? = null,
     catalog: CatalogRepository? = null,
     scorers: ScorersRepository? = null,
+    fixtureWrites: FixtureRepository? = null,
     scoringDefinitions: ScoringDefinitionsRepository? = null,
     location: CurrentLocationSource? = null,
     platform: AdminPlatform = if (desktop) AdminPlatform.DESKTOP else AdminPlatform.ANDROID,
@@ -117,6 +119,7 @@ fun AuthGate(
                 roles = rolesStore,
                 catalog = catalogStore,
                 scorers = scorersStore,
+                fixtureWrites = fixtureWrites,
                 definitions = definitionsStore,
                 location = location,
             )
