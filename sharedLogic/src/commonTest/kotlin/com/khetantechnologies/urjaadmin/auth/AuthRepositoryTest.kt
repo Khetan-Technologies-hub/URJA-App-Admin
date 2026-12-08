@@ -129,6 +129,15 @@ class AuthRepositoryTest {
     }
 
     @Test
+    fun unexpectedPlatformErrorIsReportedNotThrown() = runTest {
+        val google = FakeGoogle { throw IllegalStateException("platform bug") }
+        val auth = repo(FakeFirebase(), google = google)
+        auth.signIn()
+        assertEquals(AuthState.SignedOut(SignInError.FAILED), auth.state.value)
+        assertNull(auth.getIdToken(forceRefresh = false))
+    }
+
+    @Test
     fun missingConfigIsReportedNotThrown() = runTest {
         val auth = repo(FakeFirebase(), config = null)
         auth.signIn()

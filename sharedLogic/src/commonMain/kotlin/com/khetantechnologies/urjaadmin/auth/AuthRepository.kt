@@ -81,6 +81,10 @@ class AuthRepository @OptIn(ExperimentalTime::class) constructor(
         } catch (failure: AuthFailure) {
             mutex.withLock { live = null }
             _state.value = AuthState.SignedOut(failure.reason)
+        } catch (unexpected: Exception) {
+            // A platform sign-in bug must show "sign-in failed", never crash the app.
+            mutex.withLock { live = null }
+            _state.value = AuthState.SignedOut(SignInError.FAILED)
         }
     }
 

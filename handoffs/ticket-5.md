@@ -156,7 +156,7 @@ replace the temporary "Preview as" role menu from #4.
 
 ## Deviations / decisions
 
-- **Shared REST core instead of the Firebase SDKs on Android and iOS.** The developer agreed to this. One tested code path covers all three platforms, and it meets the Keystore requirement exactly; the Firebase Android SDK keeps its session in plain preferences. The trade-off is that App Check (§4.4) isn't wired yet and would need the Firebase SDK or a REST App Check exchange later.
+- **Shared REST core instead of the Firebase SDKs on Android and iOS.** The developer agreed to this. Desktop has no Firebase SDK, so the REST path was needed anyway; using it everywhere gives one tested code path for all three platforms. It also lets the app own its token storage (Keystore-encrypted on Android), so the storage requirement doesn't depend on how a Firebase SDK version stores its session. The trade-off is that App Check (§4.4) isn't wired yet and would need the Firebase SDK or a REST App Check exchange later.
 - **`organizer: true` with no `role` resolves to Organiser** (PO decision for this ticket). A known `role` claim always wins, and an unknown `role` falls back to the organizer flag.
 - **PERMISSION_DENIED refreshes the token and re-reads the role, but does not retry the call.** A retry could send a consequential action twice. The caller still gets the original error.
 - **Offline restore:** if the refresh fails because of the network, the last known role is shown with a "role last checked when you were online" notice. Admin calls still need a fresh token, so they fail until the device is back online. A revoked or expired session signs out and clears storage.
@@ -164,6 +164,7 @@ replace the temporary "Preview as" role menu from #4.
 - **Desktop settings are compiled into a generated resource at build time.** Google treats a Desktop OAuth client secret as non-confidential, but it is still kept out of the repository.
 - **The sign-in button uses the account icon, not the Google "G" mark**, because `material-icons-core` has no Google logo. Noted in `docs/design-system.md`.
 - **Firebase SDK on Android, for other features only** (developer decision, after the PR opened). The `google-services` plugin and the Firebase BoM are set up. The plugin is applied only when the git-ignored `androidApp/google-services.json` is present, so clones without it still build. No Firebase product library is added yet, and sign-in stays on the REST core.
+- **Unexpected sign-in errors are contained** (manager review). Any exception other than a typed sign-in failure or cancellation now ends as "Google sign-in failed" instead of crashing the app. Covered by `unexpectedPlatformErrorIsReportedNotThrown`.
 - **Tablet navigation follows orientation** (developer request, 8 Dec).
   - Phones and tablets use a bottom bar in portrait and a rail in landscape. The rail's items share its full height.
   - Desktop windows still choose by width.
