@@ -1,6 +1,6 @@
 # Handoff — Ticket #13
 
-**Ticket:** #13 — Check-in sites per sport
+**Ticket:** #13 — [Check-in] Configure check-in sites per sport
 **Branch:** `ticket-13-checkin-sites`, **stacked on `ticket-11-fixtures`**. That's the tip of the open chain #27 → … → #33, which contains its dependency #12 (PR #28). **Needs backend URJA-App#103 (PR Khetan-Technologies-hub/URJA-App#148)** for `upsertCheckInSite`/`listCheckInSites`.
 
 ## Summary
