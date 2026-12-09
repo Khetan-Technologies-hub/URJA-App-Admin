@@ -42,7 +42,13 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.automirrored.filled.Send as SendMirrored
+import androidx.compose.runtime.staticCompositionLocalOf
+import com.khetantechnologies.urjaadmin.announcements.MatchAnnouncementRepository
+import com.khetantechnologies.urjaadmin.announcements.MatchAnnouncementStore
+import com.khetantechnologies.urjaadmin.announcements.canAnnounce
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
+import com.khetantechnologies.urjaadmin.ui.components.UrjaButtonVariant
 import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.matches.ConfirmedUpdate
 import com.khetantechnologies.urjaadmin.matches.FinalResultDraft
@@ -91,6 +97,8 @@ fun MatchPanel(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     onFinalise: (FinalResultDraft) -> Unit = {},
+    /** Opens the announcement flow (#9); `null` hides the action. */
+    onAnnounce: (() -> Unit)? = null,
 ) {
     val spacing = UrjaTheme.spacing
     Column(
@@ -141,6 +149,18 @@ fun MatchPanel(
                 CompletedResult(match)
                 Muted(LocalizationRegistry.t(Strings.match_completed_readonly))
             }
+        }
+        if (onAnnounce != null && canAnnounce(match, role)) {
+            HorizontalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
+            Muted(LocalizationRegistry.t(Strings.announce_hint))
+            UrjaButton(
+                text = LocalizationRegistry.t(Strings.announce_open),
+                onClick = onAnnounce,
+                variant = UrjaButtonVariant.SECONDARY,
+                icon = Icons.AutoMirrored.Filled.SendMirrored,
+                enabled = !state.isSending,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -374,6 +394,25 @@ internal fun MatchPanelHost(
 ) {
     val state by updates.state.collectAsState()
     val current = withConfirmed(match, state.lastConfirmed, fixturesUpdatedMillis)
+    val announcementRepository = LocalMatchAnnouncements.current
+    val platform = LocalAdminPlatform.current
+    val announcements = remember(match.id, announcementRepository) {
+        announcementRepository?.let { MatchAnnouncementStore(it, platform) }
+    }
+    var announcing by remember(match.id) { mutableStateOf(false) }
+    if (announcing && announcements != null) {
+        val announcementState by announcements.state.collectAsState()
+        AnnouncementDialog(
+            match = current,
+            state = announcementState,
+            onSend = { scope.launch { announcements.send() } },
+            onRetryPreview = { scope.launch { announcements.loadPreview(current) } },
+            onClose = {
+                announcing = false
+                announcements.reset()
+            },
+        )
+    }
     MatchPanel(
         match = current,
         role = session.role,
@@ -382,6 +421,12 @@ internal fun MatchPanelHost(
         onPublishScore = { a, b -> scope.launch { updates.publishScore(current, session.role, a, b) } },
         onEdit = { if (state.error != null) updates.dismissError() },
         onFinalise = { draft -> scope.launch { updates.finaliseMatch(current, session.role, draft) } },
+        onAnnounce = announcements?.let { store ->
+            {
+                announcing = true
+                scope.launch { store.loadPreview(current) }
+            }
+        },
         // Stays open while a request is in flight, so its outcome is always seen.
         onClose = { if (!state.isSending) onClose() },
         modifier = modifier,
@@ -424,3 +469,9 @@ internal fun MatchSheet(
         )
     }
 }
+
+/** The announcement callables (#9); `null` hides the action (tests, previews). */
+val LocalMatchAnnouncements = staticCompositionLocalOf<MatchAnnouncementRepository?> { null }
+
+/** "android", "ios" or "desktop", sent with audited callables. */
+val LocalAdminPlatform = staticCompositionLocalOf { "android" }

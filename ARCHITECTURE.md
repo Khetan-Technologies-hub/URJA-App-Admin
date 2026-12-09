@@ -354,6 +354,27 @@ and minimum stay in `checkInSites/{sportId}` (the URJA-App#85 format).
   - There's no in-app map: **Open the point in Maps** shows the centre, and the radius is stated
     in words.
 
+## Match announcements (ticket #9)
+
+`sharedLogic/announcements/MatchAnnouncement.kt` holds the flow; the server (URJA-App#108) writes
+the copy and sends the push.
+- `CallableMatchAnnouncementRepository` makes three calls:
+  1. `previewMatchAnnouncement({ matchId })` returns the server's title and body.
+  2. `saveAnnouncement` saves that copy **unchanged** as a `MATCH` draft for everyone.
+  3. `sendAnnouncement({ id })` returns `delivered`, `failed` and `alreadySent`.
+  Errors map to `AnnouncementError`. `NO_VENUE_LOCATION` and `NO_KICKOFF` come from the server's
+  `details.reason`, and a bare HTTP 404 means the callables aren't deployed.
+- `MatchAnnouncementStore`:
+  - handles one request at a time;
+  - saves the draft once and keeps its id, so a retry re-sends the same announcement, which the
+    server delivers at most once;
+  - shows success only from the server's answer.
+- UI: owners and organisers see **Announce match…** on an upcoming or live match's panel. The
+  `AnnouncementDialog` shows the preview read-only, then **Send announcement**, then an explicit
+  **Yes, send it now**, then the server's counts.
+- The repository and the platform name reach the panel through `LocalMatchAnnouncements` and
+  `LocalAdminPlatform`, which `App` provides. iOS passes `platform = "ios"`.
+
 ## Required practices
 
 - Keep business decisions, validation, projections, and user-facing strings in `sharedLogic`.
