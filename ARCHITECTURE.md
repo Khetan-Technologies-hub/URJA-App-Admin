@@ -308,6 +308,26 @@ edits upcoming fixtures, and imports CSV.
   own messages.
 - Scorers are per sport (#20), so fixtures have no scorer field.
 
+## Check-in sites (ticket #13)
+
+A Content page, **Check-in sites**, for owners and organisers. It sets each sport's point, radius
+and minimum stay in `checkInSites/{sportId}` (the URJA-App#85 format).
+- `sharedLogic/checkin/CheckInSites.kt`:
+  - `validateSite` is the shared rule for the #85 ranges (lat ±90, lng ±180, radius 25–2000 m,
+    stay 0–480 min, whole numbers);
+  - `venueOptions` and `venuesForSport` come from the catalogue;
+  - `CallableCheckInSitesRepository` calls `listCheckInSites` / `upsertCheckInSite`
+    (URJA-App#103);
+  - `CheckInSitesStore`: one save at a time; success only from the server.
+- UI (`ui/content/CheckInSitesScreen.kt`): one card per sport.
+  - The status: not set, a summary, or sample.
+  - A warning when the sport's events use more than one venue.
+  - Coordinates are typed, copied from a venue, or taken from **Use my current location**
+    (Android/iOS, via `CurrentLocationSource`).
+  - Radius and stay fields, with the note that a stay change affects new check-ins only.
+  - There's no in-app map: **Open the point in Maps** shows the centre, and the radius is stated
+    in words.
+
 ## Required practices
 
 - Keep business decisions, validation, projections, and user-facing strings in `sharedLogic`.

@@ -1,0 +1,90 @@
+package com.khetantechnologies.urjaadmin
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.runComposeUiTest
+import com.khetantechnologies.urjaadmin.catalog.CatalogKind
+import com.khetantechnologies.urjaadmin.catalog.CatalogRecord
+import com.khetantechnologies.urjaadmin.catalog.CatalogRepository
+import com.khetantechnologies.urjaadmin.catalog.CatalogStore
+import com.khetantechnologies.urjaadmin.catalog.UpsertResult
+import com.khetantechnologies.urjaadmin.checkin.CheckInSite
+import com.khetantechnologies.urjaadmin.checkin.CheckInSitesRepository
+import com.khetantechnologies.urjaadmin.checkin.CheckInSitesStore
+import com.khetantechnologies.urjaadmin.model.AdminPlatform
+import com.khetantechnologies.urjaadmin.model.AdminRole
+import com.khetantechnologies.urjaadmin.model.UserSession
+import com.khetantechnologies.urjaadmin.ui.content.CheckInSitesScreen
+import com.khetantechnologies.urjaadmin.ui.theme.LocalWindowWidthClass
+import com.khetantechnologies.urjaadmin.ui.theme.UrjaAdminTheme
+import com.khetantechnologies.urjaadmin.ui.theme.WindowWidthClass
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** Check-in sites (ticket #13): copy a venue's point, fix an out-of-range radius, save. */
+@OptIn(ExperimentalTestApi::class)
+class CheckInSitesUiTest {
+    private fun record(id: String, vararg fields: Pair<String, Any>) =
+        CatalogRecord(id, JsonObject(fields.associate { (key, value) -> key to (if (value is Number) JsonPrimitive(value) else JsonPrimitive(value.toString())) }))
+
+    private inner class Catalogue : CatalogRepository {
+        override suspend fun listCatalog() = mapOf(
+            CatalogKind.SPORTS to listOf(record("hockey", "name" to "Hockey")),
+            CatalogKind.VENUES to listOf(record("v_turf", "name" to "Turf", "lat" to 30.35, "lng" to 76.36), record("v_main", "name" to "Main", "lat" to 30.4, "lng" to 76.4)),
+            CatalogKind.EVENTS to listOf(record("e1", "sportId" to "hockey", "venueId" to "v_turf"), record("e2", "sportId" to "hockey", "venueId" to "v_main")),
+        )
+        override suspend fun upsert(kind: CatalogKind, id: String, fields: Map<String, JsonElement>, platform: AdminPlatform) = UpsertResult(id, false, false)
+    }
+
+    private class Server : CheckInSitesRepository {
+        val saved = mutableListOf<CheckInSite>()
+        override suspend fun list() = saved.toList()
+        override suspend fun save(site: CheckInSite, platform: AdminPlatform): CheckInSite = site.also { saved += it }
+    }
+
+    @Test
+    fun copyAVenueFixTheRadiusAndSave() = runComposeUiTest {
+        val server = Server()
+        setContent {
+            UrjaAdminTheme {
+                CompositionLocalProvider(LocalWindowWidthClass provides WindowWidthClass.MEDIUM) {
+                    CheckInSitesScreen(
+                        CheckInSitesStore(server, AdminPlatform.DESKTOP),
+                        CatalogStore(Catalogue(), AdminPlatform.DESKTOP),
+                        UserSession("u1", "org@x.test", role = AdminRole.ORGANISER),
+                        location = null,
+                    )
+                }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Hockey").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Not set", substring = true).assertExists()
+        onNodeWithText("plays at 2 venues", substring = true).assertExists()
+
+        onNode(hasText("Copy from Turf") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        val fields = onAllNodes(hasSetTextAction())
+        fields[2].performTextReplacement("5000")
+        onNodeWithText("Radius must be a whole number", substring = true).assertExists()
+        onNode(hasText("Save site") and hasClickAction()).assertIsNotEnabled()
+        assertEquals(0, server.saved.size)
+
+        fields[2].performTextReplacement("120")
+        onNode(hasText("Save site") and hasClickAction()).assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Server confirmed", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf(CheckInSite("hockey", 30.35, 76.36, 120, 20)), server.saved)
+        onNodeWithText("Check-in opens within 120 m", substring = true).assertExists()
+    }
+}

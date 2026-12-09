@@ -54,6 +54,8 @@ enum class ContentPage(val titleKey: String, val bodyKey: String) {
     SCORING(Strings.scoring_title, Strings.scoring_body),
     /** Which emails score which sports (#20). Owners assign; organisers see the list. */
     SCORERS(Strings.scorers_title, Strings.scorers_body),
+    /** Each sport's check-in point, radius and minimum stay (#13). */
+    CHECK_IN_SITES(Strings.checkin_title, Strings.checkin_body),
     EVENTS(Strings.catalog_events, Strings.catalog_events_body),
     COLLEGES(Strings.catalog_colleges, Strings.catalog_colleges_body),
     TEAMS(Strings.catalog_teams, Strings.catalog_teams_body),
