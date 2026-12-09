@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runComposeUiTest
 import com.khetantechnologies.urjaadmin.auth.AuthRepository
@@ -71,6 +72,7 @@ class MatchPanelUiTest {
     ) : MatchUpdateRepository {
         val starts = AtomicInteger()
         val scores = AtomicInteger()
+        val finals = AtomicInteger()
         override suspend fun startMatch(matchId: String) {
             starts.incrementAndGet()
             inner.startMatch(matchId)
@@ -79,6 +81,10 @@ class MatchPanelUiTest {
             scores.incrementAndGet()
             if (scoreDelayMs > 0) kotlinx.coroutines.delay(scoreDelayMs)
             inner.publishLiveScore(matchId, scoreA, scoreB)
+        }
+        override suspend fun publishFinalResult(matchId: String, scoreA: String, scoreB: String, officialWinner: String, officialBonusAnswers: Map<String, String>) {
+            finals.incrementAndGet()
+            inner.publishFinalResult(matchId, scoreA, scoreB, officialWinner, officialBonusAnswers)
         }
     }
 
@@ -103,6 +109,17 @@ class MatchPanelUiTest {
             gate?.await()
             if (offline) throw MatchUpdateException(MatchUpdateError.OFFLINE)
             match = match.copy(scoreA = scoreA, scoreB = scoreB)
+        }
+
+        override suspend fun publishFinalResult(matchId: String, scoreA: String, scoreB: String, officialWinner: String, officialBonusAnswers: Map<String, String>) {
+            if (match.status != MatchStatus.LIVE) {
+                throw MatchUpdateException(MatchUpdateError.INVALID_TRANSITION, "Cannot transition match from ${match.status} to COMPLETED.")
+            }
+            match = match.copy(
+                status = MatchStatus.COMPLETED, scoreA = scoreA, scoreB = scoreB, officialWinner = officialWinner,
+                officialBonusAnswers = officialBonusAnswers,
+                bonusQuestions = match.bonusQuestions.map { it.copy(officialAnswer = officialBonusAnswers[it.id]) },
+            )
         }
     }
 
@@ -144,6 +161,30 @@ class MatchPanelUiTest {
         }
     }
 
+    /** Ticket #8: finalise with winner and every answer, confirm, then see the result read only. */
+    @Test
+    fun finaliseAgainstFakeServer() {
+        val server = FakeServer(
+            sampleMatch("m8").copy(
+                bonusQuestions = listOf(
+                    com.khetantechnologies.urjaadmin.model.AdminBonusQuestion(
+                        id = "q_top", prompt = "Top scorer", pointsReward = 200, options = listOf("Asha", "Ravi"),
+                    ),
+                ),
+            ),
+        )
+        val updates = Counting(server)
+        runComposeUiTest {
+            show(FixturesStore(server), updates)
+            startAndScore(updates)
+            finalise(updates, answers = listOf("Ravi"))
+            assertEquals(MatchStatus.COMPLETED, server.match.status)
+            assertEquals("River Valley", server.match.officialWinner)
+            assertEquals(mapOf("q_top" to "Ravi"), server.match.officialBonusAnswers)
+            onNodeWithText("Top scorer: Ravi", substring = true).assertExists()
+        }
+    }
+
     @Test
     fun againstEmulator() = runBlocking {
         val auth = System.getenv("URJA_AUTH_EMULATOR")?.trimEnd('/')
@@ -178,10 +219,13 @@ class MatchPanelUiTest {
                 onNodeWithText("Post score").performClick()
                 waitForText("Server confirmed 165/4 – 3")
                 assertEquals(2, updates.scores.get(), "a double click sent a second update")
+                // #8: the seeded match has no bonus questions, so the winner alone completes it.
+                finalise(updates, answers = emptyList())
             }
             val stored = repository.getMatches().first { it.id == matchId }
-            assertEquals(MatchStatus.LIVE, stored.status)
-            assertEquals("165/4" to "3", stored.scoreA to stored.scoreB)
+            assertEquals(MatchStatus.COMPLETED, stored.status)
+            assertEquals("River Valley", stored.officialWinner)
+            assertEquals("166/4" to "3", stored.scoreA to stored.scoreB)
         } finally {
             http.close()
         }
@@ -227,6 +271,42 @@ class MatchPanelUiTest {
         onNodeWithText("Post score").assertIsEnabled().performClick()
         waitForText("Server confirmed 164/4 – 3", substring = true)
         assertEquals(1, updates.scores.get())
+    }
+
+    /**
+     * Opens the final-result form, checks Review stays disabled until the winner (River Valley)
+     * and each of [answers] are chosen, confirms, and checks the completed match has no edit action.
+     */
+    private fun ComposeUiTest.finalise(updates: Counting, answers: List<String>) {
+        onNodeWithText("Finalise result…").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        waitForText("Final result")
+        onNodeWithText("Review result").assertIsNotEnabled()
+        enterScores("166/4", "3")
+        choose("River Valley")
+        answers.forEach { answer ->
+            onNodeWithText("Review result").assertIsNotEnabled()
+            choose(answer)
+        }
+        onNodeWithText("Review result").assertIsEnabled().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        waitForText("Finalise NCC vs RVC?")
+        onNodeWithText("can't be changed", substring = true).assertExists()
+        onNodeWithText("Winner: River Valley", substring = true).assertExists()
+        assertEquals(0, updates.finals.get())
+        onNodeWithText("Publish final result").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        waitForText("Result confirmed by the server at", substring = true)
+        assertEquals(1, updates.finals.get())
+        waitForText("Only an owner can amend the result", substring = true)
+        assertEquals(0, onAllNodesWithText("Finalise result…").fetchSemanticsNodes().size)
+        assertEquals(0, onAllNodesWithText("Post score").fetchSemanticsNodes().size)
+    }
+
+    private fun ComposeUiTest.choose(option: String) {
+        onNode(
+            hasText(option) and androidx.compose.ui.test.SemanticsMatcher.expectValue(
+                androidx.compose.ui.semantics.SemanticsProperties.Role,
+                androidx.compose.ui.semantics.Role.RadioButton,
+            ),
+        ).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
     }
 
     private fun ComposeUiTest.enterScores(a: String, b: String) {

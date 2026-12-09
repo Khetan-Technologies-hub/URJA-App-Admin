@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.matches.ConfirmedUpdate
+import com.khetantechnologies.urjaadmin.matches.FinalResultDraft
 import com.khetantechnologies.urjaadmin.matches.IstTime
 import com.khetantechnologies.urjaadmin.matches.MatchAction
 import com.khetantechnologies.urjaadmin.matches.MatchUpdateState
@@ -64,6 +66,7 @@ import com.khetantechnologies.urjaadmin.ui.components.ErrorBanner
 import com.khetantechnologies.urjaadmin.ui.components.NoticeBanner
 import com.khetantechnologies.urjaadmin.ui.components.StatusChip
 import com.khetantechnologies.urjaadmin.ui.components.UrjaButton
+import com.khetantechnologies.urjaadmin.ui.components.UrjaButtonVariant
 import com.khetantechnologies.urjaadmin.ui.components.UrjaTextField
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
 import kotlinx.coroutines.CoroutineScope
@@ -87,6 +90,7 @@ fun MatchPanel(
     onEdit: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onFinalise: (FinalResultDraft) -> Unit = {},
 ) {
     val spacing = UrjaTheme.spacing
     Column(
@@ -111,8 +115,32 @@ fun MatchPanel(
         when {
             !role.canUpdateMatches() -> Muted(LocalizationRegistry.t(Strings.match_block_not_allowed))
             match.status == MatchStatus.UPCOMING -> StartSection(match, role, state, onStart)
-            match.status == MatchStatus.LIVE -> ScoreSection(match, role, state, onPublishScore, onEdit)
-            else -> Muted(LocalizationRegistry.t(Strings.match_completed_readonly))
+            match.status == MatchStatus.LIVE -> {
+                var finalising by rememberSaveable(match.id) { mutableStateOf(false) }
+                if (finalising) {
+                    FinalResultSection(match, role, state, onFinalise, onCancel = { finalising = false }, onEdit = onEdit)
+                } else {
+                    ScoreSection(match, role, state, onPublishScore, onEdit)
+                    HorizontalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
+                    Muted(LocalizationRegistry.t(Strings.final_open_hint))
+                    UrjaButton(
+                        text = LocalizationRegistry.t(Strings.final_open),
+                        onClick = {
+                            onEdit()
+                            finalising = true
+                        },
+                        variant = UrjaButtonVariant.SECONDARY,
+                        icon = Icons.Default.Star,
+                        enabled = !state.isSending,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            else -> {
+                // A completed match offers no edit action (#8).
+                CompletedResult(match)
+                Muted(LocalizationRegistry.t(Strings.match_completed_readonly))
+            }
         }
     }
 }
@@ -199,6 +227,7 @@ private fun ConfirmationLine(state: MatchUpdateState) {
             when (confirmed.action) {
                 MatchAction.START -> LocalizationRegistry.t(Strings.match_started_at, time)
                 MatchAction.SCORE -> LocalizationRegistry.t(Strings.match_score_confirmed, confirmed.scoreA, confirmed.scoreB, time)
+                MatchAction.FINALISE -> LocalizationRegistry.t(Strings.final_confirmed, time)
             },
             style = UrjaTheme.type.label,
             color = colors.successInk,
@@ -209,6 +238,7 @@ private fun ConfirmationLine(state: MatchUpdateState) {
 private fun staleText(confirmed: ConfirmedUpdate, time: String): String = when (confirmed.action) {
     MatchAction.START -> LocalizationRegistry.t(Strings.match_started_at, time)
     MatchAction.SCORE -> LocalizationRegistry.t(Strings.match_score_stale, confirmed.scoreA, confirmed.scoreB, time)
+    MatchAction.FINALISE -> LocalizationRegistry.t(Strings.final_confirmed, time)
 }
 
 @Composable
@@ -318,11 +348,11 @@ private fun fieldError(value: String, teamA: Boolean, touched: Boolean): String?
     if (!touched) null else scoreFieldBlock(value, teamA)?.let { LocalizationRegistry.t(it.messageKey) }
 
 @Composable
-private fun Muted(text: String) {
+internal fun Muted(text: String) {
     Text(text, style = UrjaTheme.type.bodySmall, color = UrjaTheme.colors.textSecondary)
 }
 
-private fun matchTitle(match: AdminMatch): String {
+internal fun matchTitle(match: AdminMatch): String {
     val a = match.teamAShort.ifBlank { match.teamA }
     val b = match.teamBShort.ifBlank { match.teamB }
     return "$a ${LocalizationRegistry.t(Strings.fixtures_versus)} $b"
@@ -351,6 +381,7 @@ internal fun MatchPanelHost(
         onStart = { scope.launch { updates.startMatch(current, session.role) } },
         onPublishScore = { a, b -> scope.launch { updates.publishScore(current, session.role, a, b) } },
         onEdit = { if (state.error != null) updates.dismissError() },
+        onFinalise = { draft -> scope.launch { updates.finaliseMatch(current, session.role, draft) } },
         // Stays open while a request is in flight, so its outcome is always seen.
         onClose = { if (!state.isSending) onClose() },
         modifier = modifier,
