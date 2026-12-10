@@ -25,6 +25,8 @@ import com.khetantechnologies.urjaadmin.model.AdminRole
 import com.khetantechnologies.urjaadmin.roles.RolesRepository
 import com.khetantechnologies.urjaadmin.catalog.CatalogRepository
 import com.khetantechnologies.urjaadmin.catalog.CatalogStore
+import com.khetantechnologies.urjaadmin.checkin.CheckInSitesRepository
+import com.khetantechnologies.urjaadmin.checkin.CheckInSitesStore
 import com.khetantechnologies.urjaadmin.scorers.ScorersRepository
 import com.khetantechnologies.urjaadmin.scorers.ScorersStore
 import com.khetantechnologies.urjaadmin.fixtures.FixtureEditStore
@@ -55,6 +57,7 @@ fun AuthGate(
     roles: RolesRepository? = null,
     catalog: CatalogRepository? = null,
     scorers: ScorersRepository? = null,
+    checkInSites: CheckInSitesRepository? = null,
     fixtureWrites: FixtureRepository? = null,
     scoringDefinitions: ScoringDefinitionsRepository? = null,
     location: CurrentLocationSource? = null,
@@ -103,6 +106,9 @@ fun AuthGate(
             val scorersStore = remember {
                 scorers?.takeIf { visibleContentPages(current.session.role).isNotEmpty() }?.let { ScorersStore(it, platform) }
             }
+            val checkInSitesStore = remember {
+                checkInSites?.takeIf { visibleContentPages(current.session.role).isNotEmpty() }?.let { CheckInSitesStore(it, platform) }
+            }
             // Score buttons for owners, organisers and scorers (#21); loaded when Matches opens.
             val definitionsStore = remember {
                 scoringDefinitions?.takeIf { current.session.role.canUpdateMatches() }?.let(::ScoringDefinitionsStore)
@@ -126,6 +132,7 @@ fun AuthGate(
                 catalog = catalogStore,
                 scorers = scorersStore,
                 fixtureEdits = fixtureEdits,
+                checkInSites = checkInSitesStore,
                 definitions = definitionsStore,
                 location = location,
             )

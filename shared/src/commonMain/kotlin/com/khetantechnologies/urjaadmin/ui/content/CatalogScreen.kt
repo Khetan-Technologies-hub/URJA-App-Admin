@@ -67,7 +67,8 @@ import com.khetantechnologies.urjaadmin.data.AdminCallError
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.location.CurrentLocationSource
-import com.khetantechnologies.urjaadmin.location.LocationResult
+import com.khetantechnologies.urjaadmin.location.PointFromLocation
+import com.khetantechnologies.urjaadmin.location.pointForForm
 import com.khetantechnologies.urjaadmin.matches.IstTime
 import com.khetantechnologies.urjaadmin.ui.components.EmptyState
 import com.khetantechnologies.urjaadmin.ui.components.ErrorBanner
@@ -543,24 +544,23 @@ private fun LocationButton(location: CurrentLocationSource?, enabled: Boolean, o
                 onClick = {
                     busy = true
                     scope.launch {
-                        val result = try {
-                            location.currentLocation()
+                        // A platform failure counts as unavailable; only a precise fix fills the point.
+                        val point = try {
+                            location.pointForForm()
                         } catch (cancellation: CancellationException) {
                             busy = false
                             throw cancellation
-                        } catch (failure: Exception) {
-                            // A platform refusal (e.g. a provider the granted permission doesn't
-                            // cover) must not crash the app; the organiser can type coordinates.
-                            null
                         }
-                        message = when (result) {
-                            null -> LocalizationRegistry.t(Strings.catalog_location_failed)
-                            is LocationResult.Found -> {
-                                onFound(result.lat.roundTo(6), result.lng.roundTo(6))
-                                LocalizationRegistry.t(Strings.catalog_location_filled, result.accuracyMeters.toInt())
+                        message = when (point) {
+                            is PointFromLocation.Use -> {
+                                onFound(point.lat, point.lng)
+                                point.accuracyMeters?.let { LocalizationRegistry.t(Strings.catalog_location_filled, it) }
+                                    ?: LocalizationRegistry.t(Strings.location_filled_unknown)
                             }
-                            LocationResult.PermissionDenied -> LocalizationRegistry.t(Strings.catalog_location_denied)
-                            LocationResult.Unavailable -> LocalizationRegistry.t(Strings.catalog_location_unavailable)
+                            is PointFromLocation.TooRough -> LocalizationRegistry.t(Strings.location_too_rough, point.accuracyMeters)
+                            PointFromLocation.ApproximateOnly -> LocalizationRegistry.t(Strings.location_approximate)
+                            PointFromLocation.Denied -> LocalizationRegistry.t(Strings.catalog_location_denied)
+                            PointFromLocation.Unavailable -> LocalizationRegistry.t(Strings.catalog_location_unavailable)
                         }
                         busy = false
                     }
@@ -576,14 +576,6 @@ private fun LocationButton(location: CurrentLocationSource?, enabled: Boolean, o
         }
         Text(LocalizationRegistry.t(Strings.catalog_map_note), style = UrjaTheme.type.caption, color = UrjaTheme.colors.textMuted)
     }
-}
-
-/** Six decimal places is about 10 cm: plenty for a venue. */
-private fun Double.roundTo(places: Int): String {
-    var factor = 1.0
-    repeat(places) { factor *= 10 }
-    val rounded = kotlin.math.round(this * factor) / factor
-    return rounded.toString()
 }
 
 /**
