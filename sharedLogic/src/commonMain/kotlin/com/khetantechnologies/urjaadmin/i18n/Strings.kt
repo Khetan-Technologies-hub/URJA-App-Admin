@@ -432,4 +432,16 @@ object Strings {
     const val scorers_pending_since = "scorers_pending_since"
     const val scorers_by_you = "scorers_by_you"
     const val matches_draft = "matches_draft"
+
+    // Scorer portal (ticket #21)
+    const val portal_unreadable_score = "portal_unreadable_score"
+    const val portal_start_from_zero = "portal_start_from_zero"
+    const val portal_undo = "portal_undo"
+    const val portal_pending = "portal_pending"
+    const val portal_shortcuts_hint = "portal_shortcuts_hint"
+    const val portal_buttons_loading = "portal_buttons_loading"
+    const val portal_buttons_failed = "portal_buttons_failed"
+    const val portal_close_unsent_title = "portal_close_unsent_title"
+    const val portal_close_unsent_body = "portal_close_unsent_body"
+    const val portal_close_anyway = "portal_close_anyway"
 }

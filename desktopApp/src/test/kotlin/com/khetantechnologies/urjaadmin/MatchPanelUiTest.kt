@@ -211,7 +211,8 @@ class MatchPanelUiTest {
 
         // The LIVE form, with the push warning.
         waitForText("Update live score")
-        onNodeWithText("Every score update currently sends a push", substring = true).assertExists()
+        // Since URJA-App#98 a score update pushes only when asked to, and the app never asks.
+        onNodeWithText("Score updates don't send a push", substring = true).assertExists()
 
         // Invalid scores block Post score with the shared rule's messages.
         enterScores("", "3")

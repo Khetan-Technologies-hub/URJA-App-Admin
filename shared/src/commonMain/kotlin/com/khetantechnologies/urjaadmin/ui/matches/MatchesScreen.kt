@@ -70,6 +70,10 @@ import com.khetantechnologies.urjaadmin.matches.fixtureSports
 import com.khetantechnologies.urjaadmin.matches.groupFixtures
 import com.khetantechnologies.urjaadmin.matches.kickoffTimeLabel
 import com.khetantechnologies.urjaadmin.matches.visibleTo
+import com.khetantechnologies.urjaadmin.scoring.DefinitionsState
+import com.khetantechnologies.urjaadmin.scoring.ScorerBoardStore
+import com.khetantechnologies.urjaadmin.scoring.ScoringDefinitionsStore
+import com.khetantechnologies.urjaadmin.scoring.scoringFor
 import com.khetantechnologies.urjaadmin.model.AdminMatch
 import com.khetantechnologies.urjaadmin.model.MatchStatus
 import com.khetantechnologies.urjaadmin.model.UserSession
@@ -98,6 +102,8 @@ fun MatchesScreen(
     session: UserSession,
     desktop: Boolean,
     updates: MatchUpdateRepository? = null,
+    /** Score buttons per sport (#21); with them, a match of a set-up sport opens the scoreboard. */
+    definitions: ScoringDefinitionsStore? = null,
 ) {
     val state by store.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -120,6 +126,32 @@ fun MatchesScreen(
     val updateStore = remember(selected?.id, updates) {
         if (selected != null && updates != null) MatchUpdateStore(updates, onConfirmed = { store.refresh() }) else null
     }
+    // Score buttons (#21). Opening a match retries a load that failed, so a network drop at the
+    // ground doesn't leave the scorer without buttons for the rest of the session.
+    LaunchedEffect(definitions, selected?.id) {
+        if (definitions != null && definitions.state.value !is DefinitionsState.Loaded) definitions.load()
+    }
+    val definitionsState = definitions?.state?.collectAsState()?.value
+    // The scorer portal for a match whose sport has score buttons; #7's panel only when the sport
+    // has none. While the buttons are loading or failed to load, neither: never a silent fallback.
+    val scoring = (definitionsState as? DefinitionsState.Loaded)?.let { loaded ->
+        selected?.let { scoringFor(it, loaded.sports)?.definition }
+    }
+    val definitionsPending = definitions != null && definitionsState !is DefinitionsState.Loaded
+    val boardStore = remember(selected?.id, scoring, updates) {
+        if (selected != null && scoring != null && updates != null) {
+            ScorerBoardStore(
+                selected,
+                scoring,
+                updates,
+                loadedAtMillis = state.lastUpdatedMillis,
+                onConfirmed = { scope.launch { store.refresh() } },
+            )
+        } else {
+            null
+        }
+    }
+    val retryDefinitions: () -> Unit = { scope.launch { definitions?.load() } }
     val openMatch: ((String) -> Unit)? = if (updates != null) { id -> selectedId = id } else null
     val wide = UrjaTheme.widthClass == WindowWidthClass.EXPANDED
 
@@ -153,7 +185,25 @@ fun MatchesScreen(
                 if (desktop) body() else PullToRefresh(state.refreshing && state.hasLoaded, refresh, body)
             }
         }
-        if (wide && selected != null && updateStore != null) {
+        if (wide && selected != null && boardStore != null) {
+            VerticalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
+            ScoreboardPanel(
+                match = selected,
+                store = boardStore,
+                scope = scope,
+                onClose = { selectedId = null },
+                modifier = Modifier.width(UrjaTheme.sizes.matchPanelWidth).fillMaxHeight().background(UrjaTheme.colors.surface),
+            )
+        } else if (wide && selected != null && updates != null && definitionsPending) {
+            VerticalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
+            ButtonsUnavailable(
+                match = selected,
+                state = definitionsState,
+                onRetry = retryDefinitions,
+                onClose = { selectedId = null },
+                modifier = Modifier.width(UrjaTheme.sizes.matchPanelWidth).fillMaxHeight().background(UrjaTheme.colors.surface),
+            )
+        } else if (wide && selected != null && updateStore != null) {
             VerticalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
             MatchPanelHost(
                 match = selected,
@@ -166,7 +216,11 @@ fun MatchesScreen(
             )
         }
     }
-    if (!wide && selected != null && updateStore != null) {
+    if (!wide && selected != null && boardStore != null) {
+        ScoreboardSheet(selected, boardStore, scope, onClose = { selectedId = null })
+    } else if (!wide && selected != null && updates != null && definitionsPending) {
+        ButtonsUnavailableSheet(selected, definitionsState, onRetry = retryDefinitions, onClose = { selectedId = null })
+    } else if (!wide && selected != null && updateStore != null) {
         MatchSheet(selected, session, updateStore, state.lastUpdatedMillis, scope, onClose = { selectedId = null })
     }
 }
