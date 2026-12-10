@@ -2,7 +2,7 @@
 
 **Ticket:** #18 — [Admin] Manage admin roles and view the audit log
 **Branch:** `ticket-18-roles-audit-log` (base `main`)
-**Needs backend:** Khetan-Technologies-hub/URJA-App#136 (`listAdminUsers`), opened for this ticket. `setAdminRole` and `getAuditLog` are already on URJA-App `main` (#95).
+**Needs backend:** Khetan-Technologies-hub/URJA-App#136 (`listAdminUsers`), opened for this ticket and merged on 9 Dec 2026. `setAdminRole` and `getAuditLog` are on URJA-App `main` (#95). Deploy the Functions before releasing this screen.
 
 ## Summary
 
@@ -34,7 +34,7 @@ Everything except the screen is in `sharedLogic`. It also adds a shared admin-ca
 - `roles/RolesStore.kt` (new), the use case:
   - one change at a time; a second call while one is in flight returns `Ignored`;
   - success only from the server's answer;
-  - after a confirmed change it reloads the admin list and the first audit page;
+  - after a confirmed change it reloads the admin list and the first audit page. If a load was already running it waits for it and then reloads, so the change is always shown;
   - a failed load keeps the last list, marked stale;
   - `loadMoreAudit` appends the next page.
 - `matches/IstTime.kt`: `dayIndex`, `formatDate` and `formatDateTime` on the IST calendar.
@@ -43,7 +43,8 @@ Everything except the screen is in `sharedLogic`. It also adds a shared admin-ca
 
 **Shared UI — `shared/src/commonMain/.../`**
 - `ui/roles/RolesScreen.kt` (new): the two-tab screen described above. Content is centred at `formMaxWidth`, so Desktop doesn't stretch it.
-  - Confirmation dialogs stay locked while a request is in flight and close once the server has answered.
+  - Confirmation dialogs stay locked from Confirm until they close: after the server has answered and both lists have reloaded.
+  - The reason field belongs to the grant form. It is cleared after a confirmed change, and **Remove role** sends no reason, so a typed reason can't be recorded against a different change.
   - The outcome line is a polite live region.
   - If the session isn't an owner, it shows an owner-only message and never calls the server.
 - `ui/components/UrjaFilterChip.kt` (new): the fixture screen's chip style as a shared component, with a 48 dp target and a check mark when selected.
@@ -53,14 +54,15 @@ Everything except the screen is in `sharedLogic`. It also adds a shared admin-ca
 - `iosMain/MainViewController.kt`: passes `AdminPlatform.IOS`.
 
 **Tests**
-- `sharedLogic/src/commonTest/.../roles/RolesTest.kt` (13 tests against a mocked server):
+- `sharedLogic/src/commonTest/.../roles/RolesTest.kt` (14 tests against a mocked server):
   - request bodies, parsing, and a mismatched role in the answer treated as failure;
   - error mapping with server messages, and audit paging with the diff;
   - every rule, and the filters on IST days;
-  - the store: confirm then reload, blocked without a call, a double send ignored, stale after a failed refresh, a failed change keeping the server message, and load more.
+  - the store: confirm then reload, blocked without a call, a double send ignored, a change still reloading both lists when loads were already running, stale after a failed refresh, a failed change keeping the server message, and load more.
 - `desktopApp/src/test/.../RolesScreenUiTest.kt`: clicks through the real screen against an in-memory server:
   - grant Scorer through the dialog and see it confirmed;
   - self-demotion disabled by the shared rule;
+  - the grant's reason sent and then cleared, and a revoke sending no reason even with text left in the form;
   - revoke and see the account marked Revoked;
   - an unknown email refused with the server's message;
   - both changes in the audit log.
@@ -91,16 +93,25 @@ Everything except the screen is in `sharedLogic`. It also adds a shared admin-ca
 
 ## Deviations / decisions (made without the Manager)
 
-1. **Added a backend callable, URJA-App#136 (`listAdminUsers`).** #95 shipped no way to read `adminUsers`, and the rules deny all client access, so the admin list couldn't be built without it. It is owner only, returns revoked accounts too, and has its own test. This PR depends on it: merge #136 first.
+1. **Added a backend callable, URJA-App#136 (`listAdminUsers`).** #95 shipped no way to read `adminUsers`, and the rules deny all client access, so the admin list couldn't be built without it. It is owner only, returns revoked accounts too, and has its own test. This PR depended on it; #136 is now merged.
 2. **Audit filters run on the client, over the pages loaded so far.** Server-side filters would need composite Firestore indexes (`actorEmail` + `at`, `action` + `at`), and this repo has no index deploy set up. The screen says the filter only covers the loaded entries and offers **Load older entries**. If the log grows large, add server filters to `getAuditLog`.
 3. **Date filter is presets** (all, today, last 7 days, last 30 days) rather than a date picker. Compose Multiplatform has no shared date picker that suits all three platforms yet, and presets cover reviewing recent changes.
 4. **Action filter lists only actions seen in the loaded entries.** The callable names aren't a fixed list.
 5. **Platform plumbing:** `App` gained a `platform` parameter. Android and Desktop get the right value by default; iOS passes it in `MainViewController`. No Swift change was needed.
 6. **Shared `AdminCallError`** instead of a roles-only error enum, so later admin features reuse one mapping. Match fixtures and updates keep their own enums (unchanged).
-7. **Dialogs close when the call returns**, not from a "sending went false" effect. The UI test found that a fast answer can skip the in-flight state between frames and leave the dialog open. `MatchPanel` (#7) uses the effect pattern and could hit the same thing; not changed here.
+7. **Dialogs close when the call (and its reload) returns**, not from a "sending went false" effect. The UI test found that a fast answer can skip the in-flight state between frames and leave the dialog open. `MatchPanel` (#7) uses the effect pattern and could hit the same thing; not changed here.
 
 ## Open questions
 
 - Should the audit log be filtered on the server (needs Firestore indexes) before the fest, when it will hold thousands of score updates?
 - Spec §11 Q15 (a visible score-submission history for R1) is still open. This screen shows `publishMatchUpdate` entries only if that callable starts writing audit entries, which it doesn't today.
 - iOS: not built or run (no Mac here).
+
+## Review fixes (after Manager review of PR #27)
+
+- **Revoke no longer sends the grant form's reason.** Before, a reason typed for a grant was also recorded in the audit log for the next revoke. Revokes now send none, and the reason is cleared after a confirmed change. A revoke reason would need a reason field in the confirmation dialog; that's a follow-up if wanted.
+- **The reload after a change always runs.** `refreshUsers`/`refreshAudit` drop out when a load is already running, so a refresh or "Load older entries" started before the change could hide it. `setRole` now waits for any running load, then reloads both lists.
+- **Dialogs can't be confirmed twice.** They were unlocked between the server's answer and the end of the reload.
+- **"Today" follows the clock.** The audit filter is no longer remembered with the load time.
+- Not changed: the person filter matches the actor (email or uid), not the account that was changed. Leaving the screen mid-request cancels the reload, and the list refreshes on the next manual refresh.
+

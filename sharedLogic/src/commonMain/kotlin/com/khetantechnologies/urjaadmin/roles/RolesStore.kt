@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -77,24 +78,30 @@ class RolesStore @OptIn(ExperimentalTime::class) constructor(
     private val _state = MutableStateFlow(RolesState())
     val state: StateFlow<RolesState> = _state.asStateFlow()
 
+    /** Reloads the admin list. Dropped if a load is already running. */
     @Throws(CancellationException::class)
     suspend fun refreshUsers() {
         if (!usersLock.tryLock()) return
         try {
-            _state.update { it.copy(loadingUsers = true) }
-            val users = try {
-                repository.listAdminUsers()
-            } catch (cancellation: CancellationException) {
-                _state.update { it.copy(loadingUsers = false) }
-                throw cancellation
-            } catch (failure: Exception) {
-                _state.update { it.copy(loadingUsers = false, usersError = failure.reason()) }
-                return
-            }
-            _state.update { it.copy(users = users, usersUpdatedMillis = nowMillis(), loadingUsers = false, usersError = null) }
+            loadUsers()
         } finally {
             usersLock.unlock()
         }
+    }
+
+    /** Call with [usersLock] held. */
+    private suspend fun loadUsers() {
+        _state.update { it.copy(loadingUsers = true) }
+        val users = try {
+            repository.listAdminUsers()
+        } catch (cancellation: CancellationException) {
+            _state.update { it.copy(loadingUsers = false) }
+            throw cancellation
+        } catch (failure: Exception) {
+            _state.update { it.copy(loadingUsers = false, usersError = failure.reason()) }
+            return
+        }
+        _state.update { it.copy(users = users, usersUpdatedMillis = nowMillis(), loadingUsers = false, usersError = null) }
     }
 
     /** Loads the newest page, replacing what was loaded. */
@@ -111,29 +118,34 @@ class RolesStore @OptIn(ExperimentalTime::class) constructor(
     private suspend fun loadAudit(reset: Boolean) {
         if (!auditLock.tryLock()) return
         try {
-            val token = if (reset) null else _state.value.auditNextPageToken
-            _state.update { it.copy(loadingAudit = true) }
-            val page = try {
-                repository.getAuditLog(pageSize, token)
-            } catch (cancellation: CancellationException) {
-                _state.update { it.copy(loadingAudit = false) }
-                throw cancellation
-            } catch (failure: Exception) {
-                _state.update { it.copy(loadingAudit = false, auditError = failure.reason()) }
-                return
-            }
-            _state.update { current ->
-                val merged = if (reset) page.entries else (current.audit + page.entries).distinctBy { it.id }
-                current.copy(
-                    audit = merged,
-                    auditNextPageToken = page.nextPageToken,
-                    auditUpdatedMillis = nowMillis(),
-                    loadingAudit = false,
-                    auditError = null,
-                )
-            }
+            loadAuditPage(reset)
         } finally {
             auditLock.unlock()
+        }
+    }
+
+    /** Call with [auditLock] held. */
+    private suspend fun loadAuditPage(reset: Boolean) {
+        val token = if (reset) null else _state.value.auditNextPageToken
+        _state.update { it.copy(loadingAudit = true) }
+        val page = try {
+            repository.getAuditLog(pageSize, token)
+        } catch (cancellation: CancellationException) {
+            _state.update { it.copy(loadingAudit = false) }
+            throw cancellation
+        } catch (failure: Exception) {
+            _state.update { it.copy(loadingAudit = false, auditError = failure.reason()) }
+            return
+        }
+        _state.update { current ->
+            val merged = if (reset) page.entries else (current.audit + page.entries).distinctBy { it.id }
+            current.copy(
+                audit = merged,
+                auditNextPageToken = page.nextPageToken,
+                auditUpdatedMillis = nowMillis(),
+                loadingAudit = false,
+                auditError = null,
+            )
         }
     }
 
@@ -177,8 +189,10 @@ class RolesStore @OptIn(ExperimentalTime::class) constructor(
         } finally {
             changeLock.unlock()
         }
-        refreshUsers()
-        refreshAudit()
+        // Not refreshUsers()/refreshAudit(): those drop out when a load is already running, and that
+        // load may have started before the change. Wait for it, then reload so the change is shown.
+        usersLock.withLock { loadUsers() }
+        auditLock.withLock { loadAuditPage(reset = true) }
         return outcome
     }
 
