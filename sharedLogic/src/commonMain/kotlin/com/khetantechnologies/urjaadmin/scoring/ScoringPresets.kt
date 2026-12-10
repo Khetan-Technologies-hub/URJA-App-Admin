@@ -80,6 +80,35 @@ object ScoringPresets {
     )
 }
 
+/** Where the editor's starting definition came from (ticket #19 review). */
+enum class ScoringStartSource {
+    /** The sport's saved definition. */
+    STORED,
+    /** Not saved yet; a starter preset whose name matches the sport's ID. */
+    PRESET,
+    /** Not saved yet and no preset matches: one counter and no buttons, so it can't be saved as is. */
+    BLANK,
+}
+
+data class ScoringStart(val definition: ScoringDefinition, val source: ScoringStartSource, val presetName: String? = null)
+
+object ScoringStarts {
+    /** No buttons, so [ScoringRules] blocks saving until the admin adds some or picks a preset. */
+    val BLANK = ScoringDefinition(listOf(ScoringCounter("points", "Points", main = true)), emptyList(), "{points}")
+
+    /**
+     * What the editor opens with for [sportId]: its [stored] definition, else the preset with the
+     * same name (`kho-kho` matches `kho_kho`), else [BLANK]. Never another sport's preset, so a
+     * Save without looking can't give cricket basketball's buttons.
+     */
+    fun startFor(sportId: String, stored: ScoringDefinition?): ScoringStart {
+        if (stored != null) return ScoringStart(stored, ScoringStartSource.STORED)
+        val name = sportId.lowercase().replace('-', '_')
+        val preset = ScoringPresets.all[name] ?: return ScoringStart(BLANK, ScoringStartSource.BLANK)
+        return ScoringStart(preset, ScoringStartSource.PRESET, name)
+    }
+}
+
 /** Effects typed as text: `runs+1, balls+1` or `points-1`. */
 object EffectText {
     private val EFFECT = Regex("""^([a-z][a-z0-9_]*)\s*([+-])\s*(\d{1,2})$""")

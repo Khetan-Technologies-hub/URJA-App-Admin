@@ -48,7 +48,7 @@ enum class FieldType {
     LINK_LIST,
     /** An https link. */
     URL,
-    /** An ISO-8601 date and time with a zone. */
+    /** A date and time in IST, typed as `2027-02-19 09:00`; sent as ISO-8601 with `+05:30`. */
     INSTANT,
     /** One player per line: `name | jersey number | role`, the last two optional. */
     PLAYERS,

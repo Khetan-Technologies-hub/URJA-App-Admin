@@ -81,6 +81,7 @@ import com.khetantechnologies.urjaadmin.ui.components.UrjaFilterChip
 import com.khetantechnologies.urjaadmin.ui.components.UrjaTextField
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
 import com.khetantechnologies.urjaadmin.ui.theme.WindowWidthClass
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
@@ -264,7 +265,11 @@ private fun RecordEditor(
     val spacing = UrjaTheme.spacing
     val record = recordId?.let { state.find(kind, it) }
     val original = remember(record) { record?.let { CatalogForm.toRaw(kind, it) } }
-    var raw by remember { mutableStateOf(original ?: CatalogForm.defaults(kind)) }
+    // Restarts from the stored values when the record first arrives, e.g. a reload that lands
+    // after the editor opened on a just-created record.
+    var raw by remember(record?.id) { mutableStateOf(original ?: CatalogForm.defaults(kind)) }
+    // The form text of the last save sent, so a server refusal marks a field only until it changes.
+    var sentRaw by remember { mutableStateOf<Map<String, String>?>(null) }
     var newId by rememberSaveable { mutableStateOf(kind.idPrefix) }
     var tried by rememberSaveable { mutableStateOf(false) }
     val isNew = recordId == null
@@ -280,6 +285,7 @@ private fun RecordEditor(
         tried = true
         if (problems.isEmpty() && !saving) {
             val id = if (isNew) newId.trim() else recordId.orEmpty()
+            sentRaw = raw
             scope.launch {
                 val outcome = store.save(kind, id, raw, original)
                 if (isNew && outcome is com.khetantechnologies.urjaadmin.catalog.SaveOutcome.Saved) onCreated(id)
@@ -315,7 +321,9 @@ private fun RecordEditor(
             val value = raw[field.key].orEmpty()
             val changed = original != null && original[field.key] != value
             val serverProblem = state.saveServerMessage?.takeIf {
-                state.saveError == AdminCallError.INVALID_INPUT && serverFieldMatches(state.saveServerField, field.key)
+                state.saveError == AdminCallError.INVALID_INPUT &&
+                    serverFieldMatches(state.saveServerField, field.key) &&
+                    sentRaw?.get(field.key) == value
             }
             val error = serverProblem
                 ?: problems.firstOrNull { it.field == field.key }?.takeIf { tried || changed || (isNew && value.isNotEmpty()) }?.let(::problemText)
@@ -363,6 +371,13 @@ private fun SaveOutcomeLine(kind: CatalogKind, recordId: String?, state: Catalog
         return
     }
     val saved = state.lastSaved?.takeIf { it.kind == kind && (recordId == null || it.id == recordId) } ?: return
+    if (saved.mergedIntoExisting) {
+        NoticeBanner(
+            LocalizationRegistry.t(Strings.catalog_saved_existing, saved.id, IstTime.formatTime(saved.atMillis)),
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        return
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(UrjaTheme.spacing.xs),
@@ -479,7 +494,18 @@ private fun LocationButton(location: CurrentLocationSource?, enabled: Boolean, o
                 onClick = {
                     busy = true
                     scope.launch {
-                        message = when (val result = location.currentLocation()) {
+                        val result = try {
+                            location.currentLocation()
+                        } catch (cancellation: CancellationException) {
+                            busy = false
+                            throw cancellation
+                        } catch (failure: Exception) {
+                            // A platform refusal (e.g. a provider the granted permission doesn't
+                            // cover) must not crash the app; the organiser can type coordinates.
+                            null
+                        }
+                        message = when (result) {
+                            null -> LocalizationRegistry.t(Strings.catalog_location_failed)
                             is LocationResult.Found -> {
                                 onFound(result.lat.roundTo(6), result.lng.roundTo(6))
                                 LocalizationRegistry.t(Strings.catalog_location_filled, result.accuracyMeters.toInt())

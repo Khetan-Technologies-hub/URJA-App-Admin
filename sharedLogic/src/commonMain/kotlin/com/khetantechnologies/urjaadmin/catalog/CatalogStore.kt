@@ -68,8 +68,25 @@ class CallableCatalogRepository(private val callables: FirebaseCallableClient?) 
     }
 }
 
-/** A save the server confirmed, and when this device received the answer. */
-data class ConfirmedSave(val kind: CatalogKind, val id: String, val created: Boolean, val changed: Boolean, val atMillis: Long)
+/**
+ * A save the server confirmed, and when this device received the answer. [requestedNew] is true
+ * when the form was for a new record.
+ */
+data class ConfirmedSave(
+    val kind: CatalogKind,
+    val id: String,
+    val created: Boolean,
+    val changed: Boolean,
+    val atMillis: Long,
+    val requestedNew: Boolean = false,
+) {
+    /**
+     * The form was for a new record, but a record with this ID already existed (created by someone
+     * else since the list loaded), so the server's upsert merged these values into it. The write
+     * happened and can't be undone; it must be shown as a warning, not as "Created".
+     */
+    val mergedIntoExisting: Boolean get() = requestedNew && !created
+}
 
 data class CatalogState(
     val records: Map<CatalogKind, List<CatalogRecord>> = emptyMap(),
@@ -157,11 +174,50 @@ class CatalogStore @OptIn(ExperimentalTime::class) constructor(
         val known = _state.value.knownIds
         val problems = CatalogForm.validate(kind, raw, known, id.takeIf { original == null })
         if (problems.isNotEmpty()) return SaveOutcome.Blocked(problems)
-        if (!saveLock.tryLock()) return SaveOutcome.Ignored
-        val outcome = try {
+        return when (val sent = send(kind, id, CatalogForm.payload(kind, raw, original), requestedNew = original == null)) {
+            is Sent.Confirmed -> SaveOutcome.Saved(sent.save)
+            is Sent.Refused -> SaveOutcome.Failed(sent.error)
+            Sent.Busy -> SaveOutcome.Ignored
+        }
+    }
+
+    fun dismissSaveResult() {
+        _state.update { it.copy(saveError = null, saveServerMessage = null, saveServerField = null, saveServerReason = null, lastSaved = null) }
+    }
+
+    /**
+     * Saves a sport's scoring definition (ticket #19). It's validated with [ScoringRules] first and
+     * sent alone (`{ id, scoring }`), so no other sport field changes. Success only from the server.
+     */
+    @Throws(CancellationException::class)
+    suspend fun saveScoring(sportId: String, definition: ScoringDefinition): ScoringSaveOutcome {
+        val problems = ScoringRules.validate(definition)
+        if (problems.isNotEmpty()) return ScoringSaveOutcome.Blocked(problems)
+        return when (val sent = send(CatalogKind.SPORTS, sportId, mapOf("scoring" to definition.toJson()), requestedNew = false)) {
+            is Sent.Confirmed -> ScoringSaveOutcome.Saved(sent.save)
+            is Sent.Refused -> ScoringSaveOutcome.Failed(sent.error, ScoringBlockReason.fromServer(sent.serverReason))
+            Sent.Busy -> ScoringSaveOutcome.Ignored
+        }
+    }
+
+    /** What one [send] did. */
+    private sealed interface Sent {
+        data class Confirmed(val save: ConfirmedSave) : Sent
+        data class Refused(val error: AdminCallError, val serverReason: String?) : Sent
+        /** Another save was in flight; nothing was sent. */
+        data object Busy : Sent
+    }
+
+    /**
+     * The one write path for [save] and [saveScoring]: one save at a time, the server's refusal kept
+     * in state, success only from the server's answer, then a reload of the catalogue.
+     */
+    private suspend fun send(kind: CatalogKind, id: String, fields: Map<String, JsonElement>, requestedNew: Boolean): Sent {
+        if (!saveLock.tryLock()) return Sent.Busy
+        val sent = try {
             _state.update { it.copy(saving = kind to id, saveError = null, saveServerMessage = null, saveServerField = null, saveServerReason = null) }
             val result = try {
-                repository.upsert(kind, id, CatalogForm.payload(kind, raw, original), platform)
+                repository.upsert(kind, id, fields, platform)
             } catch (cancellation: CancellationException) {
                 _state.update { it.copy(saving = null) }
                 throw cancellation
@@ -177,54 +233,16 @@ class CatalogStore @OptIn(ExperimentalTime::class) constructor(
                         saveServerReason = call?.serverReason,
                     )
                 }
-                return SaveOutcome.Failed(error)
+                return Sent.Refused(error, call?.serverReason)
             }
-            val confirmed = ConfirmedSave(kind, result.id, result.created, result.changed, nowMillis())
+            val confirmed = ConfirmedSave(kind, result.id, result.created, result.changed, nowMillis(), requestedNew)
             _state.update { it.copy(saving = null, lastSaved = confirmed) }
-            SaveOutcome.Saved(confirmed)
+            Sent.Confirmed(confirmed)
         } finally {
             saveLock.unlock()
         }
         refresh()
-        return outcome
-    }
-
-    fun dismissSaveResult() {
-        _state.update { it.copy(saveError = null, saveServerMessage = null, saveServerField = null, saveServerReason = null, lastSaved = null) }
-    }
-
-    /**
-     * Saves a sport's scoring definition (ticket #19). It's validated with [ScoringRules] first and
-     * sent alone (`{ id, scoring }`), so no other sport field changes. Success only from the server.
-     */
-    @Throws(CancellationException::class)
-    suspend fun saveScoring(sportId: String, definition: ScoringDefinition): ScoringSaveOutcome {
-        val problems = ScoringRules.validate(definition)
-        if (problems.isNotEmpty()) return ScoringSaveOutcome.Blocked(problems)
-        if (!saveLock.tryLock()) return ScoringSaveOutcome.Ignored
-        val outcome = try {
-            _state.update { it.copy(saving = CatalogKind.SPORTS to sportId, saveError = null, saveServerMessage = null, saveServerField = null, saveServerReason = null) }
-            val result = try {
-                repository.upsert(CatalogKind.SPORTS, sportId, mapOf("scoring" to definition.toJson()), platform)
-            } catch (cancellation: CancellationException) {
-                _state.update { it.copy(saving = null) }
-                throw cancellation
-            } catch (failure: Exception) {
-                val call = failure as? AdminCallException
-                val error = failure.reason()
-                _state.update {
-                    it.copy(saving = null, saveError = error, saveServerMessage = call?.serverMessage, saveServerField = call?.field, saveServerReason = call?.serverReason)
-                }
-                return ScoringSaveOutcome.Failed(error, ScoringBlockReason.fromServer(call?.serverReason))
-            }
-            val confirmed = ConfirmedSave(CatalogKind.SPORTS, result.id, result.created, result.changed, nowMillis())
-            _state.update { it.copy(saving = null, lastSaved = confirmed) }
-            ScoringSaveOutcome.Saved(confirmed)
-        } finally {
-            saveLock.unlock()
-        }
-        refresh()
-        return outcome
+        return sent
     }
 
     private fun Exception.reason(): AdminCallError = (this as? AdminCallException)?.reason ?: AdminCallError.UNKNOWN

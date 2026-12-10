@@ -123,4 +123,32 @@ class ScoringTest {
         assertIs<ScoringSaveOutcome.Blocked>(blocked)
         assertEquals(2, repo.sent.size)
     }
+
+    @Test
+    fun anUnsetSportStartsFromItsOwnPresetOrBlankNeverAnotherSports() {
+        val saved = ScoringPresets.all.getValue("chess")
+        assertEquals(ScoringStart(saved, ScoringStartSource.STORED), ScoringStarts.startFor("cricket", saved))
+
+        val cricket = ScoringStarts.startFor("cricket", null)
+        assertEquals(ScoringStartSource.PRESET, cricket.source)
+        assertEquals(ScoringPresets.all.getValue("cricket"), cricket.definition)
+        assertEquals("kho_kho", ScoringStarts.startFor("kho-kho", null).presetName)
+
+        // No preset named "athletics_400m": a blank start that the shared rule won't let you save.
+        val athletics = ScoringStarts.startFor("athletics_400m", null)
+        assertEquals(ScoringStartSource.BLANK, athletics.source)
+        assertEquals(listOf(ScoringBlockReason.BUTTON_COUNT), ScoringRules.validate(athletics.definition).map { it.reason })
+    }
+
+    @Test
+    fun problemPathsReadAsWords() {
+        assertEquals("button 3, effect 1", ScoringPaths.describe("buttons[2].effects[0].delta"))
+        assertEquals("counter 2, key", ScoringPaths.describe("counters[1].key"))
+        assertEquals("button 1, shortcut", ScoringPaths.describe("scoring.buttons[0].shortcut"))
+        assertEquals("the score text", ScoringPaths.describe("scoreTemplate"))
+        assertEquals(
+            "Check button 3, label: a value is missing or not allowed.",
+            ScoringProblem(ScoringBlockReason.SCORING_INVALID, "buttons[2].label").message(),
+        )
+    }
 }

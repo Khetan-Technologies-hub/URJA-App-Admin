@@ -1,8 +1,8 @@
 # Handoff — Ticket #19
 
 **Ticket:** #19 — [Content] Set up sports and their scoring buttons
-**Branch:** `ticket-19-scoring-setup`, **stacked on `ticket-12-catalogue`** (PR #28, itself on #27). It extends #12's catalogue store and Content section.
-**Backend:** Khetan-Technologies-hub/URJA-App#141 (ticket URJA-App#114, open): `sports/{id}.scoring`, the same validation in `upsertSport`, and `SPORT_LIVE`. Without it deployed, saving scoring is refused by the server ("scoring is not a field of sports").
+**Branch:** `ticket-19-scoring-setup`, **stacked on `ticket-12-catalogue`** (PR #28; #27 is merged). It includes #28's review fixes. It extends #12's catalogue store and Content section.
+**Backend:** Khetan-Technologies-hub/URJA-App#141 (ticket URJA-App#114), **merged 9 Dec 2026**: `sports/{id}.scoring`, the same validation in `upsertSport`, and `SPORT_LIVE`. A Functions deployment older than that refuses `scoring` ("scoring is not a field of sports").
 
 ## Summary
 
@@ -54,7 +54,7 @@ The scoring engine is in `sharedLogic`, ready for the scorer portal (#21).
 ## How to test
 
 1. `./gradlew :sharedLogic:jvmTest :sharedLogic:testAndroidHostTest :shared:jvmTest :shared:testAndroidHostTest :desktopApp:test :androidApp:assembleDebug`: all pass.
-2. Manual, with URJA-App#141 checked out in URJA Users (`npm run seed:catalog` seeds presets on the sample sports):
+2. Manual, with URJA Users `main` (URJA-App#141 is merged) (`npm run seed:catalog` seeds presets on the sample sports):
    - Content → Scoring: sports show their button counts.
    - Edit Basketball: add a "+4" button, try it in the preview, then save.
    - Start a match whose `sportId` is cricket, then try to save cricket's scoring: the live message shows.
@@ -74,7 +74,17 @@ The scoring engine is in `sharedLogic`, ready for the scorer portal (#21).
 3. **Effects are typed as text** (`runs+6, balls+1`) instead of per-effect pickers: faster to edit and still validated. A picker UI can come later.
 4. **"Games" display renders as a plain number.** Badminton's game-by-game history can't be built from step counters; the preset shows games and current points ("2 (14)"). Same as #114.
 5. The schema limits are mine (see #114's handoff); both sides use the same numbers.
-6. **Stacked on #12** (and so on #18).
+6. **Stacked on #12** (#18 is merged).
+
+## Review fixes (Gate 2)
+
+- **An unset sport no longer opens with basketball's buttons.** `ScoringStarts.startFor` (sharedLogic) opens the saved definition, else the preset with the sport's own name (`kho-kho` → `kho_kho`), else a blank start with no buttons, which the shared rule won't save. A notice says the definition isn't saved yet.
+- **Problem messages name the part in words** ("Check button 3, label …") through `ScoringPaths.describe`, for the shared rule and the server's `details.field`.
+- **One write path:** `CatalogStore.save` and `saveScoring` share `send`, so the lock, error mapping and reload can't drift apart.
+- Merged the reviewed #12 branch (IST times, merged-create warning, Android location fix).
+- Tests: `ScoringTest` now has 9 tests (starting definition; readable paths).
+
+Still for the Manager: whether only scoring should be blocked while a match is live, whether the badminton preset (points don't reset between games) is acceptable, and the plain-number "games" display.
 
 ## Open questions
 

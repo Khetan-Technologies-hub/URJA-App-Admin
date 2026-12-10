@@ -57,6 +57,7 @@ import com.khetantechnologies.urjaadmin.scoring.Side
 import com.khetantechnologies.urjaadmin.ui.components.EmptyState
 import com.khetantechnologies.urjaadmin.ui.components.ErrorBanner
 import com.khetantechnologies.urjaadmin.ui.components.LoadingState
+import com.khetantechnologies.urjaadmin.ui.components.NoticeBanner
 import com.khetantechnologies.urjaadmin.ui.components.UrjaButton
 import com.khetantechnologies.urjaadmin.ui.components.UrjaButtonVariant
 import com.khetantechnologies.urjaadmin.ui.components.UrjaCard
@@ -64,6 +65,9 @@ import com.khetantechnologies.urjaadmin.ui.components.UrjaFilterChip
 import com.khetantechnologies.urjaadmin.ui.components.UrjaTextField
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
 import com.khetantechnologies.urjaadmin.ui.theme.WindowWidthClass
+import com.khetantechnologies.urjaadmin.scoring.ScoringPaths
+import com.khetantechnologies.urjaadmin.scoring.ScoringStartSource
+import com.khetantechnologies.urjaadmin.scoring.ScoringStarts
 import kotlinx.coroutines.launch
 
 /**
@@ -130,8 +134,7 @@ private data class CounterRow(val key: String, val label: String, val display: C
 /** An editable button; effects are text such as `runs+6, balls+1`. */
 private data class ButtonRow(val id: String, val label: String, val shortcut: String, val effects: String)
 
-private fun rowsOf(definition: ScoringDefinition?): Triple<List<CounterRow>, List<ButtonRow>, String> {
-    val d = definition ?: ScoringPresets.all.getValue("basketball")
+private fun rowsOf(d: ScoringDefinition): Triple<List<CounterRow>, List<ButtonRow>, String> {
     return Triple(
         d.counters.map { CounterRow(it.key, it.label, it.display, it.main) },
         d.buttons.map { ButtonRow(it.id, it.label, it.shortcut.orEmpty(), EffectText.format(it.effects)) },
@@ -152,7 +155,9 @@ private fun definitionOf(counters: List<CounterRow>, buttons: List<ButtonRow>, t
 private fun ScoringEditor(store: CatalogStore, state: CatalogState, sport: CatalogRecord, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val spacing = UrjaTheme.spacing
-    val initial = remember(sport.id) { rowsOf(sport.scoring) }
+    // Saved definition, else the sport's own preset, else blank: never another sport's preset.
+    val start = remember(sport.id) { ScoringStarts.startFor(sport.id, sport.scoring) }
+    val initial = remember(sport.id) { rowsOf(start.definition) }
     var counters by remember { mutableStateOf(initial.first) }
     var buttons by remember { mutableStateOf(initial.second) }
     var template by remember { mutableStateOf(initial.third) }
@@ -177,6 +182,14 @@ private fun ScoringEditor(store: CatalogStore, state: CatalogState, sport: Catal
                 UrjaButton(LocalizationRegistry.t(Strings.catalog_back), onClose, variant = UrjaButtonVariant.TEXT, enabled = !saving)
             }
             Outcome(sport, state)
+            if (sport.scoring == null) {
+                NoticeBanner(
+                    when (start.source) {
+                        ScoringStartSource.PRESET -> LocalizationRegistry.t(Strings.scoring_start_preset, start.presetName.orEmpty())
+                        else -> LocalizationRegistry.t(Strings.scoring_start_blank)
+                    },
+                )
+            }
 
             // Presets
             SectionLabel(Strings.scoring_presets, Strings.scoring_preset_hint)
@@ -314,7 +327,7 @@ private fun SectionLabel(titleKey: String, hintKey: String) {
 private fun ProblemsFor(problems: List<ScoringProblem>, path: String, tried: Boolean, exact: Boolean = false) {
     problems.filter { if (exact) it.path == path else it.path == path || it.path.startsWith("$path.") }
         .filter { tried || it.reason != ScoringBlockReason.SCORING_INVALID }
-        .map { LocalizationRegistry.t(it.reason.messageKey, it.path) }
+        .map { it.message() }
         .distinct()
         .forEach { Text(it, style = UrjaTheme.type.caption, color = UrjaTheme.colors.dangerInk) }
 }
@@ -363,7 +376,7 @@ private fun Outcome(sport: CatalogRecord, state: CatalogState) {
     if (error != null) {
         val reason = ScoringBlockReason.fromServer(state.saveServerReason)
         val message = buildString {
-            append(LocalizationRegistry.t(reason?.messageKey ?: error.messageKey, state.saveServerField.orEmpty()))
+            append(LocalizationRegistry.t(reason?.messageKey ?: error.messageKey, ScoringPaths.describe(state.saveServerField.orEmpty())))
             val server = state.saveServerMessage
             if (reason == null && error.showsServerMessage && !server.isNullOrBlank()) {
                 append("\n").append(LocalizationRegistry.t(Strings.call_error_server_said, server))
