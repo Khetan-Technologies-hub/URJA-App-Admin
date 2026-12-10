@@ -58,6 +58,8 @@ class ScorerPortalUiTest {
             AdminMatch(
                 id = "m1", sport = "Cricket", dayNumber = 1, teamA = "Alpha", teamAShort = "ALP", teamB = "Beta", teamBShort = "BET",
                 scoreA = "100/2 (10.0)", scoreB = "0/0 (0.0)", status = MatchStatus.LIVE,
+                // Scorers see only their sports' fixtures (#20), and buttons are found by sportId.
+                sportId = "cricket",
             ),
         )
         val scorer = UserSession("u1", "scorer@x.test", role = AdminRole.SCORER, assignedSportIds = listOf("cricket"))
@@ -89,5 +91,45 @@ class ScorerPortalUiTest {
         waitForIdle()
         assertEquals("110/2 (10.2)" to "0/0 (0.0)", server.sent.last())
         onNodeWithText("Server confirmed", substring = true).assertExists()
+
+        // Shift with a digit key scores for the second team (matched by physical key).
+        onRoot().performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.Six) } }
+        onRoot().performKeyInput { withKeyDown(Key.ShiftLeft) { pressKey(Key.NumPad4) } }
+        waitForIdle()
+        assertEquals(listOf("110/2 (10.2)" to "6/0 (0.1)", "110/2 (10.2)" to "10/0 (0.2)"), server.sent.takeLast(2))
+    }
+
+    @Test
+    fun aFailedButtonsLoadShowsRetryNotTheFreeTextForm() = runComposeUiTest {
+        val server = Server(
+            AdminMatch(
+                id = "m1", sport = "Cricket", dayNumber = 1, teamA = "Alpha", teamAShort = "ALP", teamB = "Beta", teamBShort = "BET",
+                scoreA = "0/0 (0.0)", scoreB = "0/0 (0.0)", status = MatchStatus.LIVE, sportId = "cricket",
+            ),
+        )
+        val scorer = UserSession("u1", "scorer@x.test", role = AdminRole.SCORER, assignedSportIds = listOf("cricket"))
+        // Fails at start-up and again when the match opens (that open retries it); then works.
+        var calls = 0
+        val definitions = ScoringDefinitionsStore {
+            calls++
+            if (calls <= 2) throw com.khetantechnologies.urjaadmin.data.AdminCallException(com.khetantechnologies.urjaadmin.data.AdminCallError.OFFLINE)
+            listOf(SportScoring("cricket", "Cricket", ScoringPresets.all.getValue("cricket")))
+        }
+        setContent {
+            UrjaAdminTheme {
+                CompositionLocalProvider(LocalWindowWidthClass provides WindowWidthClass.EXPANDED) {
+                    MatchesScreen(FixturesStore(server), scorer, desktop = true, updates = server, definitions = definitions)
+                }
+            }
+        }
+        waitForIdle()
+        onAllNodesWithText("Alpha", substring = true).onFirst().performClick()
+        waitForIdle()
+        assertEquals(2, calls, "opening the match retried the failed load")
+        onNodeWithText("Couldn't load this sport's score buttons", substring = true).assertExists()
+        onNodeWithText("Update live score").assertDoesNotExist()
+        onNode(hasText("Retry") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+        onNode(hasText("4  (4)") and hasClickAction()).assertExists()
     }
 }

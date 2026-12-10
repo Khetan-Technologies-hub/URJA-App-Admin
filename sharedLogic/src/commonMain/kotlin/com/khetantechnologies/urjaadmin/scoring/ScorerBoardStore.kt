@@ -49,15 +49,18 @@ class CallableScoringDefinitionsRepository(private val callables: FirebaseCallab
 }
 
 /**
- * The definition for [match]: by `sportId` when the server returns it, otherwise by the sport's
- * name (`getMatches` doesn't return `sportId` until URJA-App#97). `null` when none fits.
+ * The definition for [match], by its `sportId` (`getAdminMatches`, URJA-App#97). `null` when the
+ * fixture has no sport set or that sport isn't the caller's: never guessed from the sport's name,
+ * as two sports can share one ("Athletics").
  */
 fun scoringFor(match: AdminMatch, sports: List<SportScoring>): SportScoring? =
     match.sportId?.let { id -> sports.firstOrNull { it.id == id } }
-        ?: sports.firstOrNull { it.name.trim().equals(match.sport.trim(), ignoreCase = true) }
 
-/** One score waiting to be sent: the board's text after one tap or undo. */
-data class PendingScore(val seq: Int, val scoreA: String, val scoreB: String)
+/**
+ * One score waiting to be sent: the board's text after one tap or undo. [attempted] is set once
+ * it has been sent: a failed send may still have reached the server, so it can't be dropped.
+ */
+data class PendingScore(val seq: Int, val scoreA: String, val scoreB: String, val attempted: Boolean = false)
 
 /** The last score the server confirmed, and when this device got the answer. */
 data class ConfirmedScore(val scoreA: String, val scoreB: String, val atMillis: Long)
@@ -94,13 +97,15 @@ enum class TapBlock { NOT_LIVE, CONFIRM_ZERO, UNKNOWN_BUTTON }
  *   sent in order, one request at a time; taps made meanwhile wait and show as pending.
  * - Every request carries absolute scores, so a retry after a failure can't double-count. After
  *   a failure the queue stops, the last confirmed score is shown as stale, and [retry] resumes.
- * - Undo removes the newest tap. If that tap hasn't been sent yet, it's simply dropped; otherwise a
- *   correcting update is queued.
+ * - Undo removes the newest tap. If that tap was never sent, it's simply dropped; once sent (even
+ *   if the send failed, as it may have reached the server), a correcting update is queued.
  */
 class ScorerBoardStore @OptIn(ExperimentalTime::class) constructor(
     private val match: AdminMatch,
     definition: ScoringDefinition,
     private val repository: MatchUpdateRepository,
+    /** When [match] was read from the server; a live match's score shows as confirmed then. */
+    loadedAtMillis: Long? = null,
     private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     /** Called after each confirmed update, e.g. to refresh the fixture list. */
     private val onConfirmed: () -> Unit = {},
@@ -119,7 +124,13 @@ class ScorerBoardStore @OptIn(ExperimentalTime::class) constructor(
             ScorerBoardState(
                 board = board,
                 status = match.status,
-                confirmed = null,
+                // The live score the fixture list read from the server, so the scorer sees what fans
+                // see before their first tap (§6.10).
+                confirmed = if (match.status == MatchStatus.LIVE) {
+                    ConfirmedScore(match.scoreA, match.scoreB, loadedAtMillis ?: nowMillis())
+                } else {
+                    null
+                },
                 // An upcoming match has no score to keep; a live one must be readable.
                 needsZeroConfirm = match.status == MatchStatus.LIVE && !readable,
             ),
@@ -157,8 +168,7 @@ class ScorerBoardStore @OptIn(ExperimentalTime::class) constructor(
             if (!state.board.canUndo) return@update state
             val board = ScoringEngine.undo(state.board)
             val last = state.pending.lastOrNull()
-            val inFlight = state.sending && state.pending.size == 1
-            if (last != null && !inFlight) {
+            if (last != null && !last.attempted) {
                 // The newest tap was never sent: forget it.
                 state.copy(board = board, pending = state.pending.dropLast(1))
             } else {
@@ -213,7 +223,10 @@ class ScorerBoardStore @OptIn(ExperimentalTime::class) constructor(
         try {
             while (true) {
                 val next = _state.value.takeIf { it.error == null }?.pending?.firstOrNull() ?: break
-                _state.update { it.copy(sending = true) }
+                // From here the server may apply it, even if the answer never arrives.
+                _state.update { state ->
+                    state.copy(sending = true, pending = state.pending.map { if (it.seq == next.seq) it.copy(attempted = true) else it })
+                }
                 try {
                     repository.publishLiveScore(match.id, next.scoreA, next.scoreB)
                 } catch (cancellation: CancellationException) {

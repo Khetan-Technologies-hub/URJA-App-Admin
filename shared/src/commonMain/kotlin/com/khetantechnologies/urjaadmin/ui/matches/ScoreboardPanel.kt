@@ -31,11 +31,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -46,11 +47,13 @@ import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.matches.IstTime
 import com.khetantechnologies.urjaadmin.model.AdminMatch
 import com.khetantechnologies.urjaadmin.model.MatchStatus
+import com.khetantechnologies.urjaadmin.scoring.DefinitionsState
 import com.khetantechnologies.urjaadmin.scoring.ScorerBoardState
 import com.khetantechnologies.urjaadmin.scoring.ScorerBoardStore
 import com.khetantechnologies.urjaadmin.scoring.Side
 import com.khetantechnologies.urjaadmin.ui.components.ConfirmationDialog
 import com.khetantechnologies.urjaadmin.ui.components.ErrorBanner
+import com.khetantechnologies.urjaadmin.ui.components.LoadingState
 import com.khetantechnologies.urjaadmin.ui.components.NoticeBanner
 import com.khetantechnologies.urjaadmin.ui.components.StatusChip
 import com.khetantechnologies.urjaadmin.ui.components.UrjaButton
@@ -80,8 +83,17 @@ internal fun ScoreboardPanel(
     val spacing = UrjaTheme.spacing
     val focus = remember { FocusRequester() }
     var confirmStart by remember { mutableStateOf(false) }
+    var confirmClose by remember { mutableStateOf(false) }
     val definition = state.board.definition
     val tap: (Side, String) -> Unit = { side, id -> scope.launch { store.tap(side, id) } }
+    // Never while a request is in flight; with scores waiting to send, ask first.
+    val requestClose: () -> Unit = {
+        when {
+            state.sending -> Unit
+            state.pending.isNotEmpty() -> confirmClose = true
+            else -> onClose()
+        }
+    }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     Column(
@@ -90,7 +102,9 @@ internal fun ScoreboardPanel(
             .focusable()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown || !state.canTap) return@onPreviewKeyEvent false
-                val key = event.utf16CodePoint.toChar().lowercaseChar().toString()
+                // The physical key, not the typed character: Shift+6 types "^" on most keyboards,
+                // but it must still mean the "6" button for the second team.
+                val key = shortcutOf(event.key) ?: return@onPreviewKeyEvent false
                 val button = definition.buttons.firstOrNull { it.shortcut == key } ?: return@onPreviewKeyEvent false
                 tap(if (event.isShiftPressed) Side.B else Side.A, button.id)
                 true
@@ -109,7 +123,7 @@ internal fun ScoreboardPanel(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = { if (!state.sending) onClose() }) {
+            IconButton(onClick = requestClose) {
                 Icon(Icons.Default.Close, LocalizationRegistry.t(Strings.match_panel_close), tint = UrjaTheme.colors.textSecondary)
             }
         }
@@ -183,6 +197,97 @@ internal fun ScoreboardPanel(
             confirming = state.starting,
         )
     }
+
+    if (confirmClose) {
+        val shown = state.confirmed
+        ConfirmationDialog(
+            title = LocalizationRegistry.t(Strings.portal_close_unsent_title, state.pending.size),
+            body = LocalizationRegistry.t(
+                Strings.portal_close_unsent_body,
+                shown?.scoreA ?: match.scoreA,
+                shown?.scoreB ?: match.scoreB,
+            ),
+            confirmLabel = LocalizationRegistry.t(Strings.portal_close_anyway),
+            onConfirm = {
+                confirmClose = false
+                onClose()
+            },
+            onDismiss = { confirmClose = false },
+            destructive = true,
+            confirming = false,
+        )
+    }
+}
+
+/** Letter and digit keys by physical key, as a button's one-character shortcut. */
+private val SHORTCUT_KEYS: Map<Key, String> = buildMap {
+    listOf(
+        Key.A, Key.B, Key.C, Key.D, Key.E, Key.F, Key.G, Key.H, Key.I, Key.J, Key.K, Key.L, Key.M,
+        Key.N, Key.O, Key.P, Key.Q, Key.R, Key.S, Key.T, Key.U, Key.V, Key.W, Key.X, Key.Y, Key.Z,
+    ).forEachIndexed { index, key -> put(key, ('a' + index).toString()) }
+    listOf(Key.Zero, Key.One, Key.Two, Key.Three, Key.Four, Key.Five, Key.Six, Key.Seven, Key.Eight, Key.Nine)
+        .forEachIndexed { index, key -> put(key, index.toString()) }
+    listOf(
+        Key.NumPad0, Key.NumPad1, Key.NumPad2, Key.NumPad3, Key.NumPad4,
+        Key.NumPad5, Key.NumPad6, Key.NumPad7, Key.NumPad8, Key.NumPad9,
+    ).forEachIndexed { index, key -> put(key, index.toString()) }
+}
+
+/** The shortcut a physical [key] stands for, whatever Shift does to the typed character. */
+internal fun shortcutOf(key: Key): String? = SHORTCUT_KEYS[key]
+
+/**
+ * Shown instead of any score form while the sport's buttons are loading or failed to load (#21):
+ * falling back to free-text scores here would hide the problem on match day.
+ */
+@Composable
+internal fun ButtonsUnavailable(
+    match: AdminMatch,
+    state: DefinitionsState?,
+    onRetry: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = UrjaTheme.spacing
+    Column(modifier.padding(spacing.lg), verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            StatusChip(match.status)
+            Text(
+                listOf(match.sport, match.stage).filter { it.isNotBlank() }.joinToString(" · "),
+                style = UrjaTheme.type.bodySmall,
+                color = UrjaTheme.colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = onClose) {
+                Icon(Icons.Default.Close, LocalizationRegistry.t(Strings.match_panel_close), tint = UrjaTheme.colors.textSecondary)
+            }
+        }
+        if (state is DefinitionsState.Failed) {
+            ErrorBanner(
+                LocalizationRegistry.t(Strings.portal_buttons_failed, LocalizationRegistry.t(state.error.messageKey)),
+                onRetry = onRetry,
+            )
+        } else {
+            LoadingState(Modifier.fillMaxWidth())
+            Text(LocalizationRegistry.t(Strings.portal_buttons_loading), style = UrjaTheme.type.bodySmall, color = UrjaTheme.colors.textSecondary)
+        }
+    }
+}
+
+/** [ButtonsUnavailable] as a bottom sheet on phones and narrow windows. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun ButtonsUnavailableSheet(match: AdminMatch, state: DefinitionsState?, onRetry: () -> Unit, onClose: () -> Unit) {
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = UrjaTheme.colors.surface,
+        scrimColor = UrjaTheme.colors.scrim,
+    ) {
+        ButtonsUnavailable(match, state, onRetry, onClose, Modifier.fillMaxWidth())
+    }
 }
 
 /** The last server-confirmed score and when it arrived, or that it's stale after a failure. */
@@ -234,13 +339,16 @@ private fun TeamBoard(team: String, score: String, side: Side, state: ScorerBoar
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun ScoreboardSheet(match: AdminMatch, store: ScorerBoardStore, scope: CoroutineScope, onClose: () -> Unit) {
-    val sending = store.state.collectAsState().value.sending
+    val boardState = store.state.collectAsState().value
+    // Swiping away is blocked while a request is in flight or scores wait to send; the close
+    // button asks first in that case.
+    val busy = boardState.sending || boardState.pending.isNotEmpty()
     val sheetState = androidx.compose.material3.rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
-        confirmValueChange = { it != androidx.compose.material3.SheetValue.Hidden || !sending },
+        confirmValueChange = { it != androidx.compose.material3.SheetValue.Hidden || !busy },
     )
     androidx.compose.material3.ModalBottomSheet(
-        onDismissRequest = { if (!sending) onClose() },
+        onDismissRequest = { if (!busy) onClose() },
         sheetState = sheetState,
         containerColor = UrjaTheme.colors.surface,
         scrimColor = UrjaTheme.colors.scrim,

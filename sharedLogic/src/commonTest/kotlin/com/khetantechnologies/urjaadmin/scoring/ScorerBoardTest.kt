@@ -143,10 +143,54 @@ class ScorerBoardTest {
     }
 
     @Test
-    fun definitionsMatchBySportIdThenName() {
+    fun definitionsMatchBySportIdOnlyNeverByName() {
         val sports = listOf(SportScoring("cricket", "Cricket", cricket), SportScoring("football", "Football", null))
-        assertEquals("cricket", scoringFor(live, sports)?.id)
+        assertEquals("cricket", scoringFor(live.copy(sportId = "cricket"), sports)?.id)
         assertEquals("football", scoringFor(live.copy(sportId = "football"), sports)?.id)
-        assertNull(scoringFor(live.copy(sport = "Chess"), sports))
+        // Same name as a sport, but no sportId: not guessed.
+        assertNull(scoringFor(live.copy(sport = "Cricket", sportId = null), sports))
+        assertNull(scoringFor(live.copy(sportId = "chess"), sports))
+    }
+
+    @Test
+    fun undoAfterAFailedSendQueuesACorrectionNotADrop() = runTest {
+        // The failed "six" may have reached the server, so undoing it must send the old score.
+        val server = Server()
+        val store = ScorerBoardStore(live, cricket, server)
+        server.failNext = true
+        store.tap(Side.A, "six")
+        assertTrue(store.state.value.stale)
+        assertTrue(store.state.value.pending.single().attempted)
+
+        store.undo()
+        assertEquals(2, store.state.value.pending.size, "a correction is queued behind the failed tap")
+        store.retry()
+        assertEquals(listOf("6/0 (0.1)", "0/0 (0.0)"), server.sent.map { it.first })
+        assertEquals("0/0 (0.0)", store.state.value.confirmed?.scoreA)
+        assertTrue(store.state.value.pending.isEmpty())
+    }
+
+    @Test
+    fun aLiveMatchShowsItsServerScoreAsConfirmedBeforeAnyTap() {
+        val store = ScorerBoardStore(live.copy(scoreA = "100/2 (10.0)"), cricket, Server(), loadedAtMillis = 42L)
+        assertEquals(ConfirmedScore("100/2 (10.0)", "0/0 (0.0)", 42L), store.state.value.confirmed)
+        val upcoming = ScorerBoardStore(live.copy(status = MatchStatus.UPCOMING), cricket, Server(), loadedAtMillis = 42L)
+        assertNull(upcoming.state.value.confirmed)
+    }
+
+    @Test
+    fun aFailedDefinitionsLoadCanBeRetried() = runTest {
+        var calls = 0
+        val store = ScoringDefinitionsStore {
+            calls++
+            if (calls == 1) throw com.khetantechnologies.urjaadmin.data.AdminCallException(com.khetantechnologies.urjaadmin.data.AdminCallError.OFFLINE)
+            listOf(SportScoring("cricket", "Cricket", cricket))
+        }
+        store.load()
+        assertEquals(DefinitionsState.Failed(com.khetantechnologies.urjaadmin.data.AdminCallError.OFFLINE), store.state.value)
+        store.load()
+        assertEquals("cricket", (store.state.value as DefinitionsState.Loaded).sports.single().id)
+        store.load() // Loaded: no further call.
+        assertEquals(2, calls)
     }
 }

@@ -94,7 +94,7 @@ object EnglishStrings {
         Strings.match_score_submit to "Post score",
         Strings.match_score_confirmed to "Server confirmed {0} – {1} at {2}",
         Strings.match_score_stale to "Last confirmed {0} – {1} at {2}. The latest update didn't go through.",
-        Strings.match_push_warning to "Every score update currently sends a push to all users. Post only meaningful changes.",
+        Strings.match_push_warning to "Score updates don't send a push; fans see them in the app. Only Start match notifies everyone.",
         Strings.match_completed_readonly to "This match is completed. Only an owner can amend the result.",
         Strings.match_score_error_empty to "Enter a score.",
         Strings.match_score_error_too_long to "Use 32 characters or fewer.",
@@ -427,6 +427,11 @@ object EnglishStrings {
         Strings.portal_undo to "Undo last",
         Strings.portal_pending to "{0} waiting to send…",
         Strings.portal_shortcuts_hint to "On a keyboard: a button's key scores for the first team, Shift + key for the second.",
+        Strings.portal_buttons_loading to "Loading this sport's score buttons…",
+        Strings.portal_buttons_failed to "Couldn't load this sport's score buttons. {0}",
+        Strings.portal_close_unsent_title to "Close with {0} unsent?",
+        Strings.portal_close_unsent_body to "These scores haven't reached the server, so fans still see {0} – {1}. Closing drops them. Tap Retry first to send them.",
+        Strings.portal_close_anyway to "Close anyway",
     )
 
     fun get(key: String): String = strings[key] ?: key
