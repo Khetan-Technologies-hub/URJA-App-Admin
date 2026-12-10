@@ -9,20 +9,18 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
-import android.os.CancellationSignal
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import com.khetantechnologies.urjaadmin.location.CurrentLocationSource
+import com.khetantechnologies.urjaadmin.location.LocationPrecision
 import com.khetantechnologies.urjaadmin.location.LocationResult
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.resume
 
 /**
  * "Use my current location" on Android (tickets #12, #13): asks for precise location at the point
- * of use, then takes one fresh fix with `LocationManager` (no Play services needed). Approximate
+ * of use, then takes the most accurate fresh fix from `LocationManager` (no Play services needed). Approximate
  * location alone is reported as [LocationResult.ApproximateOnly], since it can be kilometres off.
  * Create it before `onStart`, as it registers an activity-result launcher.
  */
@@ -57,46 +55,51 @@ class AndroidCurrentLocation(private val activity: ComponentActivity) : CurrentL
         return LocationResult.Found(location.latitude, location.longitude, if (location.hasAccuracy()) location.accuracy.toDouble() else 0.0)
     }
 
+    /**
+     * Listens to GPS, network and fused together and keeps the most accurate fix. It stops as
+     * soon as one is within [LocationPrecision.TARGET_ACCURACY_METERS], otherwise after
+     * [TIMEOUT_MS] with the best so far; the shared rule then decides whether it may be used.
+     * (On some phones the platform fused provider is low-power and reports about 100 m, while
+     * network or GPS already have 5 to 15 m, so no single provider is trusted first.)
+     */
     @SuppressLint("MissingPermission")
     private suspend fun fix(): Location? {
         val manager = activity.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
-        // Precise permission is held here. The fused provider (Android 12+) blends GPS, Wi-Fi and
-        // cell for a quick precise fix, even indoors; GPS alone can take long or time out inside.
-        val candidates = buildList {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
+        val providers = buildList {
             add(LocationManager.GPS_PROVIDER)
             add(LocationManager.NETWORK_PROVIDER)
-        }
-        val provider = candidates
-            .firstOrNull { runCatching { manager.isProviderEnabled(it) }.getOrDefault(false) } ?: return null
-        return withTimeoutOrNull(TIMEOUT_MS) {
-            suspendCancellableCoroutine { continuation ->
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    val signal = CancellationSignal()
-                    continuation.invokeOnCancellation { signal.cancel() }
-                    manager.getCurrentLocation(provider, signal, activity.mainExecutor) { location ->
-                        if (continuation.isActive) continuation.resume(location)
-                    }
-                } else {
-                    val listener = object : LocationListener {
-                        override fun onLocationChanged(location: Location) {
-                            if (continuation.isActive) continuation.resume(location)
-                        }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
+        }.filter { runCatching { manager.isProviderEnabled(it) }.getOrDefault(false) }
+        if (providers.isEmpty()) return null
 
-                        @Deprecated("Deprecated in Java")
-                        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
-                        override fun onProviderEnabled(provider: String) = Unit
-                        override fun onProviderDisabled(provider: String) {
-                            if (continuation.isActive) continuation.resume(null)
-                        }
-                    }
-                    continuation.invokeOnCancellation { manager.removeUpdates(listener) }
-                    @Suppress("DEPRECATION")
-                    manager.requestSingleUpdate(provider, listener, Looper.getMainLooper())
-                }
+        var best: Location? = null
+        val preciseEnough = CompletableDeferred<Unit>()
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                val current = best
+                if (current == null || accuracyOf(location) < accuracyOf(current)) best = location
+                if (accuracyOf(location) <= LocationPrecision.TARGET_ACCURACY_METERS) preciseEnough.complete(Unit)
             }
+
+            @Deprecated("Deprecated in Java")
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+            override fun onProviderEnabled(provider: String) = Unit
+            override fun onProviderDisabled(provider: String) = Unit
         }
+        try {
+            val listening = providers.count { provider ->
+                runCatching { manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper()) }.isSuccess
+            }
+            if (listening == 0) return null
+            withTimeoutOrNull(TIMEOUT_MS) { preciseEnough.await() }
+        } finally {
+            manager.removeUpdates(listener)
+        }
+        return best
     }
+
+    private fun accuracyOf(location: Location): Double =
+        if (location.hasAccuracy()) location.accuracy.toDouble() else Double.MAX_VALUE
 
     private companion object {
         const val TIMEOUT_MS = 20_000L

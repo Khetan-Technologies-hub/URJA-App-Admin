@@ -62,7 +62,8 @@ Tested on an Android phone against the local emulators: range rule, copy-from-ve
 The point must be precise. **Use my current location** (venues and check-in sites) now follows one shared rule, `pointFromLocation` in `sharedLogic/location`:
 
 - only a fix accurate to **±50 m or better** (`LocationPrecision.MAX_ACCURACY_METERS`) fills the point, and the note states the accuracy; a rougher fix fills nothing and says why;
-- Android asks for **precise** permission; approximate-only is reported (`LocationResult.ApproximateOnly`) instead of filling a point kilometres off. It takes the fix from the **fused** provider first (Android 12+), then GPS, then network;
+- Android asks for **precise** permission; approximate-only is reported (`LocationResult.ApproximateOnly`) instead of filling a point kilometres off. It listens to **GPS, network and fused together** for up to 20 s, stops at the first fix within ±20 m (`TARGET_ACCURACY_METERS`), otherwise keeps the best. (On the Galaxy A15 the platform fused provider is low-power and reports ±100 m, so trusting it first was wrong.)
+- Phone check, indoors: GPS gave no fix in 20 s and network/fused gave ±100 m, so the app refused the fix and said why, as intended. A live precise fix still needs a test outdoors or near a window;
 - iOS with reduced accuracy gives a fix kilometres wide, which the same ±50 m rule refuses;
 - coordinates keep **7 decimal places** (about 1 cm), so 30.3559445, 76.3713872 is stored and shown exactly (checked on the phone).
 

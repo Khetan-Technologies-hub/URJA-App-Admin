@@ -40,6 +40,9 @@ object LocationPrecision {
     /** A fix this accurate or better fills the point. Phone GPS outdoors is usually 5–15 m. */
     const val MAX_ACCURACY_METERS = 50.0
 
+    /** A device stops listening once a fix is this accurate; until then it keeps the best one. */
+    const val TARGET_ACCURACY_METERS = 20.0
+
     /** Seven decimal places is about 1 cm, so typed or measured points keep their precision. */
     const val DECIMALS = 7
 }
