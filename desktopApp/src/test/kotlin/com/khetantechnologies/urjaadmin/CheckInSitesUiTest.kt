@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
@@ -45,8 +46,8 @@ class CheckInSitesUiTest {
     private fun record(id: String, vararg fields: Pair<String, Any>) =
         CatalogRecord(id, JsonObject(fields.associate { (key, value) -> key to (if (value is Number) JsonPrimitive(value) else JsonPrimitive(value.toString())) }))
 
-    private inner class Catalogue(private val withChess: Boolean = false) : CatalogRepository {
-        override suspend fun listCatalog() = mapOf(
+    private inner class Catalogue(private val withChess: Boolean = false, var offline: Boolean = false) : CatalogRepository {
+        override suspend fun listCatalog() = if (offline) throw AdminCallException(AdminCallError.OFFLINE, "offline") else mapOf(
             CatalogKind.SPORTS to listOf(record("hockey", "name" to "Hockey")) + if (withChess) listOf(record("chess", "name" to "Chess")) else emptyList(),
             CatalogKind.VENUES to listOf(record("v_turf", "name" to "Turf", "lat" to 30.35, "lng" to 76.36), record("v_main", "name" to "Main", "lat" to 30.4, "lng" to 76.4)),
             CatalogKind.EVENTS to listOf(record("e1", "sportId" to "hockey", "venueId" to "v_turf"), record("e2", "sportId" to "hockey", "venueId" to "v_main")),
@@ -170,5 +171,58 @@ class CheckInSitesUiTest {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("accurate to about 9 m", substring = true).fetchSemanticsNodes().isNotEmpty() }
         fields[0].assert(hasText("30.3559445"))
         fields[1].assert(hasText("76.3713872"))
+    }
+
+    @Test
+    fun retryReloadsTheSportsAfterTheCatalogueFailedToLoad() = runComposeUiTest {
+        val catalogue = Catalogue(offline = true)
+        setContent {
+            UrjaAdminTheme {
+                CompositionLocalProvider(LocalWindowWidthClass provides WindowWidthClass.MEDIUM) {
+                    CheckInSitesScreen(
+                        CheckInSitesStore(Server(), AdminPlatform.ANDROID),
+                        CatalogStore(catalogue, AdminPlatform.ANDROID),
+                        UserSession("u1", "org@x.test", role = AdminRole.ORGANISER),
+                        location = null,
+                    )
+                }
+            }
+        }
+        // The sites loaded, but the sports didn't: the page says so instead of showing nothing.
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Couldn't load check-in sites", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodesWithText("Hockey").assertCountEquals(0)
+
+        catalogue.offline = false
+        onNode(hasText("Retry") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Hockey").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Couldn't load check-in sites", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aTypedOrCopiedPointClearsTheLastLocationNote() = runComposeUiTest {
+        setContent {
+            UrjaAdminTheme {
+                CompositionLocalProvider(LocalWindowWidthClass provides WindowWidthClass.MEDIUM) {
+                    CheckInSitesScreen(
+                        CheckInSitesStore(Server(), AdminPlatform.ANDROID),
+                        CatalogStore(Catalogue(), AdminPlatform.ANDROID),
+                        UserSession("u1", "org@x.test", role = AdminRole.ORGANISER),
+                        location = CurrentLocationSource { LocationResult.Found(30.36, 76.37, 100.0) },
+                    )
+                }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Hockey").fetchSemanticsNodes().isNotEmpty() }
+        val tooRough = "only accurate to about 100 m"
+
+        onNode(hasText("Use my current location") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(tooRough, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasSetTextAction())[0].performTextReplacement("30.3559445")
+        onNodeWithText(tooRough, substring = true).assertDoesNotExist()
+
+        onNode(hasText("Use my current location") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(tooRough, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        onNode(hasText("Copy from Turf") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        onNodeWithText(tooRough, substring = true).assertDoesNotExist()
     }
 }
