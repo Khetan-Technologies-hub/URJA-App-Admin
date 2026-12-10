@@ -15,6 +15,7 @@ import com.khetantechnologies.urjaadmin.data.parseIsoMillis
 import com.khetantechnologies.urjaadmin.data.stringOrNull
 import com.khetantechnologies.urjaadmin.data.unexpectedAnswer
 import com.khetantechnologies.urjaadmin.i18n.Strings
+import com.khetantechnologies.urjaadmin.location.formatCoordinate
 import com.khetantechnologies.urjaadmin.model.AdminPlatform
 import com.khetantechnologies.urjaadmin.model.AdminRole
 import kotlinx.coroutines.CancellationException
@@ -75,7 +76,7 @@ data class SiteDraft(val lat: String = "", val lng: String = "", val radiusMeter
 }
 
 fun CheckInSite.toDraft(): SiteDraft =
-    SiteDraft(lat.toString(), lng.toString(), radiusMeters.toString(), minStayMinutes.toString())
+    SiteDraft(formatCoordinate(lat), formatCoordinate(lng), radiusMeters.toString(), minStayMinutes.toString())
 
 /** Who may save sites; the server checks again. */
 fun AdminRole?.canEditCheckInSites(): Boolean = this == AdminRole.OWNER || this == AdminRole.ORGANISER

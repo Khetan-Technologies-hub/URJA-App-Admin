@@ -57,6 +57,15 @@ Tested on an Android phone against the local emulators: range rule, copy-from-ve
 2. A save error now has a **Refresh sites** button, which the error's "Refresh to check" asks for. A successful refresh clears the error.
 3. "Server confirmed" shows only while the form still holds the saved values; editing hides it.
 
+## Precise location (Manager, after the phone test)
+
+The point must be precise. **Use my current location** (venues and check-in sites) now follows one shared rule, `pointFromLocation` in `sharedLogic/location`:
+
+- only a fix accurate to **±50 m or better** (`LocationPrecision.MAX_ACCURACY_METERS`) fills the point, and the note states the accuracy; a rougher fix fills nothing and says why;
+- Android asks for **precise** permission; approximate-only is reported (`LocationResult.ApproximateOnly`) instead of filling a point kilometres off. It takes the fix from the **fused** provider first (Android 12+), then GPS, then network;
+- iOS with reduced accuracy gives a fix kilometres wide, which the same ±50 m rule refuses;
+- coordinates keep **7 decimal places** (about 1 cm), so 30.3559445, 76.3713872 is stored and shown exactly (checked on the phone).
+
 ## Deviations / decisions (made without the Manager)
 
 1. **No map picker or in-app map**, the same decision as #12, so no map SDK or key. "Open the point in Maps" plus the stated radius stand in for it.

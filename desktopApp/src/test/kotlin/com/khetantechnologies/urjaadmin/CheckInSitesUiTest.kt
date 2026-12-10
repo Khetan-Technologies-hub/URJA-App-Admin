@@ -20,6 +20,8 @@ import com.khetantechnologies.urjaadmin.catalog.CatalogRepository
 import com.khetantechnologies.urjaadmin.catalog.CatalogStore
 import com.khetantechnologies.urjaadmin.catalog.UpsertResult
 import com.khetantechnologies.urjaadmin.checkin.CheckInSite
+import com.khetantechnologies.urjaadmin.location.CurrentLocationSource
+import com.khetantechnologies.urjaadmin.location.LocationResult
 import com.khetantechnologies.urjaadmin.data.AdminCallError
 import com.khetantechnologies.urjaadmin.data.AdminCallException
 import com.khetantechnologies.urjaadmin.checkin.CheckInSitesRepository
@@ -135,5 +137,38 @@ class CheckInSitesUiTest {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Couldn't reach the server", substring = true).fetchSemanticsNodes().isEmpty() }
         onAllNodes(hasSetTextAction())[2].assert(hasText("300"))
         onNodeWithText("Server confirmed", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun myLocationFillsOnlyAPreciseFixAndKeepsItsDecimals() = runComposeUiTest {
+        val fixes = ArrayDeque(listOf(
+            LocationResult.Found(30.36, 76.37, 1800.0),
+            LocationResult.Found(30.35594451234, 76.37138719876, 8.4),
+        ))
+        setContent {
+            UrjaAdminTheme {
+                CompositionLocalProvider(LocalWindowWidthClass provides WindowWidthClass.MEDIUM) {
+                    CheckInSitesScreen(
+                        CheckInSitesStore(Server(), AdminPlatform.ANDROID),
+                        CatalogStore(Catalogue(), AdminPlatform.ANDROID),
+                        UserSession("u1", "org@x.test", role = AdminRole.ORGANISER),
+                        location = CurrentLocationSource { fixes.removeFirst() },
+                    )
+                }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Hockey").fetchSemanticsNodes().isNotEmpty() }
+        val fields = onAllNodes(hasSetTextAction())
+
+        // A rough fix (approximate location) is refused and fills nothing.
+        onNode(hasText("Use my current location") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("only accurate to about 1800 m", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        fields[0].assert(hasText(""))
+
+        // A precise fix fills the point, to seven decimal places.
+        onNode(hasText("Use my current location") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("accurate to about 9 m", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        fields[0].assert(hasText("30.3559445"))
+        fields[1].assert(hasText("76.3713872"))
     }
 }

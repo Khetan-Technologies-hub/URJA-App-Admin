@@ -259,7 +259,6 @@ object Strings {
     const val catalog_saved_changed = "catalog_saved_changed"
     const val catalog_saved_unchanged = "catalog_saved_unchanged"
     const val catalog_saved_existing = "catalog_saved_existing"
-    const val catalog_location_failed = "catalog_location_failed"
     const val catalog_unpublish_hint = "catalog_unpublish_hint"
     const val catalog_server_field = "catalog_server_field"
     const val catalog_refresh = "catalog_refresh"
@@ -653,4 +652,8 @@ object Strings {
     const val checkin_load_error = "checkin_load_error"
     const val checkin_page_intro = "checkin_page_intro"
     const val checkin_refresh = "checkin_refresh"
+    const val location_approximate = "location_approximate"
+    const val location_too_rough = "location_too_rough"
+    const val location_filled = "location_filled"
+    const val location_filled_unknown = "location_filled_unknown"
 }

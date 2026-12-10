@@ -51,7 +51,9 @@ import com.khetantechnologies.urjaadmin.checkin.venuesForSport
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.location.CurrentLocationSource
-import com.khetantechnologies.urjaadmin.location.LocationResult
+import com.khetantechnologies.urjaadmin.location.PointFromLocation
+import com.khetantechnologies.urjaadmin.location.formatCoordinate
+import com.khetantechnologies.urjaadmin.location.pointForForm
 import com.khetantechnologies.urjaadmin.matches.IstTime
 import com.khetantechnologies.urjaadmin.model.AdminRole
 import com.khetantechnologies.urjaadmin.model.UserSession
@@ -165,6 +167,7 @@ private fun SportSite(
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
     var locationNote by remember(sport.id) { mutableStateOf<String?>(null) }
+    var locating by remember(sport.id) { mutableStateOf(false) }
     var touched by remember(sport.id) { mutableStateOf(false) }
     val canEdit = role.canEditCheckInSites()
     val blocked = validateSite(role, draft)
@@ -203,7 +206,7 @@ private fun SportSite(
                 venueChoices.forEach { (name, lat, lng) ->
                     UrjaButton(
                         text = t(Strings.checkin_copy_venue, name),
-                        onClick = { edit(draft.copy(lat = lat.toString(), lng = lng.toString())) },
+                        onClick = { edit(draft.copy(lat = formatCoordinate(lat), lng = formatCoordinate(lng))) },
                         variant = UrjaButtonVariant.TEXT,
                         icon = Icons.Default.Place,
                         enabled = !busy,
@@ -213,20 +216,25 @@ private fun SportSite(
                     UrjaButton(
                         text = t(Strings.checkin_use_location),
                         onClick = {
+                            locating = true
                             scope.launch {
-                                locationNote = when (val found = location.currentLocation()) {
-                                    is LocationResult.Found -> {
-                                        edit(draft.copy(lat = found.lat.toString(), lng = found.lng.toString()))
-                                        null
+                                // Only a precise fix fills the point (shared rule, LocationPrecision).
+                                locationNote = when (val point = try { location.pointForForm() } finally { locating = false }) {
+                                    is PointFromLocation.Use -> {
+                                        edit(draft.copy(lat = point.lat, lng = point.lng))
+                                        point.accuracyMeters?.let { t(Strings.location_filled, it) } ?: t(Strings.location_filled_unknown)
                                     }
-                                    LocationResult.PermissionDenied -> t(Strings.checkin_location_denied)
-                                    LocationResult.Unavailable -> t(Strings.checkin_location_unavailable)
+                                    is PointFromLocation.TooRough -> t(Strings.location_too_rough, point.accuracyMeters)
+                                    PointFromLocation.ApproximateOnly -> t(Strings.location_approximate)
+                                    PointFromLocation.Denied -> t(Strings.checkin_location_denied)
+                                    PointFromLocation.Unavailable -> t(Strings.checkin_location_unavailable)
                                 }
                             }
                         },
                         variant = UrjaButtonVariant.TEXT,
                         icon = Icons.Default.LocationOn,
-                        enabled = !busy,
+                        enabled = !busy && !locating,
+                        loading = locating,
                     )
                 }
             }

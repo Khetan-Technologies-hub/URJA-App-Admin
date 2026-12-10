@@ -21,9 +21,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 /**
- * "Use my current location" on Android (ticket #12): asks for location at the point of use, then
- * takes one fix with `LocationManager` (no Play services needed). Create it before `onStart`, as it
- * registers an activity-result launcher.
+ * "Use my current location" on Android (tickets #12, #13): asks for precise location at the point
+ * of use, then takes one fresh fix with `LocationManager` (no Play services needed). Approximate
+ * location alone is reported as [LocationResult.ApproximateOnly], since it can be kilometres off.
+ * Create it before `onStart`, as it registers an activity-result launcher.
  */
 class AndroidCurrentLocation(private val activity: ComponentActivity) : CurrentLocationSource {
     private var pending: CompletableDeferred<Boolean>? = null
@@ -35,15 +36,17 @@ class AndroidCurrentLocation(private val activity: ComponentActivity) : CurrentL
     private fun has(permission: String): Boolean =
         activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
-    private fun granted(): Boolean =
-        has(Manifest.permission.ACCESS_FINE_LOCATION) || has(Manifest.permission.ACCESS_COARSE_LOCATION)
-
     override suspend fun currentLocation(): LocationResult {
-        if (!granted()) {
+        if (!has(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            // Asking for both shows the Precise/Approximate choice; with approximate already
+            // granted, Android offers the upgrade to precise.
             val answer = CompletableDeferred<Boolean>()
             pending = answer
             launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-            if (!answer.await()) return LocationResult.PermissionDenied
+            answer.await()
+            if (!has(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                return if (has(Manifest.permission.ACCESS_COARSE_LOCATION)) LocationResult.ApproximateOnly else LocationResult.PermissionDenied
+            }
         }
         val location = try {
             fix()
@@ -57,12 +60,12 @@ class AndroidCurrentLocation(private val activity: ComponentActivity) : CurrentL
     @SuppressLint("MissingPermission")
     private suspend fun fix(): Location? {
         val manager = activity.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
-        // GPS needs precise (fine) permission. With only approximate (coarse) permission, which
-        // Android 12+ lets the user choose, asking GPS throws SecurityException, so use the network.
-        val candidates = if (has(Manifest.permission.ACCESS_FINE_LOCATION)) {
-            listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-        } else {
-            listOf(LocationManager.NETWORK_PROVIDER)
+        // Precise permission is held here. The fused provider (Android 12+) blends GPS, Wi-Fi and
+        // cell for a quick precise fix, even indoors; GPS alone can take long or time out inside.
+        val candidates = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(LocationManager.FUSED_PROVIDER)
+            add(LocationManager.GPS_PROVIDER)
+            add(LocationManager.NETWORK_PROVIDER)
         }
         val provider = candidates
             .firstOrNull { runCatching { manager.isProviderEnabled(it) }.getOrDefault(false) } ?: return null

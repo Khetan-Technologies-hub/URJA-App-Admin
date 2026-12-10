@@ -250,7 +250,6 @@ object EnglishStrings {
         Strings.catalog_saved_changed to "Saved {0} ({1}).",
         Strings.catalog_saved_unchanged to "Nothing changed in {0} ({1}).",
         Strings.catalog_saved_existing to "{0} already existed (perhaps someone else just created it), so the server saved your values into it ({1}). Check every field below is what you meant.",
-        Strings.catalog_location_failed to "Couldn't read your location. Type the coordinates instead.",
         Strings.catalog_unpublish_hint to "To take a record off the Users app, turn off Published and save. Nothing is ever deleted.",
         Strings.catalog_server_field to "Field: {0}",
         Strings.catalog_refresh to "Refresh",
@@ -638,6 +637,10 @@ object EnglishStrings {
         Strings.checkin_load_error to "Couldn't load check-in sites.",
         Strings.checkin_page_intro to "Each sport has one check-in site. Fans earn check-in points by staying within its radius for the minimum stay.",
         Strings.checkin_refresh to "Refresh sites",
+        Strings.location_approximate to "URJA Organiser has approximate location only, which can be kilometres off. Allow precise location in Settings, or type the coordinates.",
+        Strings.location_too_rough to "Your location is only accurate to about {0} m, too rough for this point. Move outside and try again, or type the coordinates.",
+        Strings.location_filled to "Filled from your location, accurate to about {0} m. Check it in Maps, then save.",
+        Strings.location_filled_unknown to "Filled from your location. Check it in Maps, then save.",
     )
 
     fun get(key: String): String = strings[key] ?: key
