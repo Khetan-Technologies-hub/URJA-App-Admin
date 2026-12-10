@@ -1,5 +1,7 @@
 package com.khetantechnologies.urjaadmin.matches
 
+import com.khetantechnologies.urjaadmin.data.parseIsoMillis
+
 /**
  * Fest times are always shown in India Standard Time (UTC+05:30, no daylight saving), whatever the
  * device's time zone (specification §5.9, §12).
@@ -48,6 +50,26 @@ object IstTime {
     /** `09 Dec 2026, 07:30 PM IST`. */
     fun formatDateTime(epochMillis: Long): String = "${formatDate(epochMillis)}, ${formatTime(epochMillis)}"
 
+    /** `2027-02-19 09:00`: a date and time typed or shown in a form, always IST. */
+    fun formatEntry(epochMillis: Long): String {
+        val (year, month, day) = civilDate(dayIndex(epochMillis))
+        val minuteOfDay = minutesOfDay(epochMillis)
+        return "$year-${month.pad()}-${day.pad()} ${(minuteOfDay / 60).pad()}:${(minuteOfDay % 60).pad()}"
+    }
+
+    /** Epoch milliseconds of a form entry such as `2027-02-19 09:00`, read as IST; `null` if invalid. */
+    fun parseEntry(text: String): Long? {
+        val match = ENTRY.matchEntire(text.trim()) ?: return null
+        val (date, time) = match.destructured
+        return parseIsoMillis("${date}T$time:00+05:30")
+    }
+
+    /** `2027-02-19T09:00:00+05:30`: the ISO-8601 form of [epochMillis] at IST, as the server accepts it. */
+    fun isoAtIst(epochMillis: Long): String {
+        val seconds = (epochMillis + IST_OFFSET_MS).floorDiv(1_000L).mod(60L).toInt()
+        return formatEntry(epochMillis).replace(' ', 'T') + ":${seconds.pad()}+05:30"
+    }
+
     /** Year, month (1–12) and day of an epoch day (Howard Hinnant's civil-from-days). */
     private fun civilDate(epochDay: Long): Triple<Int, Int, Int> {
         val z = epochDay + 719_468
@@ -66,6 +88,7 @@ object IstTime {
     private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
     private val LABEL = Regex("""^(\d{1,2}):(\d{2})\s*([AaPp][Mm])""")
+    private val ENTRY = Regex("""^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$""")
 
     private fun Int.pad(): String = toString().padStart(2, '0')
 }

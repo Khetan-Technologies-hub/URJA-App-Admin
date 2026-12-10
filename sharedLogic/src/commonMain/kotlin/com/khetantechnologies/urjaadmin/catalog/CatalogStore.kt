@@ -68,8 +68,25 @@ class CallableCatalogRepository(private val callables: FirebaseCallableClient?) 
     }
 }
 
-/** A save the server confirmed, and when this device received the answer. */
-data class ConfirmedSave(val kind: CatalogKind, val id: String, val created: Boolean, val changed: Boolean, val atMillis: Long)
+/**
+ * A save the server confirmed, and when this device received the answer. [requestedNew] is true
+ * when the form was for a new record.
+ */
+data class ConfirmedSave(
+    val kind: CatalogKind,
+    val id: String,
+    val created: Boolean,
+    val changed: Boolean,
+    val atMillis: Long,
+    val requestedNew: Boolean = false,
+) {
+    /**
+     * The form was for a new record, but a record with this ID already existed (created by someone
+     * else since the list loaded), so the server's upsert merged these values into it. The write
+     * happened and can't be undone; it must be shown as a warning, not as "Created".
+     */
+    val mergedIntoExisting: Boolean get() = requestedNew && !created
+}
 
 data class CatalogState(
     val records: Map<CatalogKind, List<CatalogRecord>> = emptyMap(),
@@ -179,7 +196,7 @@ class CatalogStore @OptIn(ExperimentalTime::class) constructor(
                 }
                 return SaveOutcome.Failed(error)
             }
-            val confirmed = ConfirmedSave(kind, result.id, result.created, result.changed, nowMillis())
+            val confirmed = ConfirmedSave(kind, result.id, result.created, result.changed, nowMillis(), requestedNew = original == null)
             _state.update { it.copy(saving = null, lastSaved = confirmed) }
             SaveOutcome.Saved(confirmed)
         } finally {

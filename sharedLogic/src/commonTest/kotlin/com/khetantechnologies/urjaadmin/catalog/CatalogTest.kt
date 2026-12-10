@@ -82,7 +82,13 @@ class CatalogTest {
         assertEquals(FieldBlockReason.MIN_OVER_MAX, reasons(CatalogKind.EVENTS, event + ("minTeamSize" to "16"))["maxTeamSize"])
         assertEquals(FieldBlockReason.UNKNOWN_LINK, reasons(CatalogKind.EVENTS, event + ("venueId" to "v_missing"))["venueId"])
         assertEquals(FieldBlockReason.UNKNOWN_LINK, reasons(CatalogKind.EVENTS, event + ("eligibility.collegeIds" to "col_tiet, col_nope"))["eligibility.collegeIds"])
-        assertEquals(FieldBlockReason.BAD_INSTANT, reasons(CatalogKind.EVENTS, event + ("registrationOpensAt" to "2027-02-19 09:00"))["registrationOpensAt"])
+        assertEquals(FieldBlockReason.BAD_INSTANT, reasons(CatalogKind.EVENTS, event + ("registrationOpensAt" to "2027-02-19"))["registrationOpensAt"])
+        assertEquals(FieldBlockReason.BAD_INSTANT, reasons(CatalogKind.EVENTS, event + ("registrationOpensAt" to "2027-02-30 09:00"))["registrationOpensAt"])
+        // IST entries: closing at 08:59 IST is before opening at 09:00 IST.
+        assertEquals(
+            FieldBlockReason.CLOSES_BEFORE_OPENS,
+            reasons(CatalogKind.EVENTS, event + ("registrationOpensAt" to "2027-02-19 09:00") + ("registrationClosesAt" to "2027-02-19 08:59"))["registrationClosesAt"],
+        )
         assertEquals(
             FieldBlockReason.CLOSES_BEFORE_OPENS,
             reasons(CatalogKind.EVENTS, event + ("registrationOpensAt" to "2027-02-19T09:00:00+05:30") + ("registrationClosesAt" to "2027-02-19T03:00:00Z"))["registrationClosesAt"],
@@ -129,6 +135,31 @@ class CatalogTest {
                 "published" to JsonPrimitive(false),
             ),
             CatalogForm.payload(CatalogKind.VENUES, edited, original),
+        )
+    }
+
+    @Test
+    fun registrationTimesAreShownAndSentInIst() {
+        // The server returns UTC; 03:30Z is 09:00 IST.
+        val record = CatalogRecord(
+            "ev_cup",
+            Json.parseToJsonElement("""{"registrationOpensAt":"2027-02-19T03:30:00.000Z","registrationClosesAt":null}""").jsonObject,
+        )
+        val original = CatalogForm.toRaw(CatalogKind.EVENTS, record)
+        assertEquals("2027-02-19 09:00", original["registrationOpensAt"])
+        assertEquals("", original["registrationClosesAt"])
+        assertTrue("registrationOpensAt" !in CatalogForm.payload(CatalogKind.EVENTS, original, original))
+
+        // 00:15 IST is the previous day in UTC; the form and payload keep the IST date.
+        val edited = original + ("registrationClosesAt" to "2027-02-20 00:15")
+        assertEquals(
+            mapOf("registrationClosesAt" to JsonPrimitive("2027-02-20T00:15:00+05:30")),
+            CatalogForm.payload(CatalogKind.EVENTS, edited, original),
+        )
+        // A full ISO value with a zone is still accepted and normalised to IST.
+        assertEquals(
+            JsonPrimitive("2027-02-19T09:00:00+05:30"),
+            CatalogForm.payload(CatalogKind.EVENTS, original + ("registrationOpensAt" to "2027-02-19T03:30:00Z"), null)["registrationOpensAt"],
         )
     }
 
@@ -213,7 +244,8 @@ class CatalogTest {
         store.refresh()
         val raw = CatalogForm.defaults(CatalogKind.SPORTS) + sport + ("name" to "Football")
         val saved = store.save(CatalogKind.SPORTS, "football", raw, original = null)
-        assertEquals(SaveOutcome.Saved(ConfirmedSave(CatalogKind.SPORTS, "football", true, true, 9L)), saved)
+        assertEquals(SaveOutcome.Saved(ConfirmedSave(CatalogKind.SPORTS, "football", true, true, 9L, requestedNew = true)), saved)
+        assertTrue(!(saved as SaveOutcome.Saved).save.mergedIntoExisting)
         assertEquals(listOf("listCatalog", "upsertSport", "listCatalog"), sent.map { it.first })
         assertEquals("ios", sent[1].second.getValue("platform").jsonPrimitive.content)
 
@@ -221,6 +253,31 @@ class CatalogTest {
         assertEquals(SaveOutcome.Failed(AdminCallError.INVALID_INPUT), refused)
         assertEquals("name", store.state.value.saveServerField)
         assertEquals("name must be 2 to 60 characters.", store.state.value.saveServerMessage)
+    }
+
+    @Test
+    fun aNewRecordThatAlreadyExistedOnTheServerIsFlagged() = runTest {
+        // Someone else created "football" after this list loaded; the upsert merged into theirs.
+        val repo = repository(
+            mapOf(
+                "listCatalog" to listOf(listing),
+                "upsertSport" to listOf(
+                    HttpStatusCode.OK to """{"result":{"id":"football","created":false,"changed":true}}""",
+                    HttpStatusCode.OK to """{"result":{"id":"cricket","created":false,"changed":true}}""",
+                ),
+            ),
+        )
+        val store = CatalogStore(repo, AdminPlatform.ANDROID)
+        store.refresh()
+        val outcome = store.save(CatalogKind.SPORTS, "football", CatalogForm.defaults(CatalogKind.SPORTS) + sport + ("name" to "Football"), original = null)
+        assertIs<SaveOutcome.Saved>(outcome)
+        assertTrue(outcome.save.mergedIntoExisting)
+        assertTrue(store.state.value.lastSaved!!.mergedIntoExisting)
+
+        // An edit that changes an existing record is not flagged.
+        val edit = store.save(CatalogKind.SPORTS, "cricket", CatalogForm.defaults(CatalogKind.SPORTS) + sport + ("name" to "Cricket T20"), original = CatalogForm.defaults(CatalogKind.SPORTS) + sport)
+        assertIs<SaveOutcome.Saved>(edit)
+        assertTrue(!edit.save.mergedIntoExisting)
     }
 
     @Test
