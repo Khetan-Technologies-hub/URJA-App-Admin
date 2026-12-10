@@ -18,10 +18,9 @@ interface MatchRepository {
 }
 
 /**
- * Loads fixtures through the `getMatches` callable (specification §5.9).
- *
- * Switch to `getAdminMatches` when URJA-App#97 lands: it adds `kickoffAt`, drafts and `sportId`,
- * which [parseMatches] already reads when present.
+ * Loads fixtures through the `getAdminMatches` callable (URJA-App#97; any admin role). It returns
+ * what `getMatches` does plus drafts, `published` and `sportId`, which per-sport scorer
+ * visibility needs (#20).
  *
  * [callables] is `null` when the build has no Firebase settings; every load then fails with
  * [MatchLoadError.NOT_CONFIGURED].
@@ -53,7 +52,7 @@ class CallableMatchRepository(private val callables: FirebaseCallableClient?) : 
             throw MatchLoadException(MatchLoadError.from(exception), exception.message ?: exception.status, exception)
         }
         return parseMatches(result)
-            ?: throw MatchLoadException(MatchLoadError.UNKNOWN, "getMatches returned no matches array")
+            ?: throw MatchLoadException(MatchLoadError.UNKNOWN, "$FUNCTION_NAME returned no matches array")
     }
 
     @Throws(MatchUpdateException::class, CancellationException::class)
@@ -93,7 +92,7 @@ class CallableMatchRepository(private val callables: FirebaseCallableClient?) : 
     }
 
     private companion object {
-        const val FUNCTION_NAME = "getMatches"
+        const val FUNCTION_NAME = "getAdminMatches"
         const val PUBLISH_FUNCTION = "publishMatchUpdate"
         const val LIVE = "LIVE"
     }

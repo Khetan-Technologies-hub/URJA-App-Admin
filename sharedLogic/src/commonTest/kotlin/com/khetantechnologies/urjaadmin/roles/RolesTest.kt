@@ -17,6 +17,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -249,6 +250,53 @@ class RolesTest {
         gate.complete(Unit)
         assertIs<RoleChangeOutcome.Confirmed>(first.await())
         assertEquals(1, sent.count { it.first == "setAdminRole" })
+    }
+
+    @Test
+    fun aChangeReloadsBothListsEvenWhenLoadsWereAlreadyRunning() = runTest {
+        val usersGate = CompletableDeferred<Unit>()
+        val auditGate = CompletableDeferred<Unit>()
+        // The role on the server; each load reads it when the call starts, as a real server would.
+        var serverRole: AdminRole? = null
+        var usersCalls = 0
+        var auditCalls = 0
+        val repo = object : RolesRepository {
+            override suspend fun listAdminUsers(): List<AdminUser> {
+                val seen = serverRole
+                if (usersCalls++ == 0) usersGate.await()
+                return listOf(AdminUser("u3", "a@b.co", seen, seen != null))
+            }
+
+            override suspend fun setAdminRole(email: String, role: AdminRole?, platform: AdminPlatform, reason: String?): RoleChangeResult {
+                serverRole = role
+                return RoleChangeResult("u3", role, true)
+            }
+
+            override suspend fun getAuditLog(pageSize: Int, pageToken: String?): AuditPage {
+                val count = if (serverRole == null) 0 else 1
+                if (auditCalls++ == 0) auditGate.await()
+                val entries = List(count) {
+                    AuditEntry("a1", "u1", "me@x.co", AdminRole.OWNER, "android", "setAdminRole", "adminUsers/u3", null, null, null, 0L)
+                }
+                return AuditPage(entries, null)
+            }
+        }
+        val store = RolesStore(repo, AdminPlatform.ANDROID)
+        // A refresh of each list starts before the change and is still waiting when it is confirmed.
+        launch { store.refreshUsers() }
+        launch { store.refreshAudit() }
+        runCurrent()
+        val change = async { store.setRole(AdminRole.OWNER, "me@x.co", "a@b.co", AdminRole.SCORER, "") }
+        runCurrent()
+        usersGate.complete(Unit)
+        auditGate.complete(Unit)
+
+        assertIs<RoleChangeOutcome.Confirmed>(change.await())
+        val state = store.state.value
+        assertEquals(AdminRole.SCORER, state.users.single().role)
+        assertEquals(listOf("a1"), state.audit.map { it.id })
+        assertEquals(2, usersCalls)
+        assertEquals(2, auditCalls)
     }
 
     @Test

@@ -203,13 +203,23 @@ now carries the server's `details.reason`.
 
 Scorers are assigned per sport, not per match (URJA-App#114).
 
+**Naming:** the app shows the `scorer` role as **Sport organiser**, and Content → Scorers as
+"Sport organisers" (Manager decision, 10 Dec 2026: the owner creates a sport, then assigns that
+sport's organiser emails, and only they use the app). Only the visible text changed: the role's
+wire value, claim and code names stay `scorer`, as the backend uses them. The separate
+all-sports `organiser` role is unchanged and shows as "Organiser".
+
 - **The token:** `AdminClaims.sportIds` reads the `sportIds` claim, and `UserSession.assignedSportIds`
   carries it.
 - **What a scorer sees:** `sportsScorableBy(session)` (in `matches/FixtureFilter.kt`) returns `null`
   (all sports) for owners and organisers, the assigned sports for a scorer, and none for anyone
-  else. `visibleTo(matches, session)` uses it. `AdminMatch.sportId` replaces `scorerUids`; a
-  fixture without `sportId` (until `getAdminMatches`, URJA-App#97) is still shown, and the server
-  refuses any update outside the scorer's sports.
+  else. `visibleTo(matches, session)` filters only scorers: they see their sports' fixtures, and
+  never one without `sportId` (the server refuses it, `NO_SPORT`); every other role sees all.
+  `AdminMatch.sportId` replaces `scorerUids`. Fixtures load from `getAdminMatches` (URJA-App#97),
+  which returns `sportId`, drafts and `published`; drafts are labelled in the list.
+- **Pending scorers:** a token without a role makes `AuthRepository` call `getMyAdminProfile`
+  (`PendingAccessCheck`), which applies a pending assignment; it then refreshes the token, so a
+  scorer assigned before their first sign-in gets in straight away.
 - **Refusals:** `MatchUpdateError.SPORT_NOT_ASSIGNED` and `NO_SPORT` map the server's
   `details.reason` to their own messages.
 - **Content → Scorers:** lists each sport's scorer emails, including pending ones.

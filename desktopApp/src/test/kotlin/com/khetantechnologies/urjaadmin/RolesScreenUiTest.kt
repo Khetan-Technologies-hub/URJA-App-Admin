@@ -49,11 +49,13 @@ class RolesScreenUiTest {
         val users = linkedMapOf("u-owner" to AdminUser("u-owner", "owner@example.test", AdminRole.OWNER, true))
         val audit = mutableListOf<AuditEntry>()
         val platforms = mutableListOf<AdminPlatform>()
+        val reasons = mutableListOf<String?>()
 
         override suspend fun listAdminUsers(): List<AdminUser> = users.values.toList()
 
         override suspend fun setAdminRole(email: String, role: AdminRole?, platform: AdminPlatform, reason: String?): RoleChangeResult {
             platforms += platform
+            reasons += reason
             val uid = accounts[email.lowercase()]
                 ?: throw AdminCallException(AdminCallError.NOT_FOUND, "No account uses that email yet. Ask them to sign in once, then try again.")
             val before = users[uid]
@@ -72,6 +74,7 @@ class RolesScreenUiTest {
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.emailField() = onAllNodes(hasSetTextAction()).onFirst()
+    private fun androidx.compose.ui.test.ComposeUiTest.reasonField() = onAllNodes(hasSetTextAction())[1]
 
     @Test
     fun grantRevokeAndRefusalAreShownOnlyFromServerAnswers() = runComposeUiTest {
@@ -87,16 +90,20 @@ class RolesScreenUiTest {
         waitForIdle()
         onNodeWithText("owner@example.test").assertExists()
 
-        // Grant Scorer to a new account, through the confirmation dialog.
+        // Grant the per-sport role (shown as "Sport organiser") to a new account, through the dialog.
         emailField().performTextReplacement("New@Example.test")
-        onNodeWithText("Scorer").performClick()
+        reasonField().performTextReplacement("fest day")
+        onNodeWithText("Sport organiser").performClick()
         onNodeWithText("Save role").performClick()
-        onNodeWithText("Give new@example.test the Scorer role?").assertExists()
+        onNodeWithText("Give new@example.test the Sport organiser role?").assertExists()
         onAllNodesWithText("Save role").onLast().performClick()
         waitForIdle()
-        onNodeWithText("Saved: new@example.test is now Scorer", substring = true).assertExists()
+        onNodeWithText("Saved: new@example.test is now Sport organiser", substring = true).assertExists()
         assertEquals(listOf(AdminPlatform.DESKTOP), server.platforms)
         assertEquals(AdminRole.SCORER, server.users.getValue("u-new").role)
+        assertEquals(listOf<String?>("fest day"), server.reasons)
+        // A confirmed change clears the reason, so it can't be sent again with the next change.
+        onNodeWithText("fest day").assertDoesNotExist()
 
         // The owner can't demote themself: the shared rule disables Save before the server is asked.
         emailField().performTextReplacement("owner@example.test")
@@ -104,7 +111,9 @@ class RolesScreenUiTest {
         onNodeWithText("You can't remove or lower your own owner role. Ask another owner.").assertExists()
         onAllNodesWithText("Save role").onFirst().assertIsNotEnabled()
 
-        // Revoke from the list.
+        // Revoke from the list. A reason left in the grant form must not be recorded for the revoke.
+        emailField().performTextReplacement("")
+        reasonField().performTextReplacement("note for a later grant")
         onNode(hasScrollAction()).performScrollToNode(hasText("Remove role"))
         // A semantics click: the row can sit at the window edge, where an injected mouse click is lost.
         onNodeWithText("Remove role").performSemanticsAction(SemanticsActions.OnClick)
@@ -112,6 +121,7 @@ class RolesScreenUiTest {
         onAllNodesWithText("Remove role").onLast().performClick()
         waitForIdle()
         onNodeWithText("Saved: new@example.test's role was removed", substring = true).assertExists()
+        assertEquals("", server.reasons.last())
         onNode(hasScrollAction()).performScrollToNode(hasText("Revoked"))
         onNodeWithText("Revoked").assertExists()
         onNode(hasScrollAction()).performScrollToIndex(0)

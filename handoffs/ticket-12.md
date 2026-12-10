@@ -15,7 +15,7 @@ Each catalogue page:
 
 The editor:
 - **New** asks for an ID, pre-filled with the suggested prefix (`ev_`, `v_`, `col_`, `team_`). After saving, the ID is shown as fixed and can't be changed.
-- Every field follows shared rules that mirror the server: lengths, patterns, ranges, choices, links to existing records, https links, ISO date-times, min ≤ max team size, and registration closing after it opens. Errors show under each field.
+- Every field follows shared rules that mirror the server: lengths, patterns, ranges, choices, links to existing records, https links, IST date-times, min ≤ max team size, and registration closing after it opens. Errors show under each field.
 - Unpublish: turn off **Published** and save. Nothing is ever deleted.
 - A save shows as done only after the server confirms ("Created …", "Saved …" or "Nothing changed …"). A server refusal shows its message and marks the field it names.
 - On Android and iOS, a venue has **Use my current location**, which fills latitude and longitude.
@@ -91,12 +91,21 @@ The editor:
 4. **Compact inputs for complex fields:**
    - lists (email domains, sports hosted, eligible colleges) are comma-separated;
    - players are one per line as `name | jersey | role`;
-   - registration times are typed as ISO-8601 with a zone (the server's format).
+   - registration times are shown and typed in IST as `2027-02-19 09:00` (spec §3.6, §12) and sent as ISO-8601 with `+05:30`; a full ISO value with a zone is also accepted.
 
    A date picker and a player table would be nicer; not built here.
 5. **Links are chips listing every record of the target kind.** That suits the tens of records the fest has. A search picker would be needed if lists grow large.
 6. **Stacked on #18** for its shared helpers (see the top of this file).
 7. **No confirmation dialog on Save.** Catalogue edits aren't destructive and nothing is deleted, but turning off Published does take a record off the Users app. The editor says so above the form.
+
+## Review fixes (Gate 2)
+
+- **Android "Approximate" location no longer crashes.** With only coarse permission, `AndroidCurrentLocation` uses the network provider (GPS needs fine permission and threw `SecurityException`). Any platform error from the location button now shows a message instead of crashing.
+- **A "new" record whose ID already existed is flagged.** The server's upsert merges into an existing document, so if someone else created the same ID after the list loaded, the save is shown as a warning (`ConfirmedSave.mergedIntoExisting`), not "Created".
+- **Registration times are in IST** (see decision 4), not the server's UTC.
+- **The editor reloads a record that arrives late** (e.g. after a create whose reload was slow), instead of keeping blank defaults.
+- **A server refusal marks a field only until that field is edited.**
+- Tests: `CatalogTest` now has 12 tests (IST display and payload; a create that merged into an existing record).
 
 ## Open questions
 

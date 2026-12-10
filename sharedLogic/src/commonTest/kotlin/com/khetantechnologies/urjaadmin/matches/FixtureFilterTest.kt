@@ -102,18 +102,20 @@ class FixtureFilterTest {
     private fun session(role: AdminRole?, vararg sports: String) = UserSession("u1", role = role, assignedSportIds = sports.toList())
 
     @Test
-    fun scorersSeeEverythingUntilTheServerReturnsSportIds() {
-        val all = listOf(match("a"), match("b"))
-        assertEquals(all, visibleTo(all, session(AdminRole.SCORER, "cricket")))
+    fun scorersSeeOnlyTheirSportsAndNeverAFixtureWithoutOne() {
+        val all = listOf(match("mine", sportId = "cricket"), match("other", sportId = "football"), match("unset"))
+        // "unset" has no sport: the server refuses scorers' updates to it (NO_SPORT), so it's hidden.
+        assertEquals(listOf("mine"), visibleTo(all, session(AdminRole.SCORER, "cricket")).map { it.id })
+        assertEquals(emptyList(), visibleTo(all, session(AdminRole.SCORER)).map { it.id })
     }
 
     @Test
-    fun scorersSeeOnlyTheirSportsOnceSportIdsExist() {
+    fun everyOtherRoleSeesEveryFixture() {
         val all = listOf(match("mine", sportId = "cricket"), match("other", sportId = "football"), match("unset"))
-        assertEquals(listOf("mine", "unset"), visibleTo(all, session(AdminRole.SCORER, "cricket")).map { it.id })
-        assertEquals(listOf("unset"), visibleTo(all, session(AdminRole.SCORER)).map { it.id })
-        assertEquals(all, visibleTo(all, session(AdminRole.ORGANISER)))
         assertEquals(all, visibleTo(all, session(AdminRole.OWNER)))
+        assertEquals(all, visibleTo(all, session(AdminRole.ORGANISER)))
+        // Viewers read fixtures (Matches section) though they score nothing.
+        assertEquals(all, visibleTo(all, session(AdminRole.VIEWER)))
     }
 
     @Test

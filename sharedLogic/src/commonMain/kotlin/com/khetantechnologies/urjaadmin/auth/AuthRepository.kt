@@ -41,6 +41,12 @@ class AuthRepository @OptIn(ExperimentalTime::class) constructor(
 
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
+    /**
+     * Applies a pending scorer assignment when a token has no role (#20). Set by [AdminServices]
+     * after the callable client exists, as that client takes its tokens from this repository.
+     */
+    var pendingAccess: PendingAccessCheck? = null
+
     /** Restores a stored session at launch, refreshing it so the role is current. */
     @Throws(CancellationException::class)
     suspend fun restore() {
@@ -75,6 +81,7 @@ class AuthRepository @OptIn(ExperimentalTime::class) constructor(
                 // Force a refresh so claims granted since the account was created are included.
                 apply(restAuth.refresh(tokens.refreshToken))
             }
+            claimPendingAccess()
         } catch (cancellation: CancellationException) {
             _state.value = AuthState.SignedOut()
             throw cancellation
@@ -94,11 +101,37 @@ class AuthRepository @OptIn(ExperimentalTime::class) constructor(
         val denied = _state.value as? AuthState.AccessDenied
         if (denied != null) _state.value = denied.copy(checking = true, error = null)
         try {
-            getIdToken(forceRefresh = true)
+            if (!claimPendingAccess()) getIdToken(forceRefresh = true)
         } catch (exception: FirebaseAuthException) {
             val reason = (exception.cause as? AuthFailure)?.reason ?: SignInError.FAILED
             val current = _state.value
             if (current is AuthState.AccessDenied) _state.value = current.copy(checking = false, error = reason)
+        }
+    }
+
+    /**
+     * When the session has no role, asks [pendingAccess] to apply a pending scorer assignment and,
+     * if the server says the account has a role now, refreshes the token so it carries it.
+     * Returns whether it refreshed. Failures leave the access-denied screen as it was; "Check
+     * again" can retry. Must not hold [mutex]: the callable takes its token from [getIdToken].
+     */
+    private suspend fun claimPendingAccess(): Boolean {
+        if (_state.value !is AuthState.AccessDenied) return false
+        val check = pendingAccess ?: return false
+        val hasAccess = try {
+            check.hasAccessNow()
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (failure: Exception) {
+            false
+        }
+        if (!hasAccess) return false
+        return try {
+            getIdToken(forceRefresh = true)
+            true
+        } catch (exception: FirebaseAuthException) {
+            // The sign-in itself succeeded; a failed extra refresh must not undo it.
+            false
         }
     }
 

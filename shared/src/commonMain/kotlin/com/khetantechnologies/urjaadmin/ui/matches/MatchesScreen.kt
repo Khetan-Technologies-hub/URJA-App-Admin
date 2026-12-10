@@ -440,6 +440,15 @@ private fun FixtureCard(match: AdminMatch, onClick: (() -> Unit)? = null) {
     UrjaCard(Modifier.fillMaxWidth(), onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
             StatusChip(match.status)
+            if (!match.published) {
+                Text(
+                    LocalizationRegistry.t(Strings.matches_draft),
+                    style = UrjaTheme.type.caption,
+                    color = colors.completedInk,
+                    modifier = Modifier.background(colors.completedContainer, UrjaTheme.shapes.sm)
+                        .padding(horizontal = spacing.sm, vertical = spacing.xxs),
+                )
+            }
             Text(
                 listOf(match.sport, match.stage).filter { it.isNotBlank() }.joinToString(" · "),
                 style = UrjaTheme.type.bodySmall,

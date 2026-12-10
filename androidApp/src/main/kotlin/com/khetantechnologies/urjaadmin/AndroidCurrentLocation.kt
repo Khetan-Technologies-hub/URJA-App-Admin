@@ -32,9 +32,11 @@ class AndroidCurrentLocation(private val activity: ComponentActivity) : CurrentL
         pending = null
     }
 
+    private fun has(permission: String): Boolean =
+        activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
     private fun granted(): Boolean =
-        activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-            activity.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        has(Manifest.permission.ACCESS_FINE_LOCATION) || has(Manifest.permission.ACCESS_COARSE_LOCATION)
 
     override suspend fun currentLocation(): LocationResult {
         if (!granted()) {
@@ -43,14 +45,26 @@ class AndroidCurrentLocation(private val activity: ComponentActivity) : CurrentL
             launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
             if (!answer.await()) return LocationResult.PermissionDenied
         }
-        val location = fix() ?: return LocationResult.Unavailable
+        val location = try {
+            fix()
+        } catch (refused: SecurityException) {
+            // Permission was revoked between the check and the request.
+            null
+        } ?: return LocationResult.Unavailable
         return LocationResult.Found(location.latitude, location.longitude, if (location.hasAccuracy()) location.accuracy.toDouble() else 0.0)
     }
 
     @SuppressLint("MissingPermission")
     private suspend fun fix(): Location? {
         val manager = activity.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
-        val provider = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        // GPS needs precise (fine) permission. With only approximate (coarse) permission, which
+        // Android 12+ lets the user choose, asking GPS throws SecurityException, so use the network.
+        val candidates = if (has(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        } else {
+            listOf(LocationManager.NETWORK_PROVIDER)
+        }
+        val provider = candidates
             .firstOrNull { runCatching { manager.isProviderEnabled(it) }.getOrDefault(false) } ?: return null
         return withTimeoutOrNull(TIMEOUT_MS) {
             suspendCancellableCoroutine { continuation ->

@@ -56,6 +56,7 @@ import com.khetantechnologies.urjaadmin.roles.AuditEntry
 import com.khetantechnologies.urjaadmin.roles.AuditFilter
 import com.khetantechnologies.urjaadmin.roles.ConfirmedRoleChange
 import com.khetantechnologies.urjaadmin.roles.RoleChangeBlockReason
+import com.khetantechnologies.urjaadmin.roles.RoleChangeOutcome
 import com.khetantechnologies.urjaadmin.roles.RolesState
 import com.khetantechnologies.urjaadmin.roles.RolesStore
 import com.khetantechnologies.urjaadmin.roles.auditActions
@@ -162,17 +163,27 @@ private fun AdminsTab(store: RolesStore, state: RolesState, session: UserSession
     var touched by rememberSaveable { mutableStateOf(false) }
     var confirmGrant by rememberSaveable { mutableStateOf(false) }
     var revokeEmail by rememberSaveable { mutableStateOf<String?>(null) }
+    // True from Confirm until the dialog closes, including the reload after a confirmed change.
+    var submitting by remember { mutableStateOf(false) }
+    val busy = state.isSending || submitting
     val role = AdminRole.valueOf(roleName)
     val blocked = validateRoleChange(session.role, session.email, email, role, reason)
     // Dialogs stay open and locked while the request is in flight, and close once the server has
-    // answered (confirmed or refused); the outcome is then shown above the form.
-    val send: (String, AdminRole?) -> Unit = { target, newRole ->
-        scope.launch {
-            try {
-                store.setRole(session.role, session.email, target, newRole, reason)
-            } finally {
-                confirmGrant = false
-                revokeEmail = null
+    // answered (confirmed or refused) and the lists have reloaded; the outcome is then shown above
+    // the form. The form's reason belongs to the grant: a revoke from the list sends none, so it
+    // can't be recorded in the audit log against the wrong change.
+    val send: (String, AdminRole?, String) -> Unit = { target, newRole, changeReason ->
+        if (!submitting) {
+            submitting = true
+            scope.launch {
+                try {
+                    val outcome = store.setRole(session.role, session.email, target, newRole, changeReason)
+                    if (outcome is RoleChangeOutcome.Confirmed) reason = ""
+                } finally {
+                    submitting = false
+                    confirmGrant = false
+                    revokeEmail = null
+                }
             }
         }
     }
@@ -200,10 +211,10 @@ private fun AdminsTab(store: RolesStore, state: RolesState, session: UserSession
                         onReason = { reason = it },
                         touched = touched,
                         blocked = blocked,
-                        sending = state.isSending,
+                        sending = busy,
                         onSubmit = {
                             touched = true
-                            if (blocked.isEmpty() && !state.isSending) confirmGrant = true
+                            if (blocked.isEmpty() && !busy) confirmGrant = true
                         },
                     )
                 }
@@ -239,7 +250,7 @@ private fun AdminsTab(store: RolesStore, state: RolesState, session: UserSession
                     user = user,
                     isYou = session.email?.let { normaliseEmail(it) == normaliseEmail(user.email) } == true,
                     sending = state.sendingFor == normaliseEmail(user.email),
-                    actionsEnabled = !state.isSending,
+                    actionsEnabled = !busy,
                     onChange = {
                         email = user.email
                         user.role?.let { roleName = it.name }
@@ -256,10 +267,10 @@ private fun AdminsTab(store: RolesStore, state: RolesState, session: UserSession
             title = LocalizationRegistry.t(Strings.roles_confirm_grant_title, normaliseEmail(email), roleLabel(role)),
             body = LocalizationRegistry.t(Strings.roles_confirm_grant_body),
             confirmLabel = LocalizationRegistry.t(Strings.roles_grant_submit),
-            onConfirm = { send(email, role) },
+            onConfirm = { send(email, role, reason) },
             onDismiss = { confirmGrant = false },
             destructive = false,
-            confirming = state.isSending,
+            confirming = busy,
         )
     }
     revokeEmail?.let { target ->
@@ -267,10 +278,10 @@ private fun AdminsTab(store: RolesStore, state: RolesState, session: UserSession
             title = LocalizationRegistry.t(Strings.roles_confirm_revoke_title, target),
             body = LocalizationRegistry.t(Strings.roles_confirm_revoke_body),
             confirmLabel = LocalizationRegistry.t(Strings.roles_revoke),
-            onConfirm = { send(target, null) },
+            onConfirm = { send(target, null, "") },
             onDismiss = { revokeEmail = null },
             destructive = true,
-            confirming = state.isSending,
+            confirming = busy,
         )
     }
 }
@@ -444,8 +455,8 @@ private fun AuditTab(store: RolesStore, state: RolesState) {
     var rangeName by rememberSaveable { mutableStateOf(AuditDateRange.ALL.name) }
     val filter = AuditFilter(person, action, AuditDateRange.valueOf(rangeName))
     val actions = remember(state.audit) { auditActions(state.audit) }
-    val now = Clock.System.now().toEpochMilliseconds()
-    val visible = remember(state.audit, filter) { filterAudit(state.audit, filter, now) }
+    // Not remembered: "Today" must follow the clock past midnight, not the time the data loaded.
+    val visible = filterAudit(state.audit, filter, Clock.System.now().toEpochMilliseconds())
 
     LazyColumn(
         Modifier.fillMaxSize(),

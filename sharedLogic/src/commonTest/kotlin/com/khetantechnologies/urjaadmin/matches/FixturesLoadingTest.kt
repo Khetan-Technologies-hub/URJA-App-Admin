@@ -29,7 +29,7 @@ class FixturesLoadingTest {
     private fun repository(vararg responses: Pair<HttpStatusCode, String?>): CallableMatchRepository {
         var call = 0
         val engine = MockEngine { request ->
-            assertTrue(request.url.toString().endsWith("/getMatches"))
+            assertTrue(request.url.toString().endsWith("/getAdminMatches"))
             val (status, body) = responses[minOf(call++, responses.lastIndex)]
             if (body == null) throw IllegalStateException("network down")
             respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))

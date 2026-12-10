@@ -36,7 +36,18 @@ data class Scorer(
     val sportIds: List<String>,
     val assignedAtMillis: Long?,
     val pending: Boolean,
+    /** UID of the owner who last changed this scorer's sports. */
+    val assignedBy: String? = null,
 )
+
+/**
+ * Who assigned [scorer], for display: [you] when it was the signed-in account, else that admin's
+ * email from [adminEmails] (UID → email; owners have it from the roles list), else `null`.
+ */
+fun assignerOf(scorer: Scorer, selfUid: String, adminEmails: Map<String, String>, you: String): String? {
+    val uid = scorer.assignedBy ?: return null
+    return if (uid == selfUid) you else adminEmails[uid]
+}
 
 /** The server's answer to `assignSportScorer`. */
 data class ScorerChange(val email: String, val role: AdminRole?, val sportIds: List<String>, val pending: Boolean, val changed: Boolean)
@@ -66,6 +77,7 @@ class CallableScorersRepository(private val callables: FirebaseCallableClient?) 
                 sportIds = obj.sportIds(),
                 assignedAtMillis = parseIsoMillis(obj.stringOrNull("assignedAt")),
                 pending = obj.booleanOrNull("pending") == true,
+                assignedBy = obj.stringOrNull("assignedBy"),
             )
         }
     }

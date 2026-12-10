@@ -21,6 +21,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -78,7 +80,12 @@ fun ContentScreen(
             when {
                 open == ContentPage.ROLES && roles != null -> RolesScreen(roles, session, desktop)
                 open == ContentPage.SCORING && catalog != null -> ScoringScreen(catalog)
-                open == ContentPage.SCORERS && catalog != null && scorers != null -> ScorersScreen(scorers, catalog, session)
+                open == ContentPage.SCORERS && catalog != null && scorers != null -> {
+                    // Owners have the admin list (#18), which names who assigned each scorer.
+                    val admins = roles?.state?.collectAsState()?.value?.users.orEmpty()
+                    LaunchedEffect(roles) { if (roles != null && roles.state.value.usersUpdatedMillis == null) roles.refreshUsers() }
+                    ScorersScreen(scorers, catalog, session, admins.associate { it.uid to it.email })
+                }
                 kind != null && catalog != null -> CatalogScreen(kind, catalog, desktop, location)
                 else -> EmptyState(message = LocalizationRegistry.t(Strings.section_placeholder, LocalizationRegistry.t(open.titleKey)))
             }
