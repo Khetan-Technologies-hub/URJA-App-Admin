@@ -43,6 +43,12 @@ data class AdminMatch(
     val sportId: String? = null,
     /** `false` for a draft fixture, which the Users app doesn't show (`getAdminMatches`). */
     val published: Boolean = true,
+    /** Catalogue links (`getAdminMatches`); `null` for fixtures made before #97. */
+    val eventId: String? = null,
+    val teamAId: String? = null,
+    val teamBId: String? = null,
+    val durationMinutes: Int? = null,
+    val isSample: Boolean = false,
 )
 
 /** A prediction bonus question on a match (specification §5.11). */

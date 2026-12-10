@@ -59,6 +59,11 @@ internal fun JsonObject.toAdminMatch(): AdminMatch? {
         sportId = get("sportId")?.asString()?.takeIf { it.isNotBlank() },
         // `getMatches` returns only published fixtures and no flag; `getAdminMatches` adds drafts.
         published = (get("published") as? JsonPrimitive)?.booleanOrNull ?: true,
+        eventId = string("eventId"),
+        teamAId = string("teamAId"),
+        teamBId = string("teamBId"),
+        durationMinutes = int("durationMinutes"),
+        isSample = (get("isSample") as? JsonPrimitive)?.booleanOrNull ?: false,
     )
 }
 

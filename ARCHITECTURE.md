@@ -282,6 +282,32 @@ cards, heritage sports, legends, past editions, UDAAN milestones and future cham
   seeds set it), not ID prefixes, which real records share (`ev_`, `v_`). Matches and goodies
   aren't covered yet.
 
+## Fixtures (ticket #11)
+
+**Content → Fixtures** (owner and organiser) lists every fixture, drafts included. It creates and
+edits upcoming fixtures, and imports CSV.
+
+- **Loading:** `CallableMatchRepository` calls `getAdminMatches` (URJA-App#97). `AdminMatch` also
+  carries `eventId`, `teamAId`, `teamBId`, `durationMinutes` and `isSample`.
+- **Shared logic** in `sharedLogic/fixtures`:
+  - `FixtureDraft`, with kickoff entered as IST date and time;
+  - `FixtureRules` (typed `FixtureBlockReason`s mirroring `upsertFixture`; payload of changed
+    fields; top-performer options from team players);
+  - `FixtureCsv` (header-based, quoted values; bonus questions are added in the form);
+  - `FixtureRepository` and `FixtureEditStore`. `AuthGate` builds the store with the device's
+    `AdminPlatform`, as it does for the other write stores, so iOS writes are recorded as iOS.
+- **Saves:** `save` returns a `FixtureSaveOutcome`; the form moves on only when `saved` is set (the
+  server confirmed it). Opening a form calls `clearOutcome`, so no other fixture's notice shows.
+- **Import safety:** the dry run's result is stored with the rows it checked (`dryRunRows`).
+  `commitImport` sends exactly those rows, and only when they're still the rows read. A request
+  in flight blocks a new check, so a result can't be paired with other rows. The server checks
+  every row again when committing.
+- **Form state:** the page view and the form (`FixtureDraft.encode`/`decode`) are saveable, so
+  they survive rotation and process death.
+- **Server refusals:** `VENUE_CLASH`, `TEAM_CLASH`, `NOT_UPCOMING` and `HAS_PREDICTIONS` have their
+  own messages.
+- Scorers are per sport (#20), so fixtures have no scorer field.
+
 ## Required practices
 
 - Keep business decisions, validation, projections, and user-facing strings in `sharedLogic`.
