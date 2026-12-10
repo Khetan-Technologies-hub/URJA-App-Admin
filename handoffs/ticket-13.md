@@ -29,7 +29,7 @@
 - `shared/.../ui/content/ContentScreen.kt`, `ui/shell/AppShell.kt`, `ui/auth/AuthGate.kt`, `App.kt`: wiring.
 - Tests:
   - `sharedLogic/src/commonTest/.../checkin/CheckInSitesTest.kt` (new, 4 tests): the range rule at every boundary, venue helpers including the multi-venue case, and the store (blocked, saved, refused).
-  - `desktopApp/src/test/.../CheckInSitesUiTest.kt` (new, 2 tests): copy a venue, an out-of-range radius blocks Save, fix it, save, see the server's confirmation; and a failed second save keeps the typed values, drops the old confirmation and shows its error only on its sport.
+  - `desktopApp/src/test/.../CheckInSitesUiTest.kt` (new, 2 tests): copy a venue, an out-of-range radius blocks Save, fix it, save, see the server's confirmation, which hides while edited; and a failed second save keeps the typed values, drops the old confirmation and shows its error only on its sport; Refresh sites clears it.
 - `ARCHITECTURE.md`: "Check-in sites (ticket #13)".
 
 ## How to test
@@ -48,6 +48,14 @@
 3. **Rotation:** unsaved values per sport survive rotation and process death.
 4. **Defaults in shared logic:** `SiteDraft.NEW` / `CheckInRanges.DEFAULT_RADIUS`, `DEFAULT_MIN_STAY`.
 5. The form validates with the session's real role; the unreachable `Blocked(emptyList())` is gone.
+
+## Phone test fixes (Galaxy A15, local emulators)
+
+Tested on an Android phone against the local emulators: range rule, copy-from-venue, save, `getVenueCheckIn` `NOT_OPEN` → `AVAILABLE`, a failed save, process death, location denied and Maps all worked. Three wording and display fixes followed:
+
+1. The page banner is its own intro ("Each sport has one check-in site…"), not the stay field's helper.
+2. A save error now has a **Refresh sites** button, which the error's "Refresh to check" asks for. A successful refresh clears the error.
+3. "Server confirmed" shows only while the form still holds the saved values; editing hides it.
 
 ## Deviations / decisions (made without the Manager)
 

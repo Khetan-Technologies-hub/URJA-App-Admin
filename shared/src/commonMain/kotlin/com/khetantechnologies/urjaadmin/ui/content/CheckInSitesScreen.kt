@@ -104,7 +104,7 @@ fun CheckInSitesScreen(store: CheckInSitesStore, catalog: CatalogStore, session:
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                    NoticeBanner(t(Strings.checkin_stay_helper))
+                    NoticeBanner(t(Strings.checkin_page_intro))
                     val error = state.loadError
                     when {
                         (!state.loaded && state.loading) || (!catalogState.loaded && catalogState.loading) -> LoadingState(Modifier.fillMaxWidth())
@@ -130,6 +130,8 @@ fun CheckInSitesScreen(store: CheckInSitesStore, catalog: CatalogStore, session:
                         t(it.messageKey) + (state.saveServerMessage?.takeIf { _ -> it.showsServerMessage }?.let { m -> "\n" + t(Strings.match_error_server_said, m) } ?: "")
                     },
                     location = location,
+                    refreshing = state.loading,
+                    onRefresh = { scope.launch { store.refresh() } },
                     onSave = { draft ->
                         scope.launch {
                             // Only a save the server confirmed replaces the typed values; a failed one keeps them.
@@ -156,6 +158,8 @@ private fun SportSite(
     savedAt: Long?,
     saveError: String?,
     location: CurrentLocationSource?,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
     onSave: (SiteDraft) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -245,8 +249,13 @@ private fun SportSite(
                     variant = UrjaButtonVariant.TEXT,
                 )
             }
-            saveError?.let { ErrorBanner(it) }
-            savedAt?.let { NoticeBanner(t(Strings.checkin_saved, IstTime.formatTime(it))) }
+            saveError?.let {
+                ErrorBanner(it)
+                // The error asks to refresh before trying again; this reloads what the server holds.
+                UrjaButton(text = t(Strings.checkin_refresh), onClick = onRefresh, variant = UrjaButtonVariant.TEXT, loading = refreshing, enabled = !busy && !refreshing)
+            }
+            // The confirmation stands for the saved values only: hidden once they're edited.
+            savedAt?.takeIf { draft == site?.toDraft() }?.let { NoticeBanner(t(Strings.checkin_saved, IstTime.formatTime(it))) }
             UrjaButton(
                 text = t(Strings.checkin_save),
                 onClick = {

@@ -224,7 +224,8 @@ class CheckInSitesStore @OptIn(ExperimentalTime::class) constructor(
             _state.update { it.copy(loading = true) }
             try {
                 val sites = repository.list().associateBy { it.sportId }
-                _state.update { it.copy(sites = sites, loaded = true, loading = false, loadError = null) }
+                // A fresh list from the server settles any earlier save that may not have gone through.
+                _state.update { it.copy(sites = sites, loaded = true, loading = false, loadError = null, saveError = null, saveServerMessage = null, saveErrorSportId = null) }
             } catch (failure: AdminCallException) {
                 _state.update { it.copy(loading = false, loadError = failure.reason) }
             }

@@ -93,6 +93,13 @@ class CheckInSitesUiTest {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Server confirmed", substring = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(listOf(CheckInSite("hockey", 30.35, 76.36, 120, 20)), server.saved)
         onNodeWithText("Check-in opens within 120 m", substring = true).assertExists()
+        onNodeWithText("Each sport has one check-in site", substring = true).assertExists()
+
+        // Editing hides the confirmation: it stands for the saved values only.
+        fields[2].performTextReplacement("130")
+        onNodeWithText("Server confirmed", substring = true).assertDoesNotExist()
+        fields[2].performTextReplacement("120")
+        onNodeWithText("Server confirmed", substring = true).assertExists()
     }
 
     @Test
@@ -122,5 +129,11 @@ class CheckInSitesUiTest {
         onNodeWithText("Server confirmed", substring = true).assertDoesNotExist()
         assertEquals(1, onAllNodesWithText("Couldn't reach the server", substring = true).fetchSemanticsNodes().size, "only Hockey shows the error")
         assertEquals(1, server.saved.size, "only the first save reached the server")
+
+        // The error says to refresh: the button reloads the server's sites and clears it.
+        onNode(hasText("Refresh sites") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Couldn't reach the server", substring = true).fetchSemanticsNodes().isEmpty() }
+        onAllNodes(hasSetTextAction())[2].assert(hasText("300"))
+        onNodeWithText("Server confirmed", substring = true).assertDoesNotExist()
     }
 }

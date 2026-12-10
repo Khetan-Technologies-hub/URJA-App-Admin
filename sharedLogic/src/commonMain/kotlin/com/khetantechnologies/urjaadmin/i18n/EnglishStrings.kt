@@ -636,6 +636,8 @@ object EnglishStrings {
         Strings.checkin_pick_sport to "Choose a sport to set its site.",
         Strings.checkin_no_sports to "Add a sport first.",
         Strings.checkin_load_error to "Couldn't load check-in sites.",
+        Strings.checkin_page_intro to "Each sport has one check-in site. Fans earn check-in points by staying within its radius for the minimum stay.",
+        Strings.checkin_refresh to "Refresh sites",
     )
 
     fun get(key: String): String = strings[key] ?: key

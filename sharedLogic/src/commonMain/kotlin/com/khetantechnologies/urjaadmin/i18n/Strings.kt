@@ -651,4 +651,6 @@ object Strings {
     const val checkin_pick_sport = "checkin_pick_sport"
     const val checkin_no_sports = "checkin_no_sports"
     const val checkin_load_error = "checkin_load_error"
+    const val checkin_page_intro = "checkin_page_intro"
+    const val checkin_refresh = "checkin_refresh"
 }

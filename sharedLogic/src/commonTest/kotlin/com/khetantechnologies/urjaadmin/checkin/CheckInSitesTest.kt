@@ -90,6 +90,11 @@ class CheckInSitesTest {
         assertEquals("hockey", store.state.value.saveErrorSportId, "the error belongs to the sport that failed")
         assertNull(store.state.value.lastSaved, "an earlier confirmation doesn't stand for a failed save")
 
+        // Refreshing shows what the server holds and settles the failed save's error.
+        store.refresh()
+        assertNull(store.state.value.saveError)
+        assertNull(store.state.value.saveErrorSportId)
+
         repo.fail = false
         assertIs<SiteSaveOutcome.Saved>(store.save(AdminRole.ORGANISER, "cricket", valid))
         assertNull(store.state.value.saveError)
