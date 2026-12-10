@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -65,7 +66,34 @@ data class FixtureDraft(
     val kickoffIso: String?
         get() = if (DATE.matches(date.trim()) && TIME.matches(time.trim())) "${date.trim()}T${time.trim()}:00+05:30" else null
 
+    /** The form as text, so it survives rotation and process death ([decode] reads it back). */
+    fun encode(): String = buildJsonObject {
+        put("id", id); put("eventId", eventId); put("teamAId", teamAId); put("teamBId", teamBId)
+        put("venueId", venueId); put("dayNumber", dayNumber); put("date", date); put("time", time)
+        put("durationMinutes", durationMinutes); put("stage", stage); put("isStreamed", isStreamed)
+        put("streamChannel", streamChannel); put("published", published)
+        put("bonusQuestions", JsonArray(bonusQuestions.map { q ->
+            buildJsonObject { put("id", q.id); put("kind", q.kind); put("prompt", q.prompt); put("reward", q.reward); put("options", q.options) }
+        }))
+    }.toString()
+
     companion object {
+        /** Reads [encode]'s text; `null` when it isn't a saved form. */
+        fun decode(text: String): FixtureDraft? {
+            val o = runCatching { Json.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: return null
+            fun t(obj: JsonObject, key: String) = obj.stringOrNull(key).orEmpty()
+            fun b(key: String) = o.booleanOrNull(key) ?: false
+            return FixtureDraft(
+                id = t(o, "id"), eventId = t(o, "eventId"), teamAId = t(o, "teamAId"), teamBId = t(o, "teamBId"),
+                venueId = t(o, "venueId"), dayNumber = t(o, "dayNumber"), date = t(o, "date"), time = t(o, "time"),
+                durationMinutes = t(o, "durationMinutes"), stage = t(o, "stage"), isStreamed = b("isStreamed"),
+                streamChannel = t(o, "streamChannel"), published = b("published"),
+                bonusQuestions = o.arrayOrNull("bonusQuestions").orEmpty().mapNotNull { it as? JsonObject }.map { q ->
+                    BonusDraft(t(q, "id"), t(q, "kind"), t(q, "prompt"), t(q, "reward"), t(q, "options"))
+                },
+            )
+        }
+
         internal val DATE = Regex("""^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$""")
         internal val TIME = Regex("""^([01]\d|2[0-3]):[0-5]\d$""")
 
@@ -211,7 +239,6 @@ object FixtureRules {
         val now = fields(draft)
         if (original == null) return now
         val before = fields(original)
-        // A fixture made before #97 has no stored duration; the form's default isn't a change.
         return now.filter { (key, value) -> before[key] != value }
     }
 
@@ -229,7 +256,14 @@ object FixtureRules {
 }
 
 /** One row of a CSV import as read on the device, before the server checks it. */
-data class CsvRow(val line: Int, val fields: Map<String, JsonElement>?, val error: String?)
+/** Why a CSV line couldn't be read on the device; the server checks everything else. */
+enum class CsvRowProblem(val messageKey: String) {
+    DATE_TIME(Strings.import_row_bad_date_time),
+    DAY(Strings.import_row_bad_day),
+    DURATION(Strings.import_row_bad_duration),
+}
+
+data class CsvRow(val line: Int, val fields: Map<String, JsonElement>?, val error: CsvRowProblem?)
 
 /**
  * Reads fixtures from CSV (ticket #11). The first line is a header naming the columns:
@@ -286,9 +320,9 @@ object FixtureCsv {
                 published = bool("published"),
             )
             val error = when {
-                draft.kickoffIso == null -> "date/time"
-                draft.dayNumber.toIntOrNull() == null -> "dayNumber"
-                draft.durationMinutes.toIntOrNull() == null -> "durationMinutes"
+                draft.kickoffIso == null -> CsvRowProblem.DATE_TIME
+                draft.dayNumber.toIntOrNull() == null -> CsvRowProblem.DAY
+                draft.durationMinutes.toIntOrNull() == null -> CsvRowProblem.DURATION
                 else -> null
             }
             CsvRow(index + 1, if (error == null) mapOf("id" to JsonPrimitive(draft.id)) + FixtureRules.fields(draft) - "bonusQuestions" else null, error)
@@ -356,12 +390,19 @@ data class FixtureEditState(
     val serverMessage: String? = null,
     val serverReason: FixtureBlockReason? = null,
     val serverField: String? = null,
-    /** The CSV rows read on the device, and the dry run the server gave for exactly them. */
+    /** The CSV rows read on the device. */
     val importRows: List<CsvRow> = emptyList(),
+    /** The CSV couldn't be read: no header, or a required column is missing. */
+    val badHeader: Boolean = false,
+    /** The server's dry run, and the rows it checked; a commit sends exactly [dryRunRows]. */
     val dryRun: ImportResult? = null,
+    val dryRunRows: List<CsvRow>? = null,
     val importing: Boolean = false,
     val committed: ImportResult? = null,
 )
+
+/** What [FixtureEditStore.save] did: the rules' problems, or the server's confirmed save. */
+data class FixtureSaveOutcome(val problems: List<FixtureProblem> = emptyList(), val saved: UpsertFixtureResult? = null)
 
 /**
  * Fixture writes (ticket #11). One request at a time; success only from the server. An import is
@@ -378,13 +419,21 @@ class FixtureEditStore @OptIn(ExperimentalTime::class) constructor(
     private val _state = MutableStateFlow(FixtureEditState())
     val state: StateFlow<FixtureEditState> = _state.asStateFlow()
 
+    /** Forgets the last save and its error, so another fixture's form starts clean. */
+    fun clearOutcome() {
+        if (_state.value.saving) return
+        _state.update { it.copy(lastSaved = null, savedAtMillis = null, error = null, serverMessage = null, serverReason = null, serverField = null) }
+    }
+
+    /** Saves [draft]. [FixtureSaveOutcome.saved] is set only when the server confirmed this save. */
     @Throws(CancellationException::class)
-    suspend fun save(draft: FixtureDraft, original: FixtureDraft?, catalog: CatalogState, existingIds: Set<String>): List<FixtureProblem> {
+    suspend fun save(draft: FixtureDraft, original: FixtureDraft?, catalog: CatalogState, existingIds: Set<String>): FixtureSaveOutcome {
         val problems = FixtureRules.validate(draft, catalog, existingIds, isNew = original == null)
-        if (problems.isNotEmpty() || !lock.tryLock()) return problems
-        try {
-            _state.update { it.copy(saving = true, error = null, serverMessage = null, serverReason = null, serverField = null) }
-            val result = try {
+        if (problems.isNotEmpty()) return FixtureSaveOutcome(problems)
+        if (!lock.tryLock()) return FixtureSaveOutcome()
+        val result = try {
+            _state.update { it.copy(saving = true, lastSaved = null, savedAtMillis = null, error = null, serverMessage = null, serverReason = null, serverField = null) }
+            val saved = try {
                 repository.upsert(draft.id.trim(), FixtureRules.payload(draft, original), platform)
             } catch (cancellation: CancellationException) {
                 _state.update { it.copy(saving = false) }
@@ -400,62 +449,74 @@ class FixtureEditStore @OptIn(ExperimentalTime::class) constructor(
                         serverField = call?.field,
                     )
                 }
-                return emptyList()
+                return FixtureSaveOutcome()
             }
-            _state.update { it.copy(saving = false, lastSaved = result, savedAtMillis = nowMillis()) }
+            _state.update { it.copy(saving = false, lastSaved = saved, savedAtMillis = nowMillis()) }
+            saved
         } finally {
             lock.unlock()
         }
         onChanged()
-        return emptyList()
+        return FixtureSaveOutcome(saved = result)
     }
 
     /** Reads [csv] and asks the server for a dry run. Nothing is written. */
     @Throws(CancellationException::class)
     suspend fun dryRun(csv: String): Boolean {
-        val rows = FixtureCsv.parse(csv) ?: run {
-            _state.update { it.copy(importRows = emptyList(), dryRun = null, error = AdminCallError.INVALID_INPUT, serverMessage = null) }
-            return false
-        }
-        _state.update { it.copy(importRows = rows, dryRun = null, committed = null, error = null, serverMessage = null) }
-        if (rows.isEmpty() || rows.any { it.fields == null }) return false
-        return runImport(rows, dryRun = true)
-    }
-
-    /** Commits the rows of the last dry run, only if that dry run was valid. */
-    @Throws(CancellationException::class)
-    suspend fun commitImport(): Boolean {
-        val state = _state.value
-        val checked = state.dryRun?.takeIf { it.valid } ?: return false
-        if (checked.rows.size != state.importRows.size) return false
-        return runImport(state.importRows, dryRun = false)
-    }
-
-    fun clearImport() {
-        _state.update { it.copy(importRows = emptyList(), dryRun = null, committed = null) }
-    }
-
-    private suspend fun runImport(rows: List<CsvRow>, dryRun: Boolean): Boolean {
+        // While another request runs nothing changes, so a dry run can't be paired with other rows.
         if (!lock.tryLock()) return false
         try {
-            _state.update { it.copy(importing = true, error = null, serverMessage = null) }
-            val result = try {
-                repository.import(rows.mapNotNull { it.fields }, dryRun, platform)
-            } catch (cancellation: CancellationException) {
-                _state.update { it.copy(importing = false) }
-                throw cancellation
-            } catch (failure: Exception) {
-                val call = failure as? AdminCallException
-                _state.update { it.copy(importing = false, error = call?.reason ?: AdminCallError.UNKNOWN, serverMessage = call?.serverMessage) }
-                return false
-            }
+            val rows = FixtureCsv.parse(csv)
             _state.update {
-                if (dryRun) it.copy(importing = false, dryRun = result) else it.copy(importing = false, committed = result, dryRun = null)
+                it.copy(importRows = rows.orEmpty(), badHeader = rows == null, dryRun = null, dryRunRows = null, committed = null, error = null, serverMessage = null)
             }
-            if (!dryRun && result.committed) onChanged()
-            return if (dryRun) result.valid else result.committed
+            if (rows == null || rows.isEmpty() || rows.any { it.fields == null }) return false
+            val result = sendImport(rows, dryRun = true) ?: return false
+            _state.update { it.copy(dryRun = result, dryRunRows = rows) }
+            return result.valid
         } finally {
             lock.unlock()
+        }
+    }
+
+    /** Commits the rows of the last dry run, only if that dry run was valid and they're still the rows read. */
+    @Throws(CancellationException::class)
+    suspend fun commitImport(): Boolean {
+        if (!lock.tryLock()) return false
+        val committed = try {
+            val state = _state.value
+            state.dryRun?.takeIf { it.valid } ?: return false
+            val rows = state.dryRunRows?.takeIf { it == state.importRows } ?: return false
+            val result = sendImport(rows, dryRun = false) ?: return false
+            _state.update { it.copy(committed = result, dryRun = null, dryRunRows = null) }
+            result.committed
+        } finally {
+            lock.unlock()
+        }
+        if (committed) onChanged()
+        return committed
+    }
+
+    /** Forgets the CSV, its dry run and any import error (e.g. after the text is edited). */
+    fun clearImport() {
+        if (_state.value.importing) return
+        _state.update { it.copy(importRows = emptyList(), badHeader = false, dryRun = null, dryRunRows = null, committed = null, error = null, serverMessage = null) }
+    }
+
+    /** Sends [rows]; the caller holds [lock]. `null` when the call failed (the error is in the state). */
+    private suspend fun sendImport(rows: List<CsvRow>, dryRun: Boolean): ImportResult? {
+        _state.update { it.copy(importing = true, error = null, serverMessage = null) }
+        return try {
+            val result = repository.import(rows.mapNotNull { it.fields }, dryRun, platform)
+            _state.update { it.copy(importing = false) }
+            result
+        } catch (cancellation: CancellationException) {
+            _state.update { it.copy(importing = false) }
+            throw cancellation
+        } catch (failure: Exception) {
+            val call = failure as? AdminCallException
+            _state.update { it.copy(importing = false, error = call?.reason ?: AdminCallError.UNKNOWN, serverMessage = call?.serverMessage) }
+            null
         }
     }
 }

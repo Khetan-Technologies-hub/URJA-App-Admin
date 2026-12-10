@@ -8,6 +8,9 @@ import com.khetantechnologies.urjaadmin.data.AdminCallException
 import com.khetantechnologies.urjaadmin.model.AdminMatch
 import com.khetantechnologies.urjaadmin.model.AdminPlatform
 import com.khetantechnologies.urjaadmin.model.MatchStatus
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -16,6 +19,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -114,20 +118,28 @@ class FixturesTest {
         assertEquals(JsonPrimitive("m_a"), first["id"])
         assertTrue("bonusQuestions" !in first)
         assertNull(rows[1].fields)
-        assertEquals("date/time", rows[1].error)
+        assertEquals(CsvRowProblem.DATE_TIME, rows[1].error)
         assertNull(FixtureCsv.parse("id,eventId\nm_a,ev"))
         assertEquals(listOf("a", "b \"c\"", ""), FixtureCsv.split("a,\"b \"\"c\"\"\","))
     }
 
     private class FakeServer(var importValid: Boolean = true) : FixtureRepository {
         val imports = mutableListOf<Boolean>()
+        val platforms = mutableListOf<AdminPlatform>()
         var upsertError: AdminCallException? = null
+        var importError: AdminCallException? = null
+        /** While set, an import waits for it: a request still running. */
+        var gate: CompletableDeferred<Unit>? = null
         override suspend fun upsert(id: String, fields: Map<String, JsonElement>, platform: AdminPlatform): UpsertFixtureResult {
+            platforms += platform
             upsertError?.let { throw it }
             return UpsertFixtureResult(id, created = true, changed = true)
         }
         override suspend fun import(rows: List<Map<String, JsonElement>>, dryRun: Boolean, platform: AdminPlatform): ImportResult {
             imports += dryRun
+            platforms += platform
+            gate?.await()
+            importError?.let { throw it }
             val result = rows.map { row ->
                 if (importValid) ImportRow((row["id"] as JsonPrimitive).content, "create", null, null, null)
                 else ImportRow((row["id"] as JsonPrimitive).content, null, "clash", "venueId", "VENUE_CLASH")
@@ -168,5 +180,76 @@ class FixturesTest {
         assertEquals(FixtureBlockReason.VENUE_CLASH, state.serverReason)
         assertEquals("venueId", state.serverField)
         assertNull(state.lastSaved)
+    }
+
+    @Test
+    fun aSaveReportsOnlyWhatTheServerConfirmedAndANewFormStartsClean() = runTest {
+        val server = FakeServer()
+        val store = FixtureEditStore(server, AdminPlatform.IOS)
+        val saved = store.save(good, null, catalog, emptySet())
+        assertEquals("m_semi1", saved.saved?.id)
+        assertEquals(listOf(AdminPlatform.IOS), server.platforms, "the device's own platform is sent")
+        assertNotNull(store.state.value.lastSaved)
+
+        // A refused save never reports the earlier success.
+        server.upsertError = AdminCallException(AdminCallError.NOT_ALLOWED_NOW, "booked", field = "venueId", serverReason = "VENUE_CLASH")
+        val refused = store.save(good.copy(id = "m_semi2"), null, catalog, emptySet())
+        assertNull(refused.saved)
+        assertNull(store.state.value.lastSaved)
+        assertEquals(FixtureBlockReason.VENUE_CLASH, store.state.value.serverReason)
+
+        // Opening another form forgets both.
+        store.clearOutcome()
+        assertNull(store.state.value.error)
+        assertNull(store.state.value.serverReason)
+        assertNull(store.state.value.serverField)
+
+        // Rule problems come back without calling the server.
+        val invalid = store.save(good.copy(stage = ""), null, catalog, emptySet())
+        assertTrue(invalid.problems.isNotEmpty())
+        assertNull(invalid.saved)
+        assertEquals(2, server.platforms.size)
+    }
+
+    @Test
+    fun aDryRunIsPairedOnlyWithTheRowsItChecked() = runTest {
+        val server = FakeServer()
+        val store = FixtureEditStore(server, AdminPlatform.DESKTOP)
+        val gate = CompletableDeferred<Unit>().also { server.gate = it }
+        val first = launch { store.dryRun(csv) }
+        runCurrent()
+        // A second check while the first runs is refused and changes nothing.
+        val other = csv.replace("m_a,", "m_z,")
+        assertFalse(store.dryRun(other))
+        gate.complete(Unit)
+        first.join()
+        server.gate = null
+        assertEquals("m_a", (store.state.value.dryRunRows!!.single().fields!!["id"] as JsonPrimitive).content)
+        assertEquals(store.state.value.importRows, store.state.value.dryRunRows)
+
+        // A new CSV that can't be read drops the old dry run, so nothing can be committed.
+        assertFalse(store.dryRun("not,a,header"))
+        assertTrue(store.state.value.badHeader)
+        assertFalse(store.commitImport())
+        assertEquals(listOf(true), server.imports)
+    }
+
+    @Test
+    fun clearingTheImportForgetsItsError() = runTest {
+        val server = FakeServer().apply { importError = AdminCallException(AdminCallError.OFFLINE, "offline") }
+        val store = FixtureEditStore(server, AdminPlatform.DESKTOP)
+        assertFalse(store.dryRun(csv))
+        assertEquals(AdminCallError.OFFLINE, store.state.value.error)
+        assertFalse(store.state.value.badHeader, "a network failure isn't a bad header")
+        store.clearImport()
+        assertNull(store.state.value.error)
+        assertFalse(store.state.value.badHeader)
+    }
+
+    @Test
+    fun theFormSurvivesBeingSavedAsText() {
+        val draft = good.copy(bonusQuestions = listOf(BonusDraft("q1", "TOP_PERFORMER", "Who?", "200", "Kabir\nRavi")), isStreamed = true, streamChannel = "YouTube")
+        assertEquals(draft, FixtureDraft.decode(draft.encode()))
+        assertNull(FixtureDraft.decode("not json"))
     }
 }

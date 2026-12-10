@@ -1,6 +1,5 @@
 package com.khetantechnologies.urjaadmin.ui.content
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,11 +33,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -49,11 +48,11 @@ import com.khetantechnologies.urjaadmin.catalog.CatalogKind
 import com.khetantechnologies.urjaadmin.catalog.CatalogState
 import com.khetantechnologies.urjaadmin.catalog.CatalogStore
 import com.khetantechnologies.urjaadmin.fixtures.BonusDraft
+import com.khetantechnologies.urjaadmin.fixtures.FixtureBlockReason
 import com.khetantechnologies.urjaadmin.fixtures.FixtureDraft
 import com.khetantechnologies.urjaadmin.fixtures.FixtureEditState
 import com.khetantechnologies.urjaadmin.fixtures.FixtureEditStore
 import com.khetantechnologies.urjaadmin.fixtures.FixtureProblem
-import com.khetantechnologies.urjaadmin.fixtures.FixtureRepository
 import com.khetantechnologies.urjaadmin.fixtures.FixtureRules
 import com.khetantechnologies.urjaadmin.fixtures.isEditable
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
@@ -62,7 +61,6 @@ import com.khetantechnologies.urjaadmin.matches.FixturesStore
 import com.khetantechnologies.urjaadmin.matches.IstTime
 import com.khetantechnologies.urjaadmin.matches.kickoffTimeLabel
 import com.khetantechnologies.urjaadmin.model.AdminMatch
-import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.ui.components.ErrorBanner
 import com.khetantechnologies.urjaadmin.ui.components.LoadingState
 import com.khetantechnologies.urjaadmin.ui.components.NoticeBanner
@@ -76,12 +74,29 @@ import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
 import com.khetantechnologies.urjaadmin.ui.theme.WindowWidthClass
 import kotlinx.coroutines.launch
 
-/** Where the Fixtures page is. */
+/** Where the Fixtures page is, as text so it survives rotation and process death. */
 private sealed interface FixturesView {
     data object List : FixturesView
     data class Edit(val id: String?) : FixturesView
     data object Import : FixturesView
+
+    fun encode(): String = when (this) {
+        List -> "list"
+        Import -> "import"
+        is Edit -> if (id == null) "new" else "edit:$id"
+    }
+
+    companion object {
+        fun decode(text: String): FixturesView = when {
+            text == "import" -> Import
+            text == "new" -> Edit(null)
+            text.startsWith("edit:") -> Edit(text.removePrefix("edit:"))
+            else -> List
+        }
+    }
 }
+
+private val DraftSaver = Saver<FixtureDraft, String>(save = { it.encode() }, restore = { FixtureDraft.decode(it) })
 
 /**
  * Content → Fixtures (ticket #11): every fixture including drafts, a form to create or edit an
@@ -92,40 +107,42 @@ private sealed interface FixturesView {
 fun FixturesAdminScreen(
     fixtures: FixturesStore,
     catalog: CatalogStore,
-    writes: FixtureRepository,
-    session: UserSession,
+    edit: FixtureEditStore,
     desktop: Boolean,
 ) {
     val fixturesState by fixtures.state.collectAsState()
     val catalogState by catalog.state.collectAsState()
     val scope = rememberCoroutineScope()
-    val edit = remember(writes) { FixtureEditStore(writes, platformOf(desktop), onChanged = { fixtures.refresh() }) }
-    var view by remember { mutableStateOf<FixturesView>(FixturesView.List) }
+    var viewText by rememberSaveable { mutableStateOf(FixturesView.List.encode()) }
+    val view = FixturesView.decode(viewText)
+    fun open(next: FixturesView) {
+        // A form opened from the list never shows another fixture's save or refusal.
+        if (next is FixturesView.Edit) edit.clearOutcome()
+        viewText = next.encode()
+    }
     LaunchedEffect(fixtures) { if (!fixtures.state.value.hasLoaded) fixtures.refresh() }
     LaunchedEffect(catalog) { if (!catalog.state.value.loaded) catalog.refresh() }
 
     when (val current = view) {
-        FixturesView.List -> FixtureList(fixturesState.matches, fixturesState.isInitialLoading, desktop, onNew = { view = FixturesView.Edit(null) }, onImport = { view = FixturesView.Import }, onOpen = { view = FixturesView.Edit(it) })
+        FixturesView.List -> FixtureList(fixturesState.matches, fixturesState.isInitialLoading, desktop, onNew = { open(FixturesView.Edit(null)) }, onImport = { open(FixturesView.Import) }, onOpen = { open(FixturesView.Edit(it)) })
         is FixturesView.Edit -> androidx.compose.runtime.key(current.id) {
             FixtureForm(
                 match = current.id?.let { id -> fixturesState.matches.firstOrNull { it.id == id } },
                 catalog = catalogState,
                 existingIds = fixturesState.matches.map { it.id }.toSet(),
                 store = edit,
-                onSaved = { id -> view = FixturesView.Edit(id) },
-                onClose = { view = FixturesView.List },
+                // Straight to the saved fixture, keeping the "Saved" notice.
+                onSaved = { id -> viewText = FixturesView.Edit(id).encode() },
+                onClose = { open(FixturesView.List) },
                 scope = scope,
             )
         }
         FixturesView.Import -> ImportPanel(edit, desktop, onClose = {
             edit.clearImport()
-            view = FixturesView.List
+            open(FixturesView.List)
         })
     }
 }
-
-private fun platformOf(desktop: Boolean) =
-    if (desktop) com.khetantechnologies.urjaadmin.model.AdminPlatform.DESKTOP else com.khetantechnologies.urjaadmin.model.AdminPlatform.ANDROID
 
 @Composable
 private fun gutter() = if (UrjaTheme.widthClass == WindowWidthClass.COMPACT) UrjaTheme.spacing.md else UrjaTheme.spacing.lg
@@ -158,7 +175,7 @@ private fun FixtureList(matches: List<AdminMatch>, loading: Boolean, desktop: Bo
                     }
                     Text("${match.teamA} ${LocalizationRegistry.t(Strings.fixtures_versus)} ${match.teamB}", style = UrjaTheme.type.subtitle, color = UrjaTheme.colors.textPrimary)
                     Text(
-                        listOf(match.sport, match.stage, match.dayLabel, kickoffTimeLabel(match), match.venueName).filter { it.isNotBlank() }.joinToString(" · "),
+                        listOf(match.sport, match.stage, match.dayLabel, kickoffTimeLabel(match), match.venueName).filter { it.isNotBlank() }.joinToString(LocalizationRegistry.t(Strings.list_separator)),
                         style = UrjaTheme.type.bodySmall,
                         color = UrjaTheme.colors.textSecondary,
                     )
@@ -166,11 +183,6 @@ private fun FixtureList(matches: List<AdminMatch>, loading: Boolean, desktop: Bo
             }
         }
     }
-}
-
-@Composable
-private fun Flag(text: String, container: Color, ink: Color) {
-    Text(text, style = UrjaTheme.type.caption, color = ink, modifier = Modifier.background(container, UrjaTheme.shapes.sm).padding(horizontal = UrjaTheme.spacing.sm, vertical = UrjaTheme.spacing.xxs))
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -187,7 +199,7 @@ private fun FixtureForm(
     val state by store.state.collectAsState()
     val spacing = UrjaTheme.spacing
     val original = remember(match?.id) { match?.let(FixtureDraft::from) }
-    var draft by remember { mutableStateOf(original ?: FixtureDraft()) }
+    var draft by rememberSaveable(match?.id, stateSaver = DraftSaver) { mutableStateOf(original ?: FixtureDraft()) }
     var tried by rememberSaveable { mutableStateOf(false) }
     val isNew = original == null
     val editable = match?.isEditable() ?: true
@@ -239,8 +251,9 @@ private fun FixtureForm(
                 onClick = {
                     tried = true
                     if (problems.isEmpty()) scope.launch {
-                        store.save(draft, original, catalog, existingIds)
-                        if (store.state.value.error == null && store.state.value.lastSaved != null) onSaved(draft.id.trim())
+                        // Only a save the server confirmed moves on; a refused or skipped one stays here.
+                        val saved = store.save(draft, original, catalog, existingIds).saved
+                        if (saved != null) onSaved(saved.id)
                     }
                 },
                 enabled = enabled,
@@ -297,7 +310,7 @@ private fun Field(value: String, onChange: (String) -> Unit, labelKey: String, e
 @Composable
 private fun LinkChips(labelKey: String, catalog: CatalogState, kind: CatalogKind, value: String, error: String?, enabled: Boolean, only: List<String>? = null, onPick: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(UrjaTheme.spacing.xs)) {
-        Text(LocalizationRegistry.t(labelKey) + " *", style = UrjaTheme.type.label, color = UrjaTheme.colors.textSecondary)
+        Text(LocalizationRegistry.t(Strings.form_required_mark, LocalizationRegistry.t(labelKey)), style = UrjaTheme.type.label, color = UrjaTheme.colors.textSecondary)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(UrjaTheme.spacing.sm), verticalArrangement = Arrangement.spacedBy(UrjaTheme.spacing.sm)) {
             catalog.of(kind).filter { only == null || it.id in only }.forEach { record ->
                 UrjaFilterChip(record.name, record.id == value, { onPick(record.id) }, enabled = enabled)
@@ -371,15 +384,16 @@ private fun ImportPanel(store: FixtureEditStore, desktop: Boolean, onClose: () -
             UrjaTextField(csv, { csv = it; store.clearImport() }, LocalizationRegistry.t(Strings.import_csv_label), Modifier.fillMaxWidth(), singleLine = false, enabled = !state.importing)
             UrjaButton(LocalizationRegistry.t(Strings.import_check), { scope.launch { store.dryRun(csv) } }, variant = UrjaButtonVariant.SECONDARY, enabled = csv.isNotBlank() && !state.importing, loading = state.importing && state.dryRun == null)
 
-            if (state.importRows.isEmpty() && state.error != null && state.dryRun == null) ErrorBanner(LocalizationRegistry.t(Strings.import_bad_header))
-            state.importRows.filter { it.error != null }.forEach { row ->
-                Text(LocalizationRegistry.t(Strings.import_row_unreadable, row.line, row.error), style = UrjaTheme.type.bodySmall, color = UrjaTheme.colors.dangerInk)
+            if (state.badHeader) ErrorBanner(LocalizationRegistry.t(Strings.import_bad_header))
+            state.importRows.forEach { row ->
+                val problem = row.error ?: return@forEach
+                Text(LocalizationRegistry.t(Strings.import_row_unreadable, row.line, LocalizationRegistry.t(problem.messageKey)), style = UrjaTheme.type.bodySmall, color = UrjaTheme.colors.dangerInk)
             }
             state.dryRun?.let { result ->
                 if (result.valid) NoticeBanner(LocalizationRegistry.t(Strings.import_valid)) else ErrorBanner(LocalizationRegistry.t(Strings.import_invalid))
                 result.rows.forEach { row ->
                     val id = row.id ?: "?"
-                    val reason = com.khetantechnologies.urjaadmin.fixtures.FixtureBlockReason.fromServer(row.errorReason)
+                    val reason = FixtureBlockReason.fromServer(row.errorReason)
                     Text(
                         when {
                             row.errorMessage != null -> LocalizationRegistry.t(Strings.import_row_error, id, reason?.let { LocalizationRegistry.t(it.messageKey) } ?: row.errorMessage)
@@ -404,8 +418,11 @@ private fun ImportPanel(store: FixtureEditStore, desktop: Boolean, onClose: () -
             state.committed?.takeIf { it.committed }?.let {
                 Text(LocalizationRegistry.t(Strings.import_committed, it.rows.size), style = UrjaTheme.type.label, color = UrjaTheme.colors.successInk, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
-            if (state.error != null && state.importRows.isNotEmpty()) {
-                ErrorBanner(LocalizationRegistry.t(state.error!!.messageKey))
+            state.error?.let { error ->
+                ErrorBanner(
+                    LocalizationRegistry.t(error.messageKey) +
+                        (state.serverMessage?.takeIf { error.showsServerMessage }?.let { "\n" + LocalizationRegistry.t(Strings.call_error_server_said, it) } ?: ""),
+                )
             }
         }
     }

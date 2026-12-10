@@ -25,8 +25,7 @@ import com.khetantechnologies.urjaadmin.matches.FixturesStore
 import com.khetantechnologies.urjaadmin.matches.MatchRepository
 import com.khetantechnologies.urjaadmin.model.AdminMatch
 import com.khetantechnologies.urjaadmin.model.AdminPlatform
-import com.khetantechnologies.urjaadmin.model.AdminRole
-import com.khetantechnologies.urjaadmin.model.UserSession
+import com.khetantechnologies.urjaadmin.fixtures.FixtureEditStore
 import com.khetantechnologies.urjaadmin.ui.content.FixturesAdminScreen
 import com.khetantechnologies.urjaadmin.ui.theme.LocalWindowWidthClass
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaAdminTheme
@@ -87,10 +86,13 @@ class FixturesAdminUiTest {
     @Test
     fun createAFixtureThenImportAfterADryRun() = runComposeUiTest {
         val server = Server()
+        val fixtures = FixturesStore(server)
+        val catalog = CatalogStore(Catalog(), AdminPlatform.DESKTOP)
+        val edits = FixtureEditStore(server, AdminPlatform.DESKTOP, onChanged = { fixtures.refresh() })
         setContent {
             UrjaAdminTheme {
                 CompositionLocalProvider(LocalWindowWidthClass provides WindowWidthClass.MEDIUM) {
-                    FixturesAdminScreen(FixturesStore(server), CatalogStore(Catalog(), AdminPlatform.DESKTOP), server, UserSession("u", role = AdminRole.ORGANISER), desktop = true)
+                    FixturesAdminScreen(fixtures, catalog, edits, desktop = true)
                 }
             }
         }
@@ -112,6 +114,10 @@ class FixturesAdminUiTest {
         assertEquals(JsonPrimitive("2027-02-18T19:30:00+05:30"), sent["kickoffAt"])
         assertEquals(JsonPrimitive("v_ground"), sent["venueId"], "the event's venue is pre-filled")
 
+        click("Back to list")
+        // A new form doesn't carry the last fixture's "Created" notice.
+        click("New fixture")
+        onNodeWithText("Created m_semi1", substring = true).assertDoesNotExist()
         click("Back to list")
         click("Import CSV")
         onNode(hasSetTextAction()).performTextReplacement(

@@ -27,6 +27,7 @@ import com.khetantechnologies.urjaadmin.catalog.CatalogRepository
 import com.khetantechnologies.urjaadmin.catalog.CatalogStore
 import com.khetantechnologies.urjaadmin.scorers.ScorersRepository
 import com.khetantechnologies.urjaadmin.scorers.ScorersStore
+import com.khetantechnologies.urjaadmin.fixtures.FixtureEditStore
 import com.khetantechnologies.urjaadmin.fixtures.FixtureRepository
 import com.khetantechnologies.urjaadmin.matches.canUpdateMatches
 import com.khetantechnologies.urjaadmin.scoring.ScoringDefinitionsRepository
@@ -109,6 +110,11 @@ fun AuthGate(
             val catalogStore = remember {
                 catalog?.takeIf { visibleContentPages(current.session.role).isNotEmpty() }?.let { CatalogStore(it, platform) }
             }
+            // Fixture writes for owners and organisers (#11), tagged with this device's platform.
+            val fixtureEdits = remember {
+                fixtureWrites?.takeIf { visibleContentPages(current.session.role).isNotEmpty() }
+                    ?.let { FixtureEditStore(it, platform, onChanged = { fixtures?.refresh() }) }
+            }
             AppShell(
                 session = current.session,
                 stale = current.stale,
@@ -119,7 +125,7 @@ fun AuthGate(
                 roles = rolesStore,
                 catalog = catalogStore,
                 scorers = scorersStore,
-                fixtureWrites = fixtureWrites,
+                fixtureEdits = fixtureEdits,
                 definitions = definitionsStore,
                 location = location,
             )

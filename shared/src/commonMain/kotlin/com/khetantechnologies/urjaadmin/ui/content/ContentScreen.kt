@@ -41,7 +41,7 @@ import com.khetantechnologies.urjaadmin.navigation.ContentPage
 import com.khetantechnologies.urjaadmin.navigation.visibleContentPages
 import com.khetantechnologies.urjaadmin.roles.RolesStore
 import com.khetantechnologies.urjaadmin.scorers.ScorersStore
-import com.khetantechnologies.urjaadmin.fixtures.FixtureRepository
+import com.khetantechnologies.urjaadmin.fixtures.FixtureEditStore
 import com.khetantechnologies.urjaadmin.matches.FixturesStore
 import com.khetantechnologies.urjaadmin.ui.components.EmptyState
 import com.khetantechnologies.urjaadmin.ui.components.UrjaCard
@@ -62,7 +62,7 @@ fun ContentScreen(
     location: CurrentLocationSource?,
     scorers: ScorersStore? = null,
     fixtures: FixturesStore? = null,
-    fixtureWrites: FixtureRepository? = null,
+    fixtureEdits: FixtureEditStore? = null,
 ) {
     val pages = visibleContentPages(session.role)
     var openName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -92,8 +92,8 @@ fun ContentScreen(
             when {
                 open == ContentPage.ROLES && roles != null -> RolesScreen(roles, session, desktop)
                 open == ContentPage.SCORING && catalog != null -> ScoringScreen(catalog)
-                open == ContentPage.FIXTURES && catalog != null && fixtures != null && fixtureWrites != null ->
-                    FixturesAdminScreen(fixtures, catalog, fixtureWrites, session, desktop)
+                open == ContentPage.FIXTURES && catalog != null && fixtures != null && fixtureEdits != null ->
+                    FixturesAdminScreen(fixtures, catalog, fixtureEdits, desktop)
                 open == ContentPage.SCORERS && catalog != null && scorers != null -> {
                     // Owners have the admin list (#18), which names who assigned each scorer.
                     val admins = roles?.state?.collectAsState()?.value?.users.orEmpty()
