@@ -2,6 +2,7 @@ package com.khetantechnologies.urjaadmin.catalog
 
 import com.khetantechnologies.urjaadmin.data.parseIsoMillis
 import com.khetantechnologies.urjaadmin.i18n.Strings
+import com.khetantechnologies.urjaadmin.matches.IstTime
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -98,8 +99,21 @@ object CatalogForm {
             }?.joinToString("\n").orEmpty()
             FieldType.WHOLE_NUMBER -> (value as? JsonPrimitive)?.let { it.longOrNull?.toString() ?: it.contentOrNull }.orEmpty()
             FieldType.DECIMAL -> (value as? JsonPrimitive)?.contentOrNull.orEmpty()
+            // Stored as UTC; shown and edited in IST (spec §3.6, §12).
+            FieldType.INSTANT -> (value as? JsonPrimitive)?.contentOrNull?.let { text -> parseIsoMillis(text)?.let(IstTime::formatEntry) ?: text }.orEmpty()
             else -> (value as? JsonPrimitive)?.contentOrNull.orEmpty()
         }
+    }
+
+    /**
+     * Epoch milliseconds of a date-time field's text: `2027-02-19 09:00` read as IST, or a full
+     * ISO-8601 value with a zone. `null` when it is neither.
+     */
+    fun instantMillis(raw: String?): Long? {
+        val value = raw?.trim().orEmpty()
+        if (value.isEmpty()) return null
+        return IstTime.parseEntry(value)
+            ?: value.takeIf { CatalogSchema.INSTANT_PATTERN.matches(it) }?.let(::parseIsoMillis)
     }
 
     /** Comma-separated items, trimmed, empty ones dropped. */
@@ -141,8 +155,8 @@ object CatalogForm {
             if (min != null && max != null && min > max && none { it.field == "maxTeamSize" }) {
                 add(FieldProblem("maxTeamSize", FieldBlockReason.MIN_OVER_MAX))
             }
-            val opens = parseIsoMillis(raw["registrationOpensAt"]?.trim())
-            val closes = parseIsoMillis(raw["registrationClosesAt"]?.trim())
+            val opens = instantMillis(raw["registrationOpensAt"])
+            val closes = instantMillis(raw["registrationClosesAt"])
             if (opens != null && closes != null && closes <= opens) {
                 add(FieldProblem("registrationClosesAt", FieldBlockReason.CLOSES_BEFORE_OPENS))
             }
@@ -197,7 +211,7 @@ object CatalogForm {
                 }
             }
             FieldType.URL -> if (value.length <= 500 && Regex("^https://[^\\s/$.?#][^\\s]*$", RegexOption.IGNORE_CASE).matches(value)) null else problem(FieldBlockReason.NOT_HTTPS)
-            FieldType.INSTANT -> if (CatalogSchema.INSTANT_PATTERN.matches(value) && parseIsoMillis(value) != null) null else problem(FieldBlockReason.BAD_INSTANT)
+            FieldType.INSTANT -> if (instantMillis(value) != null) null else problem(FieldBlockReason.BAD_INSTANT)
             FieldType.PLAYERS -> {
                 val lines = players(value)
                 when {
@@ -219,7 +233,8 @@ object CatalogForm {
             else -> JsonNull
         }
         return when (field.type) {
-            FieldType.TEXT, FieldType.LONG_TEXT, FieldType.CHOICE, FieldType.LINK, FieldType.URL, FieldType.INSTANT -> JsonPrimitive(value)
+            FieldType.TEXT, FieldType.LONG_TEXT, FieldType.CHOICE, FieldType.LINK, FieldType.URL -> JsonPrimitive(value)
+            FieldType.INSTANT -> instantMillis(value)?.let { JsonPrimitive(IstTime.isoAtIst(it)) } ?: JsonPrimitive(value)
             FieldType.WHOLE_NUMBER -> JsonPrimitive(value.toLong())
             FieldType.DECIMAL -> JsonPrimitive(value.toDouble())
             FieldType.BOOLEAN -> JsonPrimitive(value == "true")

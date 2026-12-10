@@ -258,6 +258,8 @@ object Strings {
     const val catalog_saved_created = "catalog_saved_created"
     const val catalog_saved_changed = "catalog_saved_changed"
     const val catalog_saved_unchanged = "catalog_saved_unchanged"
+    const val catalog_saved_existing = "catalog_saved_existing"
+    const val catalog_location_failed = "catalog_location_failed"
     const val catalog_unpublish_hint = "catalog_unpublish_hint"
     const val catalog_server_field = "catalog_server_field"
     const val catalog_refresh = "catalog_refresh"
