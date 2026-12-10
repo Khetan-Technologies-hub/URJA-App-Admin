@@ -12,7 +12,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 
 /**
- * Maps the `getMatches` result (`{ matches: [...] }`) to [AdminMatch]es.
+ * Maps the `getAdminMatches` (or `getMatches`) result (`{ matches: [...] }`) to [AdminMatch]es.
  *
  * Tolerant by design: missing or mistyped fields take their defaults, and entries without an `id`
  * are skipped. The server already validates every document (`readMatch`), so this only guards the
@@ -56,7 +56,9 @@ internal fun JsonObject.toAdminMatch(): AdminMatch? {
             ?.toMap()
             .orEmpty(),
         kickoffAtMillis = long("kickoffAt")?.takeIf { it > 0 },
-        scorerUids = (get("scorerUids") as? JsonArray)?.mapNotNull { it.asString() },
+        sportId = get("sportId")?.asString()?.takeIf { it.isNotBlank() },
+        // `getMatches` returns only published fixtures and no flag; `getAdminMatches` adds drafts.
+        published = (get("published") as? JsonPrimitive)?.booleanOrNull ?: true,
     )
 }
 

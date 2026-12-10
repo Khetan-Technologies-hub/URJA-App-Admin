@@ -7,4 +7,6 @@ data class UserSession(
     val displayName: String? = null,
     /** Resolved by [com.khetantechnologies.urjaadmin.auth.resolveAdminRole]; `null` means access denied. */
     val role: AdminRole? = null,
+    /** Sports this account may score (`sportIds` claim, #20). Only meaningful for a scorer. */
+    val assignedSportIds: List<String> = emptyList(),
 )

@@ -2,6 +2,9 @@ package com.khetantechnologies.urjaadmin.matches
 
 import com.khetantechnologies.urjaadmin.data.FirebaseCallableException
 import com.khetantechnologies.urjaadmin.i18n.Strings
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 
 /**
  * Why `publishMatchUpdate` did not confirm an update (specification §6.10). Reasons that carry
@@ -11,6 +14,10 @@ import com.khetantechnologies.urjaadmin.i18n.Strings
 enum class MatchUpdateError(val messageKey: String, val showsServerMessage: Boolean = false) {
     NOT_SIGNED_IN(Strings.match_error_not_signed_in),
     NO_PERMISSION(Strings.match_error_no_permission),
+    /** A scorer tried a match of a sport they aren't assigned to (`SPORT_NOT_ASSIGNED`, #20). */
+    SPORT_NOT_ASSIGNED(Strings.match_error_sport_not_assigned),
+    /** A scorer tried a match with no sport set (`NO_SPORT`, #20). */
+    NO_SPORT(Strings.match_error_no_sport),
     /** The request may not have reached the server; the last confirmed score is still what fans see. */
     OFFLINE(Strings.match_error_offline),
     /** The match is not in a state that allows this update (`failed-precondition`). */
@@ -26,7 +33,16 @@ enum class MatchUpdateError(val messageKey: String, val showsServerMessage: Bool
 
     companion object {
         /** Maps a callable failure to the reason the user sees. */
-        fun from(exception: FirebaseCallableException): MatchUpdateError = when (exception.status) {
+        fun from(exception: FirebaseCallableException): MatchUpdateError {
+            val reason = ((exception.details as? JsonObject)?.get("reason") as? JsonPrimitive)?.contentOrNull
+            return when (reason) {
+                "SPORT_NOT_ASSIGNED" -> SPORT_NOT_ASSIGNED
+                "NO_SPORT" -> NO_SPORT
+                else -> fromStatus(exception)
+            }
+        }
+
+        private fun fromStatus(exception: FirebaseCallableException): MatchUpdateError = when (exception.status) {
             "UNAUTHENTICATED", "HTTP_401" -> NOT_SIGNED_IN
             "PERMISSION_DENIED", "HTTP_403" -> NO_PERMISSION
             "UNAVAILABLE", "DEADLINE_EXCEEDED", "HTTP_503", "HTTP_504" -> OFFLINE

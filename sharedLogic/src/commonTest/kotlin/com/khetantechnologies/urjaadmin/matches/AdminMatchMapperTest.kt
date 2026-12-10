@@ -38,7 +38,7 @@ class AdminMatchMapperTest {
         assertEquals(mapOf("q1" to "2+"), match.officialBonusAnswers)
         assertEquals(1739530800000, match.kickoffAtMillis)
         assertEquals(listOf("1", "2+"), match.bonusQuestions.single().options)
-        assertNull(match.scorerUids)
+        assertNull(match.sportId)
     }
 
     @Test
@@ -61,9 +61,17 @@ class AdminMatchMapperTest {
     }
 
     @Test
-    fun readsScorerUidsWhenPresent() {
-        val match = parse("""{"matches":[{"id":"m","scorerUids":["u1",5,"u2"]}]}""")!!.single()
-        assertEquals(listOf("u1", "u2"), match.scorerUids)
+    fun readsSportIdWhenPresent() {
+        assertEquals("cricket", parse("""{"matches":[{"id":"m","sportId":"cricket"}]}""")!!.single().sportId)
+        assertNull(parse("""{"matches":[{"id":"m","sportId":5}]}""")!!.single().sportId)
+    }
+
+    @Test
+    fun draftsAreMarkedAndAMissingFlagMeansPublished() {
+        // getAdminMatches returns drafts with `published: false`; getMatches had no flag.
+        assertEquals(false, parse("""{"matches":[{"id":"m","published":false}]}""")!!.single().published)
+        assertEquals(true, parse("""{"matches":[{"id":"m","published":true}]}""")!!.single().published)
+        assertEquals(true, parse("""{"matches":[{"id":"m"}]}""")!!.single().published)
     }
 
     @Test

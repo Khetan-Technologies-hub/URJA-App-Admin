@@ -22,6 +22,8 @@ data class AdminClaims(
     val organizer: Boolean = false,
     /** The proposed `role` claim (backend ticket URJA-App#95); may be absent or unknown. */
     val roleClaim: String? = null,
+    /** The `sportIds` claim: sports a scorer is assigned to (URJA-App#114, #20). */
+    val sportIds: List<String> = emptyList(),
 )
 
 /**
@@ -40,6 +42,7 @@ fun AdminClaims.toUserSession(): UserSession = UserSession(
     email = email,
     displayName = displayName,
     role = resolveAdminRole(this),
+    assignedSportIds = sportIds,
 )
 
 /** Reads [AdminClaims] from the payload of a Firebase ID token. */
@@ -64,6 +67,9 @@ object IdTokenClaims {
             displayName = payload.string("name"),
             organizer = (payload["organizer"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull == true,
             roleClaim = payload.string("role"),
+            sportIds = (payload["sportIds"] as? kotlinx.serialization.json.JsonArray)
+                ?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.contentOrNull }
+                .orEmpty(),
         )
     }
 

@@ -5,6 +5,7 @@ import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.model.AdminMatch
 import com.khetantechnologies.urjaadmin.model.AdminRole
 import com.khetantechnologies.urjaadmin.model.MatchStatus
+import com.khetantechnologies.urjaadmin.model.UserSession
 
 /** What the user typed in search and which sport chip is selected (`null` = all sports). */
 data class FixtureQuery(
@@ -20,12 +21,25 @@ data class FixtureDay(
 )
 
 /**
- * Matches [role] may see. A scorer sees only matches listing them in `scorerUids`; until the server
- * returns that field (URJA-App#97) every match is shown. The server still enforces every action.
+ * Matches [session] may see (#20). A scorer sees only matches of their assigned sports
+ * ([sportsScorableBy]). A match with no `sportId` is hidden from scorers, as the server refuses
+ * their updates to it (`NO_SPORT`). Every other role sees all: viewers read fixtures without
+ * scoring them, so "may see" isn't "may score". The server still checks every update.
  */
-fun visibleTo(matches: List<AdminMatch>, role: AdminRole?, userId: String): List<AdminMatch> {
-    if (role != AdminRole.SCORER) return matches
-    return matches.filter { match -> match.scorerUids?.contains(userId) ?: true }
+fun visibleTo(matches: List<AdminMatch>, session: UserSession): List<AdminMatch> {
+    if (session.role != AdminRole.SCORER) return matches
+    val sports = sportsScorableBy(session).orEmpty()
+    return matches.filter { match -> match.sportId != null && match.sportId in sports }
+}
+
+/**
+ * Sports [session] may score: `null` means every sport (owner, organiser); a scorer gets their
+ * assigned sports; other roles score none. The server's `publishMatchUpdate` is the real check.
+ */
+fun sportsScorableBy(session: UserSession): Set<String>? = when (session.role) {
+    AdminRole.OWNER, AdminRole.ORGANISER -> null
+    AdminRole.SCORER -> session.assignedSportIds.toSet()
+    else -> emptySet()
 }
 
 /** Distinct sports for the filter chips, alphabetically. */

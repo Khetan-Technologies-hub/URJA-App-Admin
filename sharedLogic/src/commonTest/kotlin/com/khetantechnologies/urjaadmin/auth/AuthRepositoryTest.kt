@@ -106,6 +106,48 @@ class AuthRepositoryTest {
     }
 
     @Test
+    fun aPendingScorerGetsInOnFirstSignIn() = runTest {
+        // The first token has no role; the server applies the pending assignment (#20).
+        val firebase = FakeFirebase()
+        val auth = repo(firebase)
+        var asked = 0
+        auth.pendingAccess = PendingAccessCheck {
+            asked++
+            firebase.claims = { put("organizer", true); put("role", "scorer"); put("sportIds", kotlinx.serialization.json.JsonArray(listOf(kotlinx.serialization.json.JsonPrimitive("cricket")))) }
+            true
+        }
+
+        auth.signIn()
+
+        val state = assertIs<AuthState.SignedIn>(auth.state.value)
+        assertEquals(AdminRole.SCORER, state.session.role)
+        assertEquals(listOf("cricket"), state.session.assignedSportIds)
+        assertEquals(1, asked)
+        assertEquals(2, firebase.refreshes, "one refresh at sign-in, one after the pending access applied")
+    }
+
+    @Test
+    fun noPendingAccessOrAFailedCheckStaysAccessDeniedNotSignedOut() = runTest {
+        val auth = repo(FakeFirebase())
+        auth.pendingAccess = PendingAccessCheck { false }
+        auth.signIn()
+        assertIs<AuthState.AccessDenied>(auth.state.value)
+
+        val failing = repo(FakeFirebase())
+        failing.pendingAccess = PendingAccessCheck { throw IllegalStateException("server down") }
+        failing.signIn()
+        assertIs<AuthState.AccessDenied>(failing.state.value)
+    }
+
+    @Test
+    fun anAccountWithARoleNeverAsksForPendingAccess() = runTest {
+        val auth = repo(FakeFirebase().apply { claims = { put("organizer", true) } })
+        auth.pendingAccess = PendingAccessCheck { error("must not be called") }
+        auth.signIn()
+        assertIs<AuthState.SignedIn>(auth.state.value)
+    }
+
+    @Test
     fun checkAgainOfflineKeepsAccessDeniedWithReason() = runTest {
         val firebase = FakeFirebase()
         val auth = repo(firebase)
