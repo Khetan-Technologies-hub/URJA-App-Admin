@@ -1,5 +1,7 @@
 package com.khetantechnologies.urjaadmin.auth
 
+import com.khetantechnologies.urjaadmin.catalog.CallableCatalogRepository
+import com.khetantechnologies.urjaadmin.catalog.CatalogRepository
 import com.khetantechnologies.urjaadmin.roles.CallableRolesRepository
 import com.khetantechnologies.urjaadmin.roles.RolesRepository
 import com.khetantechnologies.urjaadmin.config.FirebaseFunctionsConfig
@@ -48,4 +50,7 @@ class AdminServices(
 
     /** Admin roles and the audit log (ticket #18); owner only on the server. */
     val roles: RolesRepository = CallableRolesRepository(callables)
+
+    /** The fest catalogue (ticket #12); owner or organiser on the server. */
+    val catalog: CatalogRepository = CallableCatalogRepository(callables)
 }

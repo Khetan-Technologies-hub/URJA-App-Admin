@@ -13,7 +13,8 @@ enum class Section(val titleKey: String) {
     ANNOUNCEMENTS(Strings.section_announcements),
     LEADERBOARD(Strings.section_leaderboard),
     REDEMPTION(Strings.section_redemption),
-    ROLES(Strings.section_roles),
+    /** Catalogue and other reference content, plus roles and the audit log for owners (#12, #18). */
+    CONTENT(Strings.section_content),
 }
 
 /**
@@ -28,6 +29,7 @@ fun visibleSections(role: AdminRole?): List<Section> {
             Section.ANNOUNCEMENTS,
             Section.LEADERBOARD,
             Section.REDEMPTION,
+            Section.CONTENT,
         )
         AdminRole.SCORER -> setOf(Section.MATCHES)
         AdminRole.DESK -> setOf(Section.REDEMPTION)
@@ -42,3 +44,24 @@ fun canAccess(role: AdminRole?, section: Section): Boolean = section in visibleS
 
 /** Whether [role] may use the app at all; `false` means the access-denied screen. */
 fun hasAdminAccess(role: AdminRole?): Boolean = visibleSections(role).isNotEmpty()
+
+/** Pages inside the Content section, in the order they're listed. */
+enum class ContentPage(val titleKey: String, val bodyKey: String) {
+    SPORTS(Strings.catalog_sports, Strings.catalog_sports_body),
+    EVENTS(Strings.catalog_events, Strings.catalog_events_body),
+    COLLEGES(Strings.catalog_colleges, Strings.catalog_colleges_body),
+    TEAMS(Strings.catalog_teams, Strings.catalog_teams_body),
+    VENUES(Strings.catalog_venues, Strings.catalog_venues_body),
+    /** Owner only (§4.3): admin roles and the audit log (#18). */
+    ROLES(Strings.section_roles, Strings.content_roles_body),
+}
+
+/**
+ * Content pages a role may open. The catalogue is for owners and organisers (the `upsert*` and
+ * `listCatalog` callables refuse everyone else); roles and the audit log are owner only.
+ */
+fun visibleContentPages(role: AdminRole?): List<ContentPage> = when (role) {
+    AdminRole.OWNER -> ContentPage.entries.toList()
+    AdminRole.ORGANISER -> ContentPage.entries.filter { it != ContentPage.ROLES }
+    else -> emptyList()
+}

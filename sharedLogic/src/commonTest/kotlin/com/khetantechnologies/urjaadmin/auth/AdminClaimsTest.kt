@@ -25,7 +25,7 @@ class AdminClaimsTest {
         val role = resolveAdminRole(AdminClaims("u", organizer = true))
         assertEquals(AdminRole.ORGANISER, role)
         assertTrue(canAccess(role, Section.MATCHES))
-        assertFalse(canAccess(role, Section.ROLES))
+        assertFalse(com.khetantechnologies.urjaadmin.navigation.ContentPage.ROLES in com.khetantechnologies.urjaadmin.navigation.visibleContentPages(role))
     }
 
     @Test
