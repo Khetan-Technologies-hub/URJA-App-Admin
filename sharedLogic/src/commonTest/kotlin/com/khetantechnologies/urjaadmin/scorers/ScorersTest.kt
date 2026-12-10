@@ -113,6 +113,13 @@ class ScorersTest {
         assertEquals(listOf("a@x.test", "later@x.test"), scorersOf(scorers, "cricket").map { it.email })
         assertEquals(listOf("later@x.test"), scorersOf(scorers, "chess").map { it.email })
         assertNull(scorers.last().uid)
+
+        // Who assigned: "you" for the signed-in owner, else the admin's email when known.
+        val first = scorers.first()
+        assertEquals("o", first.assignedBy)
+        assertEquals("you", assignerOf(first, selfUid = "o", adminEmails = emptyMap(), you = "you"))
+        assertEquals("owner@x.test", assignerOf(first, selfUid = "me", adminEmails = mapOf("o" to "owner@x.test"), you = "you"))
+        assertNull(assignerOf(first, selfUid = "me", adminEmails = emptyMap(), you = "you"))
     }
 
     @Test

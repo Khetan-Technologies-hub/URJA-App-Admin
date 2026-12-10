@@ -428,4 +428,8 @@ object Strings {
     const val scorers_saved_removed = "scorers_saved_removed"
     const val scorers_saved_unchanged = "scorers_saved_unchanged"
     const val scorers_no_sports = "scorers_no_sports"
+    const val scorers_assigned_on = "scorers_assigned_on"
+    const val scorers_pending_since = "scorers_pending_since"
+    const val scorers_by_you = "scorers_by_you"
+    const val matches_draft = "matches_draft"
 }

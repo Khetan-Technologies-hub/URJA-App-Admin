@@ -67,6 +67,14 @@ class AdminMatchMapperTest {
     }
 
     @Test
+    fun draftsAreMarkedAndAMissingFlagMeansPublished() {
+        // getAdminMatches returns drafts with `published: false`; getMatches had no flag.
+        assertEquals(false, parse("""{"matches":[{"id":"m","published":false}]}""")!!.single().published)
+        assertEquals(true, parse("""{"matches":[{"id":"m","published":true}]}""")!!.single().published)
+        assertEquals(true, parse("""{"matches":[{"id":"m"}]}""")!!.single().published)
+    }
+
+    @Test
     fun aResultWithoutMatchesIsRejected() {
         assertNull(parse("""{"items":[]}"""))
         assertNull(parse("""[]"""))

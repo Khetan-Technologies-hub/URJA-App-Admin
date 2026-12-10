@@ -61,7 +61,7 @@ import kotlin.test.assertEquals
  */
 @OptIn(ExperimentalTestApi::class)
 class MatchPanelUiTest {
-    private val session = UserSession("u1", "scorer@example.com", "Scorer", AdminRole.SCORER)
+    private val session = UserSession("u1", "scorer@example.com", "Scorer", AdminRole.SCORER, assignedSportIds = listOf("cricket"))
 
     /** Counts what the panel actually sends, whatever server is behind it. */
     private class Counting(
@@ -110,6 +110,8 @@ class MatchPanelUiTest {
         id = id, sport = "Cricket", stage = "League", dayNumber = 1, dayLabel = "Day 1 · 12 Feb",
         startTimeLabel = "10:00 AM IST", venueName = "Main ground", teamA = "North Campus", teamAShort = "NCC",
         teamB = "River Valley", teamBShort = "RVC", scoreA = "0", scoreB = "0",
+        // Scorers see only their sports' fixtures (#20); this scorer is assigned cricket.
+        sportId = "cricket",
     )
 
     @Test
@@ -245,7 +247,7 @@ class MatchPanelUiTest {
             "venueName" to str(match.venueName), "teamA" to str(match.teamA), "teamAShort" to str(match.teamAShort),
             "teamB" to str(match.teamB), "teamBShort" to str(match.teamBShort), "scoreA" to str(match.scoreA),
             "scoreB" to str(match.scoreB), "status" to str("UPCOMING"), "isStreamed" to """{"booleanValue":false}""",
-            "streamChannel" to str(""), "streamViewers" to int(0),
+            "streamChannel" to str(""), "streamViewers" to int(0), "sportId" to str(match.sportId.orEmpty()),
             "bonusQuestions" to """{"arrayValue":{}}""", "officialBonusAnswers" to """{"mapValue":{}}""",
         ).entries.joinToString(",") { (key, value) -> "\"$key\":$value" }
         val response = http.patch("$firestore/v1/projects/$projectId/databases/(default)/documents/matches/${match.id}") {

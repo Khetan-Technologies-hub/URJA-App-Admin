@@ -22,12 +22,14 @@ data class FixtureDay(
 
 /**
  * Matches [session] may see (#20). A scorer sees only matches of their assigned sports
- * ([sportsScorableBy]); a match whose `sportId` the server doesn't return yet (URJA-App#97) is still
- * shown, and the server refuses any update outside the scorer's sports. Everyone else sees all.
+ * ([sportsScorableBy]). A match with no `sportId` is hidden from scorers, as the server refuses
+ * their updates to it (`NO_SPORT`). Every other role sees all: viewers read fixtures without
+ * scoring them, so "may see" isn't "may score". The server still checks every update.
  */
 fun visibleTo(matches: List<AdminMatch>, session: UserSession): List<AdminMatch> {
-    val sports = sportsScorableBy(session) ?: return matches
-    return matches.filter { match -> match.sportId?.let { it in sports } ?: true }
+    if (session.role != AdminRole.SCORER) return matches
+    val sports = sportsScorableBy(session).orEmpty()
+    return matches.filter { match -> match.sportId != null && match.sportId in sports }
 }
 
 /**

@@ -1,8 +1,8 @@
 # Handoff — Ticket #20
 
 **Ticket:** #20 — [Admin] Assign a sport to scorer emails
-**Branch:** `ticket-20-assign-scorers`, **stacked on `ticket-19-scoring-setup`** (PR #29 → #28 → #27).
-**Backend:** Khetan-Technologies-hub/URJA-App#141 (ticket URJA-App#114, open): `assignSportScorer` (owner only), `listScorers`, the `sportIds` claim, pending assignments, and the `publishMatchUpdate` sport check.
+**Branch:** `ticket-20-assign-scorers`, based on `main` (#27, #28 and #29 are merged).
+**Backend:** Khetan-Technologies-hub/URJA-App#141 (ticket URJA-App#114), **merged 9 Dec 2026**: `assignSportScorer` (owner only), `listScorers`, `getMyAdminProfile`, the `sportIds` claim, pending assignments, and the `publishMatchUpdate` sport check. `getAdminMatches` (URJA-App#97) is merged too.
 
 ## Summary
 
@@ -10,7 +10,7 @@
   - **Owners** add an email to a sport (Assign) and remove one (behind a confirmation).
   - **Organisers** see the list read-only, as `assignSportScorer` is owner-only on the server.
   - Each change shows only after the server confirms: "… now scores Cricket", "… will score Cricket after their first sign-in", or "… no longer scores Cricket".
-  - A notice says a scorer must sign in again for a change to apply. The backend revokes their refresh tokens.
+  - A notice says a new sport applies at the scorer's next sign-in (or within an hour), and removing one signs them out at once. That's the backend's rule: it revokes refresh tokens only when access is lost.
 - **Scorers see only their sports.** The ID token's `sportIds` claim becomes `UserSession.assignedSportIds`. The shared `sportsScorableBy(session)` rule drives `visibleTo`, which now filters fixtures by `sportId` instead of the dropped per-match `scorerUids`.
 - **Server refusals have their own messages:** "You aren't assigned to score this sport…" (`SPORT_NOT_ASSIGNED`) and "This match has no sport set…" (`NO_SPORT`).
 
@@ -43,8 +43,9 @@
   - `scorersOf` groups by sport, pending included;
   - a mismatched answer isn't success;
   - a non-owner is blocked without a call.
-- `matches/FixtureFilterTest.kt`: per-sport visibility (owner/organiser see all; a scorer sees their sports plus fixtures without `sportId`), and `sportsScorableBy` per role.
-- `matches/AdminMatchMapperTest.kt`: reads `sportId`.
+- `matches/FixtureFilterTest.kt`: per-sport visibility (owner, organiser and viewer see all; a scorer sees only their sports, never a fixture without `sportId`), and `sportsScorableBy` per role.
+- `matches/AdminMatchMapperTest.kt`: reads `sportId` and `published`.
+- `auth/AuthRepositoryTest.kt`: a pending scorer gets in on first sign-in; a failed or negative check stays access-denied (not signed out); an account with a role never asks.
 - `desktopApp/.../ScorersScreenUiTest.kt`: an owner assigns a never-signed-in email (pending shown), then removes it through the dialog.
 
 **Docs:** `ARCHITECTURE.md` "Scorers per sport (ticket #20)".
@@ -52,15 +53,15 @@
 ## How to test
 
 1. `./gradlew :sharedLogic:jvmTest :sharedLogic:testAndroidHostTest :shared:jvmTest :shared:testAndroidHostTest :desktopApp:test :androidApp:assembleDebug`: all pass.
-2. Manual, with URJA-App#141 checked out and the emulators running:
-   - As the owner, Content → Scorers → Cricket → assign a scorer's email.
-   - Sign in as the scorer: the Matches list shows only cricket fixtures, once fixtures carry `sportId`.
+2. Manual, with URJA Users `main` and the emulators running:
+   - As the owner, Content → Scorers → Cricket → assign a never-signed-in email: "Pending".
+   - Sign in as that scorer: straight in (no access-denied), and the Matches list shows only cricket fixtures.
    - Start a football match as that scorer: "You aren't assigned to score this sport…".
    - Check the audit log (Content → Roles → Audit log): `assignSportScorer` entries.
 
 ## Acceptance criteria
 
-- [ ] **Assigning and removing works against the emulator; access changes after the next token refresh.** Not run against the emulator here; #141 isn't merged. The backend's own emulator tests cover assign/remove/claims, and the app flow is covered with a fake server (unit and UI tests).
+- [ ] **Assigning and removing works against the emulator; access changes after the next token refresh.** Not run against the emulator yet (#141 is merged, so it can be). The backend's own emulator tests cover assign/remove/claims, and the app flow is covered with a fake server (unit and UI tests).
 - [x] **A scorer can't update another sport's match (the server refuses; the app shows the reason).** Met: the server check is in #141, and the app maps `SPORT_NOT_ASSIGNED` / `NO_SPORT` to their own messages (tested).
 - [x] **The visibility rule is in `sharedLogic` and unit-tested.** Met (`sportsScorableBy`, `visibleTo`).
 - [x] **Every assignment change appears in the audit log.** Met by the server (#141), shown in #18's audit log.
@@ -69,13 +70,22 @@
 ## Deviations / decisions (made without the Manager)
 
 1. **Owner-only assignment**, matching the backend I wrote for #114 (the PO question is open). Organisers see the list read-only.
-2. **Scorers still see fixtures without `sportId`.** `getMatches` doesn't return `sportId` yet (that's `getAdminMatches`, URJA-App#97). Hiding them would leave scorers with an empty list until then. The server refuses any update outside their sports anyway.
-3. **`sportIds` is read only from the token**, not also from `adminUsers/{uid}`. The token is what the server checks, and the backend revokes tokens on change.
+2. **Scorers never see a fixture without `sportId`** (review fix): the server refuses their updates to it (`NO_SPORT`), so an organiser must set the sport first.
+3. **`sportIds` is read only from the token**, not also from `adminUsers/{uid}`. The token is what the server checks.
 4. Scorers are managed on their own Content page rather than inside each sport's form; it lists all sports at once.
-5. **Stacked on #19.**
+
+## Review fixes (Gate 2)
+
+- **Fixtures load from `getAdminMatches`** (URJA-App#97 is merged), which returns `sportId`, so scorers really see only their sports. Drafts it returns are labelled "Draft".
+- **Only scorers are filtered.** Viewers open Matches too and score nothing; filtering by "sports you may score" would have emptied their list.
+- **Pending scorers get in on first sign-in:** with no role in the token, the app calls `getMyAdminProfile` (which applies the pending assignment) and refreshes the token (`PendingAccessCheck`). "Check again" does the same.
+- **The sign-out notice matches the backend:** a new sport applies at the next sign-in or within an hour; removing one signs the scorer out.
+- **A failed assign keeps the typed email**; it clears only after the server confirms.
+- **Who assigned:** each scorer shows "Assigned {date} by {you or the owner's email}" (owners see emails from the roles list); pending ones show when they were assigned.
+- Merged `main` (#27, #28, #29) and resolved the i18n conflicts by keeping both sides' keys.
 
 ## Open questions
 
 - PO: may organisers assign scorers?
-- Switch the fixture list to `getAdminMatches` once URJA-App#97 lands, so per-sport filtering applies to every fixture.
+- Organisers can't name who assigned a scorer (only owners have the admin list); the backend could return the assigner's email in `listScorers`.
 - iOS: not built or run (no Mac).

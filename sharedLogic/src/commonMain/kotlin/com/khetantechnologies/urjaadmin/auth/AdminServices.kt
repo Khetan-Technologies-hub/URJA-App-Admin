@@ -42,6 +42,11 @@ class AdminServices(
         )
     }
 
+    init {
+        // A scorer assigned before their first sign-in gets access without waiting (#20).
+        auth.pendingAccess = CallableAdminProfile(callables)
+    }
+
     private val callableMatches = CallableMatchRepository(callables)
 
     /** Fixtures from the server (ticket #6); every load fails as not configured without [config]. */

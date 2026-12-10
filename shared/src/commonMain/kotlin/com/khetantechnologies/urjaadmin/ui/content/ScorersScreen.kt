@@ -43,7 +43,9 @@ import com.khetantechnologies.urjaadmin.matches.IstTime
 import com.khetantechnologies.urjaadmin.model.AdminRole
 import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.roles.normaliseEmail
+import com.khetantechnologies.urjaadmin.scorers.AssignOutcome
 import com.khetantechnologies.urjaadmin.scorers.ConfirmedAssignment
+import com.khetantechnologies.urjaadmin.scorers.assignerOf
 import com.khetantechnologies.urjaadmin.scorers.Scorer
 import com.khetantechnologies.urjaadmin.scorers.ScorersState
 import com.khetantechnologies.urjaadmin.scorers.ScorersStore
@@ -69,7 +71,13 @@ import kotlinx.coroutines.launch
  * change goes through `assignSportScorer` and shows only after the server confirms.
  */
 @Composable
-fun ScorersScreen(store: ScorersStore, catalog: CatalogStore, session: UserSession) {
+fun ScorersScreen(
+    store: ScorersStore,
+    catalog: CatalogStore,
+    session: UserSession,
+    /** Admin UID → email, to name who assigned a scorer; owners pass it from the roles list. */
+    adminEmails: Map<String, String> = emptyMap(),
+) {
     val state by store.state.collectAsState()
     val catalogState by catalog.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -85,12 +93,13 @@ fun ScorersScreen(store: ScorersStore, catalog: CatalogStore, session: UserSessi
     val sports = catalogState.of(CatalogKind.SPORTS)
     val send: (CatalogRecord, String, Boolean) -> Unit = { sport, email, assigned ->
         scope.launch {
-            try {
+            val outcome = try {
                 store.setAssigned(session.role, sport.id, email, assigned)
             } finally {
                 removing = null
             }
-            if (assigned) drafts[sport.id] = ""
+            // Clear the typed email only once the server confirmed it; after a refusal it stays.
+            if (assigned && outcome is AssignOutcome.Confirmed) drafts[sport.id] = ""
         }
     }
 
@@ -126,6 +135,8 @@ fun ScorersScreen(store: ScorersStore, catalog: CatalogStore, session: UserSessi
                     onAdd = { email -> send(sport, email, true) },
                     onRemove = { email -> removing = sport to email },
                     actorRole = session.role,
+                    selfUid = session.userId,
+                    adminEmails = adminEmails,
                 )
             }
         }
@@ -156,6 +167,8 @@ private fun SportScorers(
     onAdd: (String) -> Unit,
     onRemove: (String) -> Unit,
     actorRole: AdminRole?,
+    selfUid: String,
+    adminEmails: Map<String, String>,
 ) {
     val spacing = UrjaTheme.spacing
     UrjaCard {
@@ -166,10 +179,14 @@ private fun SportScorers(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     Column(Modifier.weight(1f)) {
                         Text(scorer.email, style = UrjaTheme.type.body, color = UrjaTheme.colors.textPrimary)
-                        val detail = if (scorer.pending) {
-                            LocalizationRegistry.t(Strings.scorers_pending)
-                        } else {
-                            scorer.assignedAtMillis?.let { LocalizationRegistry.t(Strings.scorers_assigned_by, IstTime.formatDateTime(it)) }
+                        val date = scorer.assignedAtMillis?.let(IstTime::formatDateTime)
+                        val by = assignerOf(scorer, selfUid, adminEmails, LocalizationRegistry.t(Strings.scorers_by_you))
+                        val detail = when {
+                            scorer.pending && date != null -> LocalizationRegistry.t(Strings.scorers_pending_since, date)
+                            scorer.pending -> LocalizationRegistry.t(Strings.scorers_pending)
+                            date != null && by != null -> LocalizationRegistry.t(Strings.scorers_assigned_by, date, by)
+                            date != null -> LocalizationRegistry.t(Strings.scorers_assigned_on, date)
+                            else -> null
                         }
                         detail?.let { Text(it, style = UrjaTheme.type.caption, color = if (scorer.pending) UrjaTheme.colors.warningInk else UrjaTheme.colors.textMuted) }
                     }

@@ -38,9 +38,11 @@ data class AdminMatch(
     val kickoffAtMillis: Long? = null,
     /**
      * The sport's stable ID (URJA-App#85). Scorers are assigned per sport (#20); `null` while the
-     * server doesn't return the field (`getAdminMatches`, URJA-App#97).
+     * fixture has no sport set.
      */
     val sportId: String? = null,
+    /** `false` for a draft fixture, which the Users app doesn't show (`getAdminMatches`). */
+    val published: Boolean = true,
 )
 
 /** A prediction bonus question on a match (specification §5.11). */
