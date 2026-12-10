@@ -181,6 +181,24 @@ Everything except the screens lives in `sharedLogic/catalog`:
 
 There is no map picker yet.
 
+## Sport scoring setup (ticket #19)
+
+Content → **Scoring** (owner and organiser) sets each sport's counters, score buttons and score
+text. Everything except the screen lives in `sharedLogic/scoring`:
+
+- `ScoringDefinition` (counters, buttons, `scoreTemplate`) with JSON to and from
+  `sports/{sportId}.scoring` (backend URJA-App#114).
+- `ScoringRules.validate` returns `ScoringProblem`s whose `ScoringBlockReason` names match the
+  server's `details.reason`, with the same limits.
+- `ScoringEngine` (`start`, `press`, `undo`, `render`) is the scoreboard the scorer portal (#21)
+  will use. Counters never go below 0, and Undo replays the history from the starting counters.
+- `ScoringPresets` matches the backend's starter presets. `EffectText` reads effects typed as
+  `runs+6, balls+1`.
+
+`CatalogStore.saveScoring` sends `{ id, scoring }` through `upsertSport`, so no other sport field
+changes. A `SPORT_LIVE` refusal is shown with its own message. `AdminCallException.serverReason`
+now carries the server's `details.reason`.
+
 ## Required practices
 
 - Keep business decisions, validation, projections, and user-facing strings in `sharedLogic`.

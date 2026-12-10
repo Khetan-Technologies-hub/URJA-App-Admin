@@ -52,6 +52,8 @@ class AdminCallException(
     val serverMessage: String? = null,
     val field: String? = null,
     cause: Throwable? = null,
+    /** `details.reason` from the server, a stable code such as `SPORT_LIVE` or `DUPLICATE_COUNTER`. */
+    val serverReason: String? = null,
 ) : Exception(serverMessage ?: reason.name, cause)
 
 /**
@@ -66,8 +68,10 @@ suspend fun FirebaseCallableClient?.callAdmin(functionName: String, data: JsonOb
     } catch (cancellation: CancellationException) {
         throw cancellation
     } catch (exception: FirebaseCallableException) {
-        val field = ((exception.details as? JsonObject)?.get("field") as? JsonPrimitive)?.contentOrNull
-        throw AdminCallException(AdminCallError.from(exception), exception.message, field, exception)
+        val details = exception.details as? JsonObject
+        val field = (details?.get("field") as? JsonPrimitive)?.contentOrNull
+        val serverReason = (details?.get("reason") as? JsonPrimitive)?.contentOrNull
+        throw AdminCallException(AdminCallError.from(exception), exception.message, field, exception, serverReason)
     }
 }
 
