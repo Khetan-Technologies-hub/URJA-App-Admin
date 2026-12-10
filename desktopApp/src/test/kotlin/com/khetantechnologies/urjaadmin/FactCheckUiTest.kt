@@ -3,7 +3,10 @@ package com.khetantechnologies.urjaadmin
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
@@ -31,12 +34,12 @@ import kotlin.test.assertEquals
 class FactCheckUiTest {
     private class Server : CatalogRepository {
         var checkedBy: String? = null
-        val checks = mutableListOf<String>()
+        val checks = mutableListOf<Pair<String, Int>>()
         override suspend fun listCatalog() = CatalogKind.entries.filter { !it.isContent }.associateWith { emptyList<CatalogRecord>() }
         override suspend fun listContent(): Map<CatalogKind, List<CatalogRecord>> {
             val data = mutableMapOf<String, JsonElement>(
                 "name" to JsonPrimitive("Dhyan Chand"), "sport" to JsonPrimitive("Hockey"), "headline" to JsonPrimitive("The Wizard"),
-                "contentEditedBy" to JsonPrimitive("u-editor"), "published" to JsonPrimitive(false),
+                "contentEditedBy" to JsonPrimitive("u-editor"), "published" to JsonPrimitive(false), "contentVersion" to JsonPrimitive(3),
             )
             checkedBy?.let { data["factCheckedBy"] = JsonPrimitive(it) }
             return CatalogKind.entries.filter { it.isContent }.associateWith { kind ->
@@ -44,8 +47,8 @@ class FactCheckUiTest {
             }
         }
         override suspend fun upsert(kind: CatalogKind, id: String, fields: Map<String, JsonElement>, platform: AdminPlatform) = UpsertResult(id, false, true)
-        override suspend fun factCheck(kind: CatalogKind, id: String, platform: AdminPlatform): String {
-            checks += id
+        override suspend fun factCheck(kind: CatalogKind, id: String, contentVersion: Int, platform: AdminPlatform): String {
+            checks += id to contentVersion
             checkedBy = "u-checker"
             return "u-checker"
         }
@@ -70,6 +73,27 @@ class FactCheckUiTest {
         waitForIdle()
         onNodeWithText("Marked leg_dc as fact-checked", substring = true).assertExists()
         onNodeWithText("Fact-checked. It can be published.").assertExists()
-        assertEquals(listOf("leg_dc"), server.checks)
+        assertEquals(listOf("leg_dc" to 3), server.checks)
+    }
+
+    @Test
+    fun theCheckWaitsWhileTheFormHasUnsavedEdits() = runComposeUiTest {
+        val server = Server()
+        setContent {
+            UrjaAdminTheme {
+                CompositionLocalProvider(LocalWindowWidthClass provides WindowWidthClass.MEDIUM) {
+                    CatalogScreen(CatalogKind.LEGENDS, CatalogStore(server, AdminPlatform.DESKTOP), desktop = true, location = null, userId = "u-checker")
+                }
+            }
+        }
+        waitForIdle()
+        onNodeWithText("Dhyan Chand").performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+        onNode(hasSetTextAction() and hasText("The Wizard")).performTextReplacement("The Wizard of Hockey")
+        waitForIdle()
+        onNode(hasScrollAction()).performScrollToNode(hasText("Mark as fact-checked"))
+        onNodeWithText("Save or discard your changes first", substring = true).assertExists()
+        onNode(hasText("Mark as fact-checked") and hasClickAction()).assertIsNotEnabled()
+        assertEquals(emptyList(), server.checks)
     }
 }

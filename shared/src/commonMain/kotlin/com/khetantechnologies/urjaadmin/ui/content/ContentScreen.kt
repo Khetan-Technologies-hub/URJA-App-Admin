@@ -63,17 +63,25 @@ fun ContentScreen(
     val pages = visibleContentPages(session.role)
     var openName by rememberSaveable { mutableStateOf<String?>(null) }
     val open = pages.firstOrNull { it.name == openName }
+    // A record to open straight away, from the sample-content check (#14).
+    var openRecord by rememberSaveable { mutableStateOf<String?>(null) }
 
     if (pages.isEmpty()) {
         EmptyState(message = LocalizationRegistry.t(Strings.content_owner_only), icon = Icons.Default.Lock, modifier = Modifier.fillMaxSize())
         return
     }
     if (open == null) {
-        PageList(pages) { openName = it.name }
+        PageList(pages) {
+            openRecord = null
+            openName = it.name
+        }
         return
     }
     Column(Modifier.fillMaxSize()) {
-        PageHeader(open) { openName = null }
+        PageHeader(open) {
+            openRecord = null
+            openName = null
+        }
         HorizontalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val kind = CatalogKind.forPage(open)
@@ -86,7 +94,11 @@ fun ContentScreen(
                     LaunchedEffect(roles) { if (roles != null && roles.state.value.usersUpdatedMillis == null) roles.refreshUsers() }
                     ScorersScreen(scorers, catalog, session, admins.associate { it.uid to it.email })
                 }
-                kind != null && catalog != null -> CatalogScreen(kind, catalog, desktop, location, session.userId)
+                open == ContentPage.SAMPLE_CHECK && catalog != null -> SampleCheckScreen(catalog) { recordKind, id ->
+                    openRecord = id
+                    openName = recordKind.page.name
+                }
+                kind != null && catalog != null -> CatalogScreen(kind, catalog, desktop, location, session.userId, openRecordId = openRecord)
                 else -> EmptyState(message = LocalizationRegistry.t(Strings.section_placeholder, LocalizationRegistry.t(open.titleKey)))
             }
         }

@@ -97,11 +97,13 @@ fun CatalogScreen(
     location: CurrentLocationSource?,
     /** The signed-in uid, to tell whether this person may fact-check (#14). */
     userId: String? = null,
+    /** A record to open on arrival, e.g. from the sample-content check (#14). */
+    openRecordId: String? = null,
 ) {
     val state by store.state.collectAsState()
     val scope = rememberCoroutineScope()
     // `null` = list only; "" = a new record; otherwise the ID being edited.
-    var editing by rememberSaveable(kind) { mutableStateOf<String?>(null) }
+    var editing by rememberSaveable(kind, openRecordId) { mutableStateOf(openRecordId) }
     var search by rememberSaveable(kind) { mutableStateOf("") }
 
     LaunchedEffect(store) { if (!store.state.value.loaded) store.refresh() }
@@ -219,7 +221,7 @@ private fun RecordList(
 }
 
 @Composable
-private fun RecordRow(kind: CatalogKind, record: CatalogRecord, selected: Boolean, onClick: () -> Unit) {
+internal fun RecordRow(kind: CatalogKind, record: CatalogRecord, selected: Boolean, onClick: () -> Unit) {
     val colors = UrjaTheme.colors
     val spacing = UrjaTheme.spacing
     UrjaCard(onClick = onClick, modifier = if (selected) Modifier.background(colors.primaryContainer, UrjaTheme.shapes.md) else Modifier) {
@@ -256,7 +258,7 @@ private fun summary(kind: CatalogKind, record: CatalogRecord): String = when (ki
 }
 
 @Composable
-private fun Flag(text: String, container: Color, ink: Color) {
+internal fun Flag(text: String, container: Color, ink: Color) {
     Text(
         text,
         style = UrjaTheme.type.caption,
@@ -285,6 +287,15 @@ private fun RecordEditor(
     // Restarts from the stored values when the record first arrives, e.g. a reload that lands
     // after the editor opened on a just-created record.
     var raw by remember(record?.id) { mutableStateOf(original ?: CatalogForm.defaults(kind)) }
+    // A reload that brings a newer version (another editor, or a stale fact check, #14) replaces
+    // the form text only while it's unedited, so what's on screen is what a check approves.
+    var shownOriginal by remember(record?.id) { mutableStateOf(original) }
+    LaunchedEffect(original) {
+        if (original != null && original != shownOriginal) {
+            if (raw == shownOriginal) raw = original
+            shownOriginal = original
+        }
+    }
     // The form text of the last save sent, so a server refusal marks a field only until it changes.
     var sentRaw by remember { mutableStateOf<Map<String, String>?>(null) }
     // Collections with fixed IDs (fest settings, era cards) start on the first unused one.
@@ -294,7 +305,7 @@ private fun RecordEditor(
     var tried by rememberSaveable { mutableStateOf(false) }
     val isNew = recordId == null
     val problems = remember(raw, newId, state.records) {
-        CatalogForm.validate(kind, raw, state.knownIds, newId.trim().takeIf { isNew })
+        CatalogForm.validate(kind, raw, state.knownIds, newId.trim().takeIf { isNew }, existingId = recordId.takeIf { !isNew })
     }
     val saving = state.isSaving
     val title = LocalizationRegistry.t(
@@ -323,7 +334,7 @@ private fun RecordEditor(
         if (record?.isSample == true) NoticeBanner(LocalizationRegistry.t(Strings.catalog_sample_note))
         if (!isNew) NoticeBanner(LocalizationRegistry.t(Strings.catalog_unpublish_hint))
         if (kind.factChecked && record != null) {
-            FactCheckCard(record, userId, enabled = !saving, busy = saving) { scope.launch { store.factCheck(kind, record.id) } }
+            FactCheckCard(record, userId, unsaved = raw != original, enabled = !saving, busy = saving) { scope.launch { store.factCheck(kind, record.id) } }
         }
 
         val fixedIds = kind.fixedIds
@@ -396,6 +407,7 @@ private fun SaveOutcomeLine(kind: CatalogKind, recordId: String?, state: Catalog
         when (state.saveServerReason) {
             "NOT_FACT_CHECKED" -> return ErrorBanner(LocalizationRegistry.t(Strings.factcheck_not_checked))
             "SAME_PERSON" -> return ErrorBanner(LocalizationRegistry.t(Strings.factcheck_same_person))
+            "STALE" -> return ErrorBanner(LocalizationRegistry.t(Strings.factcheck_stale))
         }
         val message = buildString {
             append(LocalizationRegistry.t(error.messageKey))
@@ -579,7 +591,7 @@ private fun Double.roundTo(places: Int): String {
  * anyone other than the last editor. The server makes the same check.
  */
 @Composable
-private fun FactCheckCard(record: CatalogRecord, userId: String?, enabled: Boolean, busy: Boolean, onCheck: () -> Unit) {
+private fun FactCheckCard(record: CatalogRecord, userId: String?, unsaved: Boolean, enabled: Boolean, busy: Boolean, onCheck: () -> Unit) {
     val checked = record.factCheckedBy != null && record.factCheckedBy != record.contentEditedBy
     val isEditor = userId != null && userId == record.contentEditedBy
     UrjaCard {
@@ -594,7 +606,9 @@ private fun FactCheckCard(record: CatalogRecord, userId: String?, enabled: Boole
                 if (isEditor) {
                     Text(LocalizationRegistry.t(Strings.factcheck_self), style = UrjaTheme.type.caption, color = UrjaTheme.colors.textSecondary)
                 } else {
-                    UrjaButton(LocalizationRegistry.t(Strings.factcheck_button), onCheck, variant = UrjaButtonVariant.SECONDARY, enabled = enabled, loading = busy)
+                    // A check approves the saved version, so not while this form has other text.
+                    if (unsaved) Text(LocalizationRegistry.t(Strings.factcheck_unsaved), style = UrjaTheme.type.caption, color = UrjaTheme.colors.textSecondary)
+                    UrjaButton(LocalizationRegistry.t(Strings.factcheck_button), onCheck, variant = UrjaButtonVariant.SECONDARY, enabled = enabled && !unsaved, loading = busy)
                 }
             }
         }

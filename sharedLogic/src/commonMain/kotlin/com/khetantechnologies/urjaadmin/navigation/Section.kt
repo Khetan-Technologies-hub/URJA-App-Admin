@@ -64,6 +64,8 @@ enum class ContentPage(val titleKey: String, val bodyKey: String) {
     PAST_EDITIONS(Strings.content_editions_title, Strings.content_editions_body),
     MILESTONES(Strings.content_milestones_title, Strings.content_milestones_body),
     CHAMPIONS(Strings.content_champions_title, Strings.content_champions_body),
+    /** Every record still marked as sample; release is blocked until it is empty (§6.1 step 8, #14). */
+    SAMPLE_CHECK(Strings.content_sample_title, Strings.content_sample_body),
     /** Owner only (§4.3): admin roles and the audit log (#18). */
     ROLES(Strings.section_roles, Strings.content_roles_body),
 }
