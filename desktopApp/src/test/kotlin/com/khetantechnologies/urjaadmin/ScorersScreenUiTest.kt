@@ -74,15 +74,15 @@ class ScorersScreenUiTest {
         onNode(hasSetTextAction()).performTextReplacement("Later@X.test")
         onNode(hasText("Assign") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         waitForIdle()
-        onNodeWithText("later@x.test will score Cricket after their first sign-in", substring = true).assertExists()
+        onNodeWithText("later@x.test will organise Cricket after their first sign-in", substring = true).assertExists()
         onNodeWithText("Pending · hasn't signed in yet").assertExists()
 
         onNode(hasText("Remove") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         onNodeWithText("Remove later@x.test from Cricket?").assertExists()
         onAllNodesWithText("Remove").onLast().performSemanticsAction(SemanticsActions.OnClick)
         waitForIdle()
-        onNodeWithText("later@x.test no longer scores Cricket", substring = true).assertExists()
+        onNodeWithText("later@x.test no longer organises Cricket", substring = true).assertExists()
         assertEquals(listOf(Triple("cricket", "later@x.test", true), Triple("cricket", "later@x.test", false)), server.calls)
-        onAllNodesWithText("No scorers yet.").onFirst().assertExists()
+        onAllNodesWithText("No organisers yet.").onFirst().assertExists()
     }
 }
