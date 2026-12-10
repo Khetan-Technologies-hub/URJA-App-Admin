@@ -4,8 +4,9 @@ import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.navigation.ContentPage
 
 /**
- * The five catalogue collections (specification §5.6–5.8, backend URJA-App#96). Each has one
- * `upsert*` callable; `listCatalog` returns them all, drafts included.
+ * The catalogue collections (specification §5.6–5.8, backend URJA-App#96) and the fest settings and
+ * editorial content (§5.1–5.5, URJA-App#106, ticket #14). Each has one `upsert*` callable;
+ * `listCatalog` returns the catalogue and `listContent` the content, drafts included.
  */
 enum class CatalogKind(
     val collection: String,
@@ -13,12 +14,25 @@ enum class CatalogKind(
     /** Suggested ID prefix for new records (README "Fest catalogue"). Sports use a plain slug. */
     val idPrefix: String,
     val page: ContentPage,
+    /** Listed by `listContent` rather than `listCatalog` (#14). */
+    val isContent: Boolean = false,
+    /** A second person must fact-check it before it can be published (URJA-App#106). */
+    val factChecked: Boolean = false,
+    /** When set, the only IDs this collection accepts. */
+    val fixedIds: List<String>? = null,
 ) {
     SPORTS("sports", "upsertSport", "", ContentPage.SPORTS),
     EVENTS("events", "upsertEvent", "ev_", ContentPage.EVENTS),
     COLLEGES("colleges", "upsertCollege", "col_", ContentPage.COLLEGES),
     TEAMS("teams", "upsertTeam", "team_", ContentPage.TEAMS),
     VENUES("venues", "upsertVenue", "v_", ContentPage.VENUES),
+    FEST_CONFIG("festConfig", "upsertFestConfig", "", ContentPage.FEST_SETTINGS, isContent = true, factChecked = true, fixedIds = listOf("current")),
+    ERA_CONTENT("eraContent", "upsertEraContent", "", ContentPage.ERA_CONTENT, isContent = true, factChecked = true, fixedIds = listOf("aadi", "virasat", "udaan", "vijay")),
+    HERITAGE_SPORTS("heritageSports", "upsertHeritageSport", "her_", ContentPage.HERITAGE, isContent = true, factChecked = true),
+    LEGENDS("legends", "upsertLegend", "leg_", ContentPage.LEGENDS, isContent = true, factChecked = true),
+    PAST_EDITIONS("pastEditions", "upsertPastEdition", "", ContentPage.PAST_EDITIONS, isContent = true, factChecked = true),
+    UDAAN_MILESTONES("udaanMilestones", "upsertUdaanMilestone", "ms_", ContentPage.MILESTONES, isContent = true, factChecked = true),
+    FUTURE_CHAMPIONS("futureChampions", "upsertFutureChampion", "fc_", ContentPage.CHAMPIONS, isContent = true, factChecked = true),
     ;
 
     /** The editable fields, in form order. Common flags come last. */
@@ -52,6 +66,10 @@ enum class FieldType {
     INSTANT,
     /** One player per line: `name | jersey number | role`, the last two optional. */
     PLAYERS,
+    /** One fest day per line: `day | YYYY-MM-DD | ERA` (#14). */
+    DAYS,
+    /** One key moment per line: `label | iconKey` (#14). */
+    KEY_MOMENTS,
 }
 
 /**
@@ -152,7 +170,74 @@ object CatalogSchema {
             CatalogField("sportsHosted", Strings.catalog_field_sports_hosted, FieldType.TEXT_LIST, min = 1.0, max = 20.0, unique = true, helperKey = Strings.catalog_help_list, itemMaxLength = 60),
             CatalogField("photoUrl", Strings.catalog_field_photo_url, FieldType.URL, nullable = true),
         )
+        CatalogKind.FEST_CONFIG -> listOf(
+            text("editionLabel", Strings.content_field_edition, 1, 40, required = true),
+            text("hostInstitution", Strings.content_field_host, 1, 80, required = true),
+            CatalogField("festStartAt", Strings.content_field_fest_start, FieldType.INSTANT, required = true, helperKey = Strings.catalog_help_instant),
+            CatalogField("festEndAt", Strings.content_field_fest_end, FieldType.INSTANT, required = true, helperKey = Strings.catalog_help_instant),
+            CatalogField("days", Strings.content_field_days, FieldType.DAYS, required = true, max = 30.0, helperKey = Strings.content_help_days),
+            text("minAppVersion.android", Strings.content_field_min_android, 1, 20, pattern = VERSION, hint = Strings.content_hint_version),
+            text("minAppVersion.ios", Strings.content_field_min_ios, 1, 20, pattern = VERSION, hint = Strings.content_hint_version),
+        )
+        CatalogKind.ERA_CONTENT -> listOf(
+            CatalogField("heroTitle", Strings.content_field_hero_title, FieldType.LONG_TEXT, required = true, min = 1.0, max = 60.0),
+            CatalogField("primaryCta", Strings.content_field_cta, FieldType.CHOICE, required = true, choices = CTAS),
+            text("heroMatchId", Strings.content_field_hero_match, 1, 128, pattern = CatalogSchema.ID_PATTERN, hint = Strings.catalog_hint_icon_key, helper = Strings.content_help_hero_match),
+            text("heroVenueText", Strings.content_field_hero_venue, 1, 80),
+            text("heroKickoffText", Strings.content_field_hero_kickoff, 1, 40),
+            text("rewardText", Strings.content_field_reward, 1, 40, helper = Strings.content_help_reward),
+            CatalogField("keyMoments", Strings.content_field_key_moments, FieldType.KEY_MOMENTS, max = 6.0, helperKey = Strings.content_help_key_moments),
+        ).map { if (it.key in NULLABLE_ERA_TEXT) it.copy(nullable = true) else it }
+        CatalogKind.HERITAGE_SPORTS -> listOf(
+            CatalogField("era", Strings.catalog_field_era, FieldType.CHOICE, required = true, choices = listOf("AADI", "VIRASAT")),
+            text("name", Strings.catalog_field_name, 2, 40, required = true),
+            text("traditionalTitle", Strings.content_field_traditional_title, 0, 60),
+            text("period", Strings.content_field_period, 0, 60),
+            text("originRegion", Strings.content_field_origin, 0, 60),
+            CatalogField("summary", Strings.content_field_summary, FieldType.LONG_TEXT, required = true, min = 1.0, max = 240.0),
+            CatalogField("historyStory", Strings.content_field_history, FieldType.LONG_TEXT, min = 0.0, max = 1500.0),
+            CatalogField("howItIsPlayed", Strings.content_field_how_played, FieldType.LONG_TEXT, min = 0.0, max = 1500.0),
+            CatalogField("urjaFormatAndRules", Strings.content_field_rules_list, FieldType.TEXT_LIST, required = true, min = 1.0, max = 10.0, itemMaxLength = 200, helperKey = Strings.catalog_help_list),
+            text("iconKey", Strings.catalog_field_icon_key, 1, 40, required = true, pattern = ICON_KEY, hint = Strings.catalog_hint_icon_key),
+            CatalogField("linkedSportId", Strings.content_field_linked_sport, FieldType.LINK, link = CatalogKind.SPORTS, nullable = true),
+        )
+        CatalogKind.LEGENDS -> listOf(
+            text("name", Strings.catalog_field_name, 2, 60, required = true),
+            text("sport", Strings.catalog_field_sport, 2, 40, required = true),
+            text("eraYears", Strings.content_field_era_years, 0, 40),
+            text("headline", Strings.content_field_headline, 1, 60, required = true),
+            CatalogField("story", Strings.content_field_story, FieldType.LONG_TEXT, required = true, min = 1.0, max = 1200.0),
+            CatalogField("keyStats", Strings.content_field_key_stats, FieldType.TEXT_LIST, required = true, min = 1.0, max = 6.0, itemMaxLength = 80, helperKey = Strings.catalog_help_list),
+            CatalogField("quote", Strings.content_field_quote, FieldType.LONG_TEXT, min = 1.0, max = 200.0, nullable = true),
+            text("imageDescription", Strings.content_field_image_description, 1, 200, required = true),
+            CatalogField("imageUrl", Strings.content_field_image_url, FieldType.URL, nullable = true),
+            CatalogField("era", Strings.catalog_field_era, FieldType.CHOICE, choices = ERAS, nullable = true),
+        )
+        CatalogKind.PAST_EDITIONS -> listOf(
+            CatalogField("year", Strings.content_field_year, FieldType.WHOLE_NUMBER, required = true, min = 2000.0, max = 2100.0, helperKey = Strings.content_help_year_id),
+            text("tagline", Strings.content_field_tagline, 0, 120),
+            CatalogField("championCollegeId", Strings.content_field_champion, FieldType.LINK, link = CatalogKind.COLLEGES, nullable = true),
+            CatalogField("runnerUpCollegeId", Strings.content_field_runner_up, FieldType.LINK, link = CatalogKind.COLLEGES, nullable = true),
+            CatalogField("collegesCount", Strings.content_field_colleges_count, FieldType.WHOLE_NUMBER, min = 0.0, max = 1000.0),
+            CatalogField("athletesCount", Strings.content_field_athletes_count, FieldType.WHOLE_NUMBER, min = 0.0, max = 100_000.0),
+            CatalogField("highlights", Strings.content_field_highlights, FieldType.TEXT_LIST, min = 1.0, max = 10.0, itemMaxLength = 200, helperKey = Strings.catalog_help_list),
+        )
+        CatalogKind.UDAAN_MILESTONES -> listOf(
+            text("year", Strings.content_field_year, 1, 20, required = true),
+            text("title", Strings.content_field_title, 1, 80, required = true),
+            CatalogField("detail", Strings.content_field_detail, FieldType.LONG_TEXT, required = true, min = 1.0, max = 400.0),
+        )
+        CatalogKind.FUTURE_CHAMPIONS -> listOf(
+            text("name", Strings.catalog_field_name, 1, 60, required = true),
+            text("discipline", Strings.content_field_discipline, 1, 40, required = true),
+            text("badge", Strings.content_field_badge, 0, 30),
+            CatalogField("achievement", Strings.content_field_achievement, FieldType.LONG_TEXT, required = true, min = 1.0, max = 300.0),
+        )
     } + COMMON
+
+    val CTAS = listOf("TICKET", "WATCH_LIVE", "PREDICT", "NONE")
+    private val VERSION = Regex("""^\d+(\.\d+){0,3}$""")
+    private val NULLABLE_ERA_TEXT = setOf("heroMatchId", "heroVenueText", "heroKickoffText", "rewardText")
 
     /** Record IDs: 1–128 of lowercase letters, digits, `_` or `-`; never changed once created. */
     val ID_PATTERN = Regex("^[a-z0-9_-]{1,128}$")

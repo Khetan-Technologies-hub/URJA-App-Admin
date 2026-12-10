@@ -90,11 +90,20 @@ import kotlinx.coroutines.launch
  * shared [CatalogForm] rules; a save shows as done only after the server confirms it.
  */
 @Composable
-fun CatalogScreen(kind: CatalogKind, store: CatalogStore, desktop: Boolean, location: CurrentLocationSource?) {
+fun CatalogScreen(
+    kind: CatalogKind,
+    store: CatalogStore,
+    desktop: Boolean,
+    location: CurrentLocationSource?,
+    /** The signed-in uid, to tell whether this person may fact-check (#14). */
+    userId: String? = null,
+    /** A record to open on arrival, e.g. from the sample-content check (#14). */
+    openRecordId: String? = null,
+) {
     val state by store.state.collectAsState()
     val scope = rememberCoroutineScope()
     // `null` = list only; "" = a new record; otherwise the ID being edited.
-    var editing by rememberSaveable(kind) { mutableStateOf<String?>(null) }
+    var editing by rememberSaveable(kind, openRecordId) { mutableStateOf(openRecordId) }
     var search by rememberSaveable(kind) { mutableStateOf("") }
 
     LaunchedEffect(store) { if (!store.state.value.loaded) store.refresh() }
@@ -126,6 +135,7 @@ fun CatalogScreen(kind: CatalogKind, store: CatalogStore, desktop: Boolean, loca
                 state = state,
                 recordId = id.ifEmpty { null },
                 location = location,
+                userId = userId,
                 onClose = { editing = null },
                 onCreated = { editing = it },
                 modifier = modifier,
@@ -189,6 +199,7 @@ private fun RecordList(
                     if (error != AdminCallError.OFFLINE) ErrorBanner(LocalizationRegistry.t(error.messageKey))
                 }
             }
+            if (kind.isContent && state.contentLoadError != null) ErrorBanner(LocalizationRegistry.t(Strings.content_unavailable), onRetry = onRefresh)
         }
         HorizontalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
         if (state.loaded && records.isEmpty()) {
@@ -210,7 +221,7 @@ private fun RecordList(
 }
 
 @Composable
-private fun RecordRow(kind: CatalogKind, record: CatalogRecord, selected: Boolean, onClick: () -> Unit) {
+internal fun RecordRow(kind: CatalogKind, record: CatalogRecord, selected: Boolean, onClick: () -> Unit) {
     val colors = UrjaTheme.colors
     val spacing = UrjaTheme.spacing
     UrjaCard(onClick = onClick, modifier = if (selected) Modifier.background(colors.primaryContainer, UrjaTheme.shapes.md) else Modifier) {
@@ -237,10 +248,17 @@ private fun summary(kind: CatalogKind, record: CatalogRecord): String = when (ki
     CatalogKind.COLLEGES -> listOfNotNull(record.text("shortName"), record.text("city")).joinToString(" · ")
     CatalogKind.TEAMS -> listOfNotNull(record.text("shortName"), record.text("collegeId"), record.text("eventId")).joinToString(" · ")
     CatalogKind.VENUES -> listOfNotNull(record.text("coordinatesLabel"), record.text("campusZone")?.takeIf { it.isNotBlank() }).joinToString(" · ")
+    CatalogKind.FEST_CONFIG -> listOfNotNull(record.text("editionLabel"), record.text("hostInstitution")).joinToString(" · ")
+    CatalogKind.ERA_CONTENT -> listOfNotNull(record.text("heroTitle")?.replace("\n", " "), record.text("primaryCta")).joinToString(" · ")
+    CatalogKind.HERITAGE_SPORTS -> listOfNotNull(record.text("era"), record.text("traditionalTitle")?.takeIf { it.isNotBlank() }).joinToString(" · ")
+    CatalogKind.LEGENDS -> listOfNotNull(record.text("sport"), record.text("headline")).joinToString(" · ")
+    CatalogKind.PAST_EDITIONS -> listOfNotNull(record.text("tagline")).joinToString(" · ")
+    CatalogKind.UDAAN_MILESTONES -> listOfNotNull(record.text("year"), record.text("title")).joinToString(" · ")
+    CatalogKind.FUTURE_CHAMPIONS -> listOfNotNull(record.text("discipline"), record.text("badge")?.takeIf { it.isNotBlank() }).joinToString(" · ")
 }
 
 @Composable
-private fun Flag(text: String, container: Color, ink: Color) {
+internal fun Flag(text: String, container: Color, ink: Color) {
     Text(
         text,
         style = UrjaTheme.type.caption,
@@ -257,6 +275,7 @@ private fun RecordEditor(
     state: CatalogState,
     recordId: String?,
     location: CurrentLocationSource?,
+    userId: String?,
     onClose: () -> Unit,
     onCreated: (String) -> Unit,
     modifier: Modifier,
@@ -268,13 +287,25 @@ private fun RecordEditor(
     // Restarts from the stored values when the record first arrives, e.g. a reload that lands
     // after the editor opened on a just-created record.
     var raw by remember(record?.id) { mutableStateOf(original ?: CatalogForm.defaults(kind)) }
+    // A reload that brings a newer version (another editor, or a stale fact check, #14) replaces
+    // the form text only while it's unedited, so what's on screen is what a check approves.
+    var shownOriginal by remember(record?.id) { mutableStateOf(original) }
+    LaunchedEffect(original) {
+        if (original != null && original != shownOriginal) {
+            if (raw == shownOriginal) raw = original
+            shownOriginal = original
+        }
+    }
     // The form text of the last save sent, so a server refusal marks a field only until it changes.
     var sentRaw by remember { mutableStateOf<Map<String, String>?>(null) }
-    var newId by rememberSaveable { mutableStateOf(kind.idPrefix) }
+    // Collections with fixed IDs (fest settings, era cards) start on the first unused one.
+    var newId by rememberSaveable {
+        mutableStateOf(kind.fixedIds?.firstOrNull { id -> state.find(kind, id) == null } ?: kind.fixedIds?.firstOrNull() ?: kind.idPrefix)
+    }
     var tried by rememberSaveable { mutableStateOf(false) }
     val isNew = recordId == null
     val problems = remember(raw, newId, state.records) {
-        CatalogForm.validate(kind, raw, state.knownIds, newId.trim().takeIf { isNew })
+        CatalogForm.validate(kind, raw, state.knownIds, newId.trim().takeIf { isNew }, existingId = recordId.takeIf { !isNew })
     }
     val saving = state.isSaving
     val title = LocalizationRegistry.t(
@@ -302,8 +333,19 @@ private fun RecordEditor(
         SaveOutcomeLine(kind, recordId, state)
         if (record?.isSample == true) NoticeBanner(LocalizationRegistry.t(Strings.catalog_sample_note))
         if (!isNew) NoticeBanner(LocalizationRegistry.t(Strings.catalog_unpublish_hint))
+        if (kind.factChecked && record != null) {
+            FactCheckCard(record, userId, unsaved = raw != original, enabled = !saving, busy = saving) { scope.launch { store.factCheck(kind, record.id) } }
+        }
 
-        if (isNew) {
+        val fixedIds = kind.fixedIds
+        if (isNew && fixedIds != null) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                fixedIds.filter { state.find(kind, it) == null }.forEach { id ->
+                    UrjaFilterChip(id, newId == id, { newId = id }, enabled = !saving)
+                }
+            }
+            problems.firstOrNull { it.field == "id" }?.let { Text(problemText(it), style = UrjaTheme.type.caption, color = UrjaTheme.colors.dangerInk) }
+        } else if (isNew) {
             UrjaTextField(
                 value = newId,
                 onValueChange = { newId = it.lowercase() },
@@ -361,6 +403,12 @@ private fun serverFieldMatches(serverField: String?, key: String): Boolean {
 private fun SaveOutcomeLine(kind: CatalogKind, recordId: String?, state: CatalogState) {
     val error = state.saveError
     if (error != null) {
+        // The fact-check refusals (#14) have their own messages.
+        when (state.saveServerReason) {
+            "NOT_FACT_CHECKED" -> return ErrorBanner(LocalizationRegistry.t(Strings.factcheck_not_checked))
+            "SAME_PERSON" -> return ErrorBanner(LocalizationRegistry.t(Strings.factcheck_same_person))
+            "STALE" -> return ErrorBanner(LocalizationRegistry.t(Strings.factcheck_stale))
+        }
         val message = buildString {
             append(LocalizationRegistry.t(error.messageKey))
             val server = state.saveServerMessage
@@ -390,6 +438,7 @@ private fun SaveOutcomeLine(kind: CatalogKind, recordId: String?, state: Catalog
 
 private fun savedText(saved: ConfirmedSave): String {
     val time = IstTime.formatTime(saved.atMillis)
+    if (saved.factCheck) return LocalizationRegistry.t(Strings.factcheck_saved, saved.id, time)
     return LocalizationRegistry.t(
         when {
             saved.created -> Strings.catalog_saved_created
@@ -466,7 +515,7 @@ private fun FieldInput(
             helper = helper,
             error = error,
             enabled = enabled,
-            singleLine = field.type != FieldType.LONG_TEXT && field.type != FieldType.PLAYERS,
+            singleLine = field.type !in setOf(FieldType.LONG_TEXT, FieldType.PLAYERS, FieldType.DAYS, FieldType.KEY_MOMENTS),
             keyboardOptions = KeyboardOptions(
                 keyboardType = when (field.type) {
                     FieldType.WHOLE_NUMBER -> KeyboardType.Number
@@ -535,4 +584,33 @@ private fun Double.roundTo(places: Int): String {
     repeat(places) { factor *= 10 }
     val rounded = kotlin.math.round(this * factor) / factor
     return rounded.toString()
+}
+
+/**
+ * The fact-check state of a content record (#14, URJA-App#106): checked or not, and a button for
+ * anyone other than the last editor. The server makes the same check.
+ */
+@Composable
+private fun FactCheckCard(record: CatalogRecord, userId: String?, unsaved: Boolean, enabled: Boolean, busy: Boolean, onCheck: () -> Unit) {
+    val checked = record.factCheckedBy != null && record.factCheckedBy != record.contentEditedBy
+    val isEditor = userId != null && userId == record.contentEditedBy
+    UrjaCard {
+        Column(verticalArrangement = Arrangement.spacedBy(UrjaTheme.spacing.xs)) {
+            Text(LocalizationRegistry.t(Strings.factcheck_title), style = UrjaTheme.type.subtitle, color = UrjaTheme.colors.textPrimary, modifier = Modifier.semantics { heading() })
+            Text(
+                LocalizationRegistry.t(if (checked) Strings.factcheck_done else Strings.factcheck_needed),
+                style = UrjaTheme.type.bodySmall,
+                color = if (checked) UrjaTheme.colors.successInk else UrjaTheme.colors.warningInk,
+            )
+            if (!checked) {
+                if (isEditor) {
+                    Text(LocalizationRegistry.t(Strings.factcheck_self), style = UrjaTheme.type.caption, color = UrjaTheme.colors.textSecondary)
+                } else {
+                    // A check approves the saved version, so not while this form has other text.
+                    if (unsaved) Text(LocalizationRegistry.t(Strings.factcheck_unsaved), style = UrjaTheme.type.caption, color = UrjaTheme.colors.textSecondary)
+                    UrjaButton(LocalizationRegistry.t(Strings.factcheck_button), onCheck, variant = UrjaButtonVariant.SECONDARY, enabled = enabled && !unsaved, loading = busy)
+                }
+            }
+        }
+    }
 }

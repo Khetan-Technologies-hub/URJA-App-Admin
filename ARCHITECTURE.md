@@ -255,6 +255,33 @@ a side pane or a bottom sheet) instead of #7's free-text score form.
 - **Pushes:** score updates don't push; since URJA-App#98, `publishMatchUpdate` pushes a score only
   when asked (`notify: true`), and the app never asks. Only Start match notifies everyone.
 
+## Fest settings and content (ticket #14)
+
+`CatalogKind` also covers the seven content collections from URJA-App#106: fest settings, era
+cards, heritage sports, legends, past editions, UDAAN milestones and future champions.
+
+- **Flags on each kind:** `isContent`, `factChecked` and `fixedIds` (`current`, or the four eras).
+- **Same editor as the catalogue:** each kind has its own Content page and uses #12's
+  schema-driven editor.
+- **New field types:** `DAYS` (`1 | 2027-02-18 | AADI` per line) and `KEY_MOMENTS`
+  (`label | iconKey`). Dotted fields (`minAppVersion.android`) fold into one object, as
+  `eligibility.*` does.
+- **Loading:** `CatalogStore.refresh` loads `listContent` after `listCatalog`. A content failure is
+  kept in `contentLoadError` and doesn't block the catalogue.
+- **Fact check:** `CatalogStore.factCheck` calls `factCheckContent` with the record's
+  `contentVersion` from `listContent`, so a check approves the version the checker read. The editor
+  shows each record's fact-check state; anyone other than the last content editor gets **Mark as
+  fact-checked**, disabled while the form has unsaved edits. An unedited form follows a reload to
+  the newer version. The server's `NOT_FACT_CHECKED`, `SAME_PERSON` and `STALE` refusals have their
+  own messages; a `STALE` refusal reloads.
+- **Mirrored rules:** fest days are real dates, numbered 1, 2, 3… on consecutive IST days inside the
+  fest window; a past edition's `year` equals its ID; hero venue/kickoff text only without a match.
+- **Sample-content check** (`ContentPage.SAMPLE_CHECK`, spec §6.1 step 8): `CatalogState.sampleCheck()`
+  lists every loaded catalogue and content record with `isSample: true`, by collection. It is
+  `clear` only when every collection loaded and none is left. It relies on the `isSample` flag (the
+  seeds set it), not ID prefixes, which real records share (`ev_`, `v_`). Matches and goodies
+  aren't covered yet.
+
 ## Required practices
 
 - Keep business decisions, validation, projections, and user-facing strings in `sharedLogic`.
