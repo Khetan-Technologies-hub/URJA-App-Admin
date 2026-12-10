@@ -20,6 +20,10 @@ import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.matches.FixturesStore
 import com.khetantechnologies.urjaadmin.matches.MatchRepository
 import com.khetantechnologies.urjaadmin.matches.MatchUpdateRepository
+import com.khetantechnologies.urjaadmin.model.AdminPlatform
+import com.khetantechnologies.urjaadmin.model.AdminRole
+import com.khetantechnologies.urjaadmin.roles.RolesRepository
+import com.khetantechnologies.urjaadmin.roles.RolesStore
 import com.khetantechnologies.urjaadmin.ui.components.LoadingState
 import com.khetantechnologies.urjaadmin.ui.shell.AppShell
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
@@ -37,6 +41,8 @@ fun AuthGate(
     desktop: Boolean,
     matches: MatchRepository? = null,
     matchUpdates: MatchUpdateRepository? = null,
+    roles: RolesRepository? = null,
+    platform: AdminPlatform = if (desktop) AdminPlatform.DESKTOP else AdminPlatform.ANDROID,
 ) {
     val state by auth.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -73,6 +79,10 @@ fun AuthGate(
         is AuthState.SignedIn -> key(current.session.userId) {
             // One fixture list per signed-in user, kept while switching sections.
             val fixtures = remember { matches?.let(::FixturesStore) }
+            // Roles and audit log only for owners; the server refuses everyone else anyway.
+            val rolesStore = remember {
+                roles?.takeIf { current.session.role == AdminRole.OWNER }?.let { RolesStore(it, platform) }
+            }
             AppShell(
                 session = current.session,
                 stale = current.stale,
@@ -80,6 +90,7 @@ fun AuthGate(
                 desktop = desktop,
                 fixtures = fixtures,
                 matchUpdates = matchUpdates,
+                roles = rolesStore,
             )
         }
     }

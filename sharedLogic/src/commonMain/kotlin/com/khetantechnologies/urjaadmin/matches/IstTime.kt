@@ -36,6 +36,35 @@ object IstTime {
     fun minutesOfDay(epochMillis: Long): Int =
         (epochMillis + IST_OFFSET_MS).floorDiv(MINUTE_MS).mod(DAY_MINUTES.toLong()).toInt()
 
+    /** Days since 1 Jan 1970 on the IST calendar; two instants on the same IST date share it. */
+    fun dayIndex(epochMillis: Long): Long = (epochMillis + IST_OFFSET_MS).floorDiv(DAY_MS)
+
+    /** `09 Dec 2026` on the IST calendar. */
+    fun formatDate(epochMillis: Long): String {
+        val (year, month, day) = civilDate(dayIndex(epochMillis))
+        return "${day.pad()} ${MONTHS[month - 1]} $year"
+    }
+
+    /** `09 Dec 2026, 07:30 PM IST`. */
+    fun formatDateTime(epochMillis: Long): String = "${formatDate(epochMillis)}, ${formatTime(epochMillis)}"
+
+    /** Year, month (1–12) and day of an epoch day (Howard Hinnant's civil-from-days). */
+    private fun civilDate(epochDay: Long): Triple<Int, Int, Int> {
+        val z = epochDay + 719_468
+        val era = z.floorDiv(146_097)
+        val doe = z - era * 146_097
+        val yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365
+        val doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+        val mp = (5 * doy + 2) / 153
+        val day = (doy - (153 * mp + 2) / 5 + 1).toInt()
+        val month = (if (mp < 10) mp + 3 else mp - 9).toInt()
+        val year = (yoe + era * 400 + if (month <= 2) 1 else 0).toInt()
+        return Triple(year, month, day)
+    }
+
+    private const val DAY_MS = 24 * 60 * MINUTE_MS
+    private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
     private val LABEL = Regex("""^(\d{1,2}):(\d{2})\s*([AaPp][Mm])""")
 
     private fun Int.pad(): String = toString().padStart(2, '0')

@@ -1,5 +1,7 @@
 package com.khetantechnologies.urjaadmin.auth
 
+import com.khetantechnologies.urjaadmin.roles.CallableRolesRepository
+import com.khetantechnologies.urjaadmin.roles.RolesRepository
 import com.khetantechnologies.urjaadmin.config.FirebaseFunctionsConfig
 import com.khetantechnologies.urjaadmin.data.FirebaseCallableClient
 import com.khetantechnologies.urjaadmin.matches.CallableMatchRepository
@@ -43,4 +45,7 @@ class AdminServices(
 
     /** Start match and live scores through `publishMatchUpdate` (ticket #7). */
     val matchUpdates: MatchUpdateRepository = callableMatches
+
+    /** Admin roles and the audit log (ticket #18); owner only on the server. */
+    val roles: RolesRepository = CallableRolesRepository(callables)
 }
