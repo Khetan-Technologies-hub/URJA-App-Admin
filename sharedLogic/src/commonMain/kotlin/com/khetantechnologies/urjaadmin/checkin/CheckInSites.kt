@@ -51,6 +51,10 @@ object CheckInRanges {
     const val MIN_RADIUS = 25
     const val MAX_RADIUS = 2000
     const val MAX_MIN_STAY = 480
+
+    /** What a new site's form starts with; nothing is saved until Save. */
+    const val DEFAULT_RADIUS = 150
+    const val DEFAULT_MIN_STAY = 20
 }
 
 /** Why a site can't be saved. The screen shows the same rule the store enforces. */
@@ -63,7 +67,12 @@ enum class SiteBlockReason(val messageKey: String) {
 }
 
 /** What the organiser typed. Numbers are parsed by [validateSite]. */
-data class SiteDraft(val lat: String = "", val lng: String = "", val radiusMeters: String = "", val minStayMinutes: String = "")
+data class SiteDraft(val lat: String = "", val lng: String = "", val radiusMeters: String = "", val minStayMinutes: String = "") {
+    companion object {
+        /** The form for a sport with no site yet. */
+        val NEW = SiteDraft(radiusMeters = CheckInRanges.DEFAULT_RADIUS.toString(), minStayMinutes = CheckInRanges.DEFAULT_MIN_STAY.toString())
+    }
+}
 
 fun CheckInSite.toDraft(): SiteDraft =
     SiteDraft(lat.toString(), lng.toString(), radiusMeters.toString(), minStayMinutes.toString())
@@ -183,6 +192,8 @@ data class CheckInSitesState(
     val lastSaved: Pair<String, Long>? = null,
     val saveError: AdminCallError? = null,
     val saveServerMessage: String? = null,
+    /** The sport whose save failed with [saveError]; only that sport shows it. */
+    val saveErrorSportId: String? = null,
 )
 
 sealed interface SiteSaveOutcome {
@@ -226,10 +237,12 @@ class CheckInSitesStore @OptIn(ExperimentalTime::class) constructor(
     suspend fun save(role: AdminRole?, sportId: String, draft: SiteDraft): SiteSaveOutcome {
         val blocked = validateSite(role, draft)
         if (blocked.isNotEmpty()) return SiteSaveOutcome.Blocked(blocked)
-        val site = draft.toSite(sportId) ?: return SiteSaveOutcome.Blocked(blocked)
+        // validateSite passed, so the draft reads as a site.
+        val site = checkNotNull(draft.toSite(sportId))
         if (!saveLock.tryLock()) return SiteSaveOutcome.Ignored
         try {
-            _state.update { it.copy(saving = sportId, saveError = null, saveServerMessage = null) }
+            // A new attempt hides the last confirmation, so an old "confirmed" never stands for this one.
+            _state.update { it.copy(saving = sportId, lastSaved = null, saveError = null, saveServerMessage = null, saveErrorSportId = null) }
             return try {
                 val saved = repository.save(site, platform)
                 _state.update {
@@ -237,7 +250,7 @@ class CheckInSitesStore @OptIn(ExperimentalTime::class) constructor(
                 }
                 SiteSaveOutcome.Saved(saved)
             } catch (failure: AdminCallException) {
-                _state.update { it.copy(saving = null, saveError = failure.reason, saveServerMessage = failure.serverMessage) }
+                _state.update { it.copy(saving = null, saveError = failure.reason, saveServerMessage = failure.serverMessage, saveErrorSportId = sportId) }
                 SiteSaveOutcome.Failed(failure.reason)
             }
         } finally {

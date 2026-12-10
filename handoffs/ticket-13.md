@@ -1,7 +1,7 @@
 # Handoff — Ticket #13
 
 **Ticket:** #13 — [Check-in] Configure check-in sites per sport
-**Branch:** `ticket-13-checkin-sites`, **stacked on `ticket-11-fixtures`**. That's the tip of the open chain #27 → … → #33, which contains its dependency #12 (PR #28). **Needs backend URJA-App#103 (PR Khetan-Technologies-hub/URJA-App#148)** for `upsertCheckInSite`/`listCheckInSites`.
+**Branch:** `ticket-13-checkin-sites`, rebased onto `main` (the #27–#33 chain is merged). **Backend URJA-App#103 (PR Khetan-Technologies-hub/URJA-App#148) is merged.**
 
 ## Summary
 
@@ -28,20 +28,26 @@
 - `shared/.../ui/content/CheckInSitesScreen.kt` (new).
 - `shared/.../ui/content/ContentScreen.kt`, `ui/shell/AppShell.kt`, `ui/auth/AuthGate.kt`, `App.kt`: wiring.
 - Tests:
-  - `sharedLogic/src/commonTest/.../checkin/CheckInSitesTest.kt` (new, 3 tests): the range rule at every boundary, venue helpers including the multi-venue case, and the store (blocked, saved, refused).
-  - `desktopApp/src/test/.../CheckInSitesUiTest.kt` (new): copy a venue, an out-of-range radius blocks Save, fix it, save, see the server's confirmation.
+  - `sharedLogic/src/commonTest/.../checkin/CheckInSitesTest.kt` (new, 4 tests): the range rule at every boundary, venue helpers including the multi-venue case, and the store (blocked, saved, refused).
+  - `desktopApp/src/test/.../CheckInSitesUiTest.kt` (new, 2 tests): copy a venue, an out-of-range radius blocks Save, fix it, save, see the server's confirmation; and a failed second save keeps the typed values, drops the old confirmation and shows its error only on its sport.
 - `ARCHITECTURE.md`: "Check-in sites (ticket #13)".
 
 ## How to test
 
-`./gradlew :sharedLogic:jvmTest :sharedLogic:testAndroidHostTest :shared:jvmTest :shared:testAndroidHostTest :desktopApp:test :androidApp:assembleDebug`: all pass (sharedLogic 147, desktop 20).
+`./gradlew :sharedLogic:jvmTest :sharedLogic:testAndroidHostTest :shared:jvmTest :shared:testAndroidHostTest :desktopApp:test :androidApp:assembleDebug`: all pass.
 
 ## Acceptance criteria
 
 - [x] **Values outside the #85 ranges are blocked by a shared rule.** Met.
-- [ ] **Saved settings make `getVenueCheckIn` stop returning `NOT_OPEN` for that sport's live matches (emulator).** Met on the backend side, not run from this app.
-  - URJA-App#148's tests show an `upsertCheckInSite` save turns `getVenueCheckIn` from `NOT_OPEN` into `AVAILABLE`.
-  - The app sends exactly that call (unit and UI tests). The app-against-emulator run wasn't done, because #148 isn't merged.
+- [x] **Saved settings make `getVenueCheckIn` stop returning `NOT_OPEN` for that sport's live matches (emulator).** Checked on the backend: URJA-App `functions/test/checkinSites.test.ts` passes on the Firestore and Auth emulators (4/4), including "valid settings from an organiser open check-in for the sport's live match" (`NOT_OPEN` → `AVAILABLE`). The app sends exactly that call and reads the same answer fields. The app itself was **not** run against the emulators.
+
+## Review fixes (Manager review of PR #36)
+
+1. **A failed save no longer looks saved:** the card drops typed values only when `save` returns `Saved`, and a new attempt clears the last "Server confirmed" notice.
+2. **Errors stay on their sport:** the store records `saveErrorSportId`; other cards don't show it.
+3. **Rotation:** unsaved values per sport survive rotation and process death.
+4. **Defaults in shared logic:** `SiteDraft.NEW` / `CheckInRanges.DEFAULT_RADIUS`, `DEFAULT_MIN_STAY`.
+5. The form validates with the session's real role; the unreachable `Blocked(emptyList())` is gone.
 
 ## Deviations / decisions (made without the Manager)
 
@@ -49,7 +55,6 @@
 2. **A site is per sport** (#85). When a sport uses more than one venue, the page warns instead of offering several sites.
 3. **Copy-from-venue** offers the sport's own venues first, otherwise the first four venues with coordinates.
 4. **New sites default to 150 m / 20 min** in the form. Nothing is saved until Save.
-5. **Stacked** on the chain tip, not on `ticket-12-catalogue` directly, to avoid conflicts in `ContentPage`, `ContentScreen` and `AppShell`, which later PRs in the chain also change.
 
 ## Open questions
 

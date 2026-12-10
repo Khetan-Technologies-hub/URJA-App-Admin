@@ -22,6 +22,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,6 +40,7 @@ import com.khetantechnologies.urjaadmin.checkin.CheckInSite
 import com.khetantechnologies.urjaadmin.checkin.CheckInSitesStore
 import com.khetantechnologies.urjaadmin.checkin.SiteBlockReason
 import com.khetantechnologies.urjaadmin.checkin.SiteDraft
+import com.khetantechnologies.urjaadmin.checkin.SiteSaveOutcome
 import com.khetantechnologies.urjaadmin.checkin.canEditCheckInSites
 import com.khetantechnologies.urjaadmin.checkin.mapLink
 import com.khetantechnologies.urjaadmin.checkin.toDraft
@@ -49,6 +53,7 @@ import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.location.CurrentLocationSource
 import com.khetantechnologies.urjaadmin.location.LocationResult
 import com.khetantechnologies.urjaadmin.matches.IstTime
+import com.khetantechnologies.urjaadmin.model.AdminRole
 import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.ui.components.EmptyState
 import com.khetantechnologies.urjaadmin.ui.components.ErrorBanner
@@ -64,6 +69,12 @@ import kotlinx.coroutines.launch
 
 private fun t(key: String, vararg args: Any?): String = LocalizationRegistry.t(key, *args)
 
+/** Saves each sport's unsaved form as `sportId, lat, lng, radius, stay` groups of text. */
+private val DraftsSaver = Saver<SnapshotStateMap<String, SiteDraft>, List<String>>(
+    save = { drafts -> drafts.flatMap { (id, d) -> listOf(id, d.lat, d.lng, d.radiusMeters, d.minStayMinutes) } },
+    restore = { saved -> mutableStateMapOf<String, SiteDraft>().apply { saved.chunked(5).filter { it.size == 5 }.forEach { (id, lat, lng, radius, stay) -> put(id, SiteDraft(lat, lng, radius, stay)) } } },
+)
+
 /**
  * Check-in sites per sport (ticket #13): latitude and longitude (typed, copied from a venue, or
  * "use my current location" on phones), radius and minimum stay. The shared rule blocks values
@@ -74,7 +85,8 @@ fun CheckInSitesScreen(store: CheckInSitesStore, catalog: CatalogStore, session:
     val state by store.state.collectAsState()
     val catalogState by catalog.state.collectAsState()
     val scope = rememberCoroutineScope()
-    val drafts = remember { mutableStateMapOf<String, SiteDraft>() }
+    // Unsaved edits per sport; kept through rotation and process death.
+    val drafts = rememberSaveable(saver = DraftsSaver) { mutableStateMapOf<String, SiteDraft>() }
     val spacing = UrjaTheme.spacing
     val gutter = if (UrjaTheme.widthClass == WindowWidthClass.COMPACT) spacing.md else spacing.lg
 
@@ -106,22 +118,22 @@ fun CheckInSitesScreen(store: CheckInSitesStore, catalog: CatalogStore, session:
                 SportSite(
                     sport = sport,
                     site = site,
-                    draft = drafts[sport.id] ?: site?.toDraft() ?: SiteDraft(radiusMeters = "150", minStayMinutes = "20"),
+                    draft = drafts[sport.id] ?: site?.toDraft() ?: SiteDraft.NEW,
                     onDraft = { drafts[sport.id] = it },
                     venuesOfSport = venuesForSport(catalogState, sport.id).map { it.name },
                     venueChoices = venuesForSport(catalogState, sport.id).ifEmpty { venues }.take(4).map { Triple(it.name, it.lat, it.lng) },
-                    canEdit = session.role.canEditCheckInSites(),
+                    role = session.role,
                     saving = state.saving == sport.id,
                     busy = state.saving != null,
                     savedAt = state.lastSaved?.takeIf { it.first == sport.id }?.second,
-                    saveError = if (state.lastSaved?.first != sport.id) state.saveError?.let {
+                    saveError = state.saveError?.takeIf { state.saveErrorSportId == sport.id }?.let {
                         t(it.messageKey) + (state.saveServerMessage?.takeIf { _ -> it.showsServerMessage }?.let { m -> "\n" + t(Strings.match_error_server_said, m) } ?: "")
-                    } else null,
+                    },
                     location = location,
                     onSave = { draft ->
                         scope.launch {
-                            store.save(session.role, sport.id, draft)
-                            if (store.state.value.lastSaved?.first == sport.id) drafts.remove(sport.id)
+                            // Only a save the server confirmed replaces the typed values; a failed one keeps them.
+                            if (store.save(session.role, sport.id, draft) is SiteSaveOutcome.Saved) drafts.remove(sport.id)
                         }
                     },
                 )
@@ -138,7 +150,7 @@ private fun SportSite(
     onDraft: (SiteDraft) -> Unit,
     venuesOfSport: List<String>,
     venueChoices: List<Triple<String, Double, Double>>,
-    canEdit: Boolean,
+    role: AdminRole?,
     saving: Boolean,
     busy: Boolean,
     savedAt: Long?,
@@ -150,7 +162,8 @@ private fun SportSite(
     val uriHandler = LocalUriHandler.current
     var locationNote by remember(sport.id) { mutableStateOf<String?>(null) }
     var touched by remember(sport.id) { mutableStateOf(false) }
-    val blocked = validateSite(if (canEdit) com.khetantechnologies.urjaadmin.model.AdminRole.ORGANISER else null, draft)
+    val canEdit = role.canEditCheckInSites()
+    val blocked = validateSite(role, draft)
     fun error(reason: SiteBlockReason) = if (touched && reason in blocked) t(reason.messageKey) else null
     val edit = { next: SiteDraft ->
         touched = true

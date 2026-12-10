@@ -318,13 +318,17 @@ and minimum stay in `checkInSites/{sportId}` (the URJA-App#85 format).
   - `venueOptions` and `venuesForSport` come from the catalogue;
   - `CallableCheckInSitesRepository` calls `listCheckInSites` / `upsertCheckInSite`
     (URJA-App#103);
-  - `CheckInSitesStore`: one save at a time; success only from the server.
+  - `CheckInSitesStore`: one save at a time; success only from the server. A new attempt clears
+    the last confirmation, and a failure is tied to its sport (`saveErrorSportId`);
+  - `SiteDraft.NEW` holds the new-site defaults (`CheckInRanges.DEFAULT_*`: 150 m, 20 min).
 - UI (`ui/content/CheckInSitesScreen.kt`): one card per sport.
   - The status: not set, a summary, or sample.
   - A warning when the sport's events use more than one venue.
   - Coordinates are typed, copied from a venue, or taken from **Use my current location**
     (Android/iOS, via `CurrentLocationSource`).
   - Radius and stay fields, with the note that a stay change affects new check-ins only.
+  - A card drops its typed values only when `save` returns `Saved`; unsaved values survive
+    rotation and process death.
   - There's no in-app map: **Open the point in Maps** shows the centre, and the radius is stated
     in words.
 

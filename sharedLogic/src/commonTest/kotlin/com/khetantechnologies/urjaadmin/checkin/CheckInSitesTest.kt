@@ -87,5 +87,18 @@ class CheckInSitesTest {
         assertIs<SiteSaveOutcome.Failed>(store.save(AdminRole.ORGANISER, "hockey", valid.copy(radiusMeters = "300")))
         assertEquals(150, store.state.value.sites.getValue("hockey").radiusMeters, "a refused save changes nothing")
         assertEquals(AdminCallError.INVALID_INPUT, store.state.value.saveError)
+        assertEquals("hockey", store.state.value.saveErrorSportId, "the error belongs to the sport that failed")
+        assertNull(store.state.value.lastSaved, "an earlier confirmation doesn't stand for a failed save")
+
+        repo.fail = false
+        assertIs<SiteSaveOutcome.Saved>(store.save(AdminRole.ORGANISER, "cricket", valid))
+        assertNull(store.state.value.saveError)
+        assertNull(store.state.value.saveErrorSportId)
+    }
+
+    @Test
+    fun aNewSiteStartsFromTheSharedDefaults() {
+        assertEquals(SiteDraft(radiusMeters = "150", minStayMinutes = "20"), SiteDraft.NEW)
+        assertTrue(validateSite(AdminRole.ORGANISER, SiteDraft.NEW.copy(lat = "30.35", lng = "76.36")).isEmpty())
     }
 }

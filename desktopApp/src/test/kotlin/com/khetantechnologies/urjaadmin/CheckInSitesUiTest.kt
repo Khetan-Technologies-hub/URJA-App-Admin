@@ -3,6 +3,7 @@ package com.khetantechnologies.urjaadmin
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
@@ -19,6 +20,8 @@ import com.khetantechnologies.urjaadmin.catalog.CatalogRepository
 import com.khetantechnologies.urjaadmin.catalog.CatalogStore
 import com.khetantechnologies.urjaadmin.catalog.UpsertResult
 import com.khetantechnologies.urjaadmin.checkin.CheckInSite
+import com.khetantechnologies.urjaadmin.data.AdminCallError
+import com.khetantechnologies.urjaadmin.data.AdminCallException
 import com.khetantechnologies.urjaadmin.checkin.CheckInSitesRepository
 import com.khetantechnologies.urjaadmin.checkin.CheckInSitesStore
 import com.khetantechnologies.urjaadmin.model.AdminPlatform
@@ -40,9 +43,9 @@ class CheckInSitesUiTest {
     private fun record(id: String, vararg fields: Pair<String, Any>) =
         CatalogRecord(id, JsonObject(fields.associate { (key, value) -> key to (if (value is Number) JsonPrimitive(value) else JsonPrimitive(value.toString())) }))
 
-    private inner class Catalogue : CatalogRepository {
+    private inner class Catalogue(private val withChess: Boolean = false) : CatalogRepository {
         override suspend fun listCatalog() = mapOf(
-            CatalogKind.SPORTS to listOf(record("hockey", "name" to "Hockey")),
+            CatalogKind.SPORTS to listOf(record("hockey", "name" to "Hockey")) + if (withChess) listOf(record("chess", "name" to "Chess")) else emptyList(),
             CatalogKind.VENUES to listOf(record("v_turf", "name" to "Turf", "lat" to 30.35, "lng" to 76.36), record("v_main", "name" to "Main", "lat" to 30.4, "lng" to 76.4)),
             CatalogKind.EVENTS to listOf(record("e1", "sportId" to "hockey", "venueId" to "v_turf"), record("e2", "sportId" to "hockey", "venueId" to "v_main")),
         )
@@ -51,8 +54,12 @@ class CheckInSitesUiTest {
 
     private class Server : CheckInSitesRepository {
         val saved = mutableListOf<CheckInSite>()
+        var offline = false
         override suspend fun list() = saved.toList()
-        override suspend fun save(site: CheckInSite, platform: AdminPlatform): CheckInSite = site.also { saved += it }
+        override suspend fun save(site: CheckInSite, platform: AdminPlatform): CheckInSite {
+            if (offline) throw AdminCallException(AdminCallError.OFFLINE, "offline")
+            return site.also { saved += it }
+        }
     }
 
     @Test
@@ -86,5 +93,34 @@ class CheckInSitesUiTest {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Server confirmed", substring = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(listOf(CheckInSite("hockey", 30.35, 76.36, 120, 20)), server.saved)
         onNodeWithText("Check-in opens within 120 m", substring = true).assertExists()
+    }
+
+    @Test
+    fun aFailedSaveKeepsTheTypedValuesAndShowsItsErrorOnlyOnItsSport() = runComposeUiTest {
+        val server = Server()
+        val store = CheckInSitesStore(server, AdminPlatform.DESKTOP)
+        val catalog = CatalogStore(Catalogue(withChess = true), AdminPlatform.DESKTOP)
+        setContent {
+            UrjaAdminTheme {
+                CompositionLocalProvider(LocalWindowWidthClass provides WindowWidthClass.MEDIUM) {
+                    CheckInSitesScreen(store, catalog, UserSession("u1", "org@x.test", role = AdminRole.ORGANISER), location = null)
+                }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Hockey").fetchSemanticsNodes().isNotEmpty() }
+        // Hockey's card comes first: its Copy button and fields are the first ones.
+        onAllNodes(hasText("Copy from Turf") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+        onAllNodes(hasText("Save site") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Server confirmed", substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+        server.offline = true
+        onAllNodes(hasSetTextAction())[2].performTextReplacement("300")
+        onAllNodes(hasText("Save site") and hasClickAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Couldn't reach the server", substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+        onAllNodes(hasSetTextAction())[2].assert(hasText("300"))
+        onNodeWithText("Server confirmed", substring = true).assertDoesNotExist()
+        assertEquals(1, onAllNodesWithText("Couldn't reach the server", substring = true).fetchSemanticsNodes().size, "only Hockey shows the error")
+        assertEquals(1, server.saved.size, "only the first save reached the server")
     }
 }
