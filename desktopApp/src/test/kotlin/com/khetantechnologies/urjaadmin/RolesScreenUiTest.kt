@@ -90,15 +90,15 @@ class RolesScreenUiTest {
         waitForIdle()
         onNodeWithText("owner@example.test").assertExists()
 
-        // Grant Scorer to a new account, through the confirmation dialog.
+        // Grant the per-sport role (shown as "Sport organiser") to a new account, through the dialog.
         emailField().performTextReplacement("New@Example.test")
         reasonField().performTextReplacement("fest day")
-        onNodeWithText("Scorer").performClick()
+        onNodeWithText("Sport organiser").performClick()
         onNodeWithText("Save role").performClick()
-        onNodeWithText("Give new@example.test the Scorer role?").assertExists()
+        onNodeWithText("Give new@example.test the Sport organiser role?").assertExists()
         onAllNodesWithText("Save role").onLast().performClick()
         waitForIdle()
-        onNodeWithText("Saved: new@example.test is now Scorer", substring = true).assertExists()
+        onNodeWithText("Saved: new@example.test is now Sport organiser", substring = true).assertExists()
         assertEquals(listOf(AdminPlatform.DESKTOP), server.platforms)
         assertEquals(AdminRole.SCORER, server.users.getValue("u-new").role)
         assertEquals(listOf<String?>("fest day"), server.reasons)
