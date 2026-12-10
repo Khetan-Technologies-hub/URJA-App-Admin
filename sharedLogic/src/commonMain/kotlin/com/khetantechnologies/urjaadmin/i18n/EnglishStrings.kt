@@ -370,7 +370,7 @@ object EnglishStrings {
         Strings.scoring_fix to "Fix the problems listed, then save.",
         Strings.scoring_effects_unreadable to "Write effects like runs+1, balls+1.",
         Strings.scoring_live_note to "Scoring can't change while a match of this sport is live.",
-        Strings.scoring_block_invalid to "Check {0}: a value is missing or out of range.",
+        Strings.scoring_block_invalid to "Check {0}: a value is missing or not allowed.",
         Strings.scoring_block_counter_count to "Use 1 to 6 counters.",
         Strings.scoring_block_duplicate_counter to "Two counters use the same key.",
         Strings.scoring_block_main_counter to "Mark exactly one counter as the main score.",
@@ -381,6 +381,18 @@ object EnglishStrings {
         Strings.scoring_block_template_unknown to "The score text names a counter that doesn't exist.",
         Strings.scoring_block_template_too_long to "The score text can grow past 32 characters.",
         Strings.scoring_block_sport_live to "A match of this sport is live, so its scoring can't change until it ends.",
+        Strings.scoring_part_counter to "counter {0}",
+        Strings.scoring_part_button to "button {0}",
+        Strings.scoring_part_effect to "effect {0}",
+        Strings.scoring_part_key to "key",
+        Strings.scoring_part_label to "label",
+        Strings.scoring_part_id to "ID",
+        Strings.scoring_part_shortcut to "shortcut",
+        Strings.scoring_part_effects to "effects",
+        Strings.scoring_part_display to "display",
+        Strings.scoring_part_template to "the score text",
+        Strings.scoring_start_preset to "Not saved yet. This is the {0} preset to start from; check it, then tap Save.",
+        Strings.scoring_start_blank to "Not set up yet. Pick a preset above or add score buttons. Nothing is saved until you tap Save.",
     )
 
     fun get(key: String): String = strings[key] ?: key

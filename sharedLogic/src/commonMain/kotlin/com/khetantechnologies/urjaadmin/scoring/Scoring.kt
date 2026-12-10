@@ -1,5 +1,6 @@
 package com.khetantechnologies.urjaadmin.scoring
 
+import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -111,7 +112,49 @@ enum class ScoringBlockReason(val messageKey: String) {
 }
 
 /** One problem, with the path of the part it concerns, e.g. `buttons[2].effects[0].counter`. */
-data class ScoringProblem(val reason: ScoringBlockReason, val path: String)
+data class ScoringProblem(val reason: ScoringBlockReason, val path: String) {
+    /** The message an organiser reads, naming the part in words ("button 3, effect 1"). */
+    fun message(): String = LocalizationRegistry.t(reason.messageKey, ScoringPaths.describe(path))
+}
+
+/** Readable names for problem paths, from the shared rule or the server's `details.field`. */
+object ScoringPaths {
+    private val SEGMENT = Regex("""^([A-Za-z]+)(?:\[(\d+)])?$""")
+
+    /**
+     * `buttons[2].effects[0].delta` → "button 3, effect 1"; `counters[1].key` → "counter 2 key";
+     * `scoreTemplate` → "the score text". A leading `scoring.` (the server's paths) is ignored.
+     */
+    fun describe(path: String): String {
+        val parts = path.removePrefix("scoring.").split('.').mapNotNull { SEGMENT.matchEntire(it) }
+        val words = mutableListOf<String>()
+        var leaf: String? = null
+        parts.forEach { match ->
+            val name = match.groupValues[1]
+            val number = match.groupValues[2].toIntOrNull()?.plus(1)
+            when {
+                name == "counters" && number != null -> words += LocalizationRegistry.t(Strings.scoring_part_counter, number)
+                name == "buttons" && number != null -> words += LocalizationRegistry.t(Strings.scoring_part_button, number)
+                name == "effects" && number != null -> words += LocalizationRegistry.t(Strings.scoring_part_effect, number)
+                else -> leaf = name
+            }
+        }
+        val leafText = when (leaf) {
+            null, "counter", "delta" -> null
+            "key" -> LocalizationRegistry.t(Strings.scoring_part_key)
+            "label" -> LocalizationRegistry.t(Strings.scoring_part_label)
+            "id" -> LocalizationRegistry.t(Strings.scoring_part_id)
+            "shortcut" -> LocalizationRegistry.t(Strings.scoring_part_shortcut)
+            "effects" -> LocalizationRegistry.t(Strings.scoring_part_effects)
+            "display", "main" -> LocalizationRegistry.t(Strings.scoring_part_display)
+            "scoreTemplate" -> LocalizationRegistry.t(Strings.scoring_part_template)
+            "counters" -> LocalizationRegistry.t(Strings.scoring_counters)
+            "buttons" -> LocalizationRegistry.t(Strings.scoring_buttons)
+            else -> leaf
+        }
+        return (words + listOfNotNull(leafText)).joinToString(", ").ifEmpty { path }
+    }
+}
 
 /** The shared scoring rules. Every limit matches the server's `parseScoring` (URJA-App#114). */
 object ScoringRules {
