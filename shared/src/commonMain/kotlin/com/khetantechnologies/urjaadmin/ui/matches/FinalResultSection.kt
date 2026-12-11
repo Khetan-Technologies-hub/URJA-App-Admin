@@ -19,6 +19,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +35,8 @@ import com.khetantechnologies.urjaadmin.matches.FinalResultDraft
 import com.khetantechnologies.urjaadmin.matches.MatchAction
 import com.khetantechnologies.urjaadmin.matches.MatchUpdateState
 import com.khetantechnologies.urjaadmin.matches.finalDraftFor
+import com.khetantechnologies.urjaadmin.matches.finalDraftFromSaved
+import com.khetantechnologies.urjaadmin.matches.toSaved
 import com.khetantechnologies.urjaadmin.matches.normaliseScore
 import com.khetantechnologies.urjaadmin.matches.unansweredQuestions
 import com.khetantechnologies.urjaadmin.matches.validateFinalResult
@@ -43,6 +47,8 @@ import com.khetantechnologies.urjaadmin.ui.components.UrjaButton
 import com.khetantechnologies.urjaadmin.ui.components.UrjaButtonVariant
 import com.khetantechnologies.urjaadmin.ui.components.UrjaTextField
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
+
+private val DraftSaver = Saver<FinalResultDraft, ArrayList<String>>(save = { it.toSaved() }, restore = { finalDraftFromSaved(it) })
 
 /**
  * The final-result form for a LIVE match (ticket #8, specification §6.4): final scores, the winner
@@ -59,7 +65,8 @@ internal fun FinalResultSection(
     onCancel: () -> Unit,
     onEdit: () -> Unit,
 ) {
-    var draft by remember(match.id) { mutableStateOf(finalDraftFor(match)) }
+    // Saveable, so a rotation or process death keeps the scores, winner and answers chosen so far.
+    var draft by rememberSaveable(match.id, stateSaver = DraftSaver) { mutableStateOf(finalDraftFor(match)) }
     var confirming by remember(match.id) { mutableStateOf(false) }
     val sending = state.sending == MatchAction.FINALISE
     val blocked = remember(match, role, draft) { validateFinalResult(match, role, draft) }
@@ -158,7 +165,8 @@ internal fun FinalResultSection(
             confirmLabel = LocalizationRegistry.t(Strings.final_confirm_button),
             onConfirm = { onFinalise(draft) },
             onDismiss = { confirming = false },
-            destructive = false,
+            // The result can never be changed, so the button carries the warning style.
+            destructive = true,
             confirming = sending,
         )
     }

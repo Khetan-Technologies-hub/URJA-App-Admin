@@ -365,7 +365,7 @@ class MatchPanelUiTest {
         val response = http.post("$auth/identitytoolkit.googleapis.com/v1/projects/$projectId/accounts:update") {
             header("Authorization", "Bearer owner")
             contentType(ContentType.Application.Json)
-            setBody("""{"localId":"$uid","customAttributes":"{\"organizer\":true}"}""")
+            setBody("""{"localId":"$uid","customAttributes":"{\"role\":\"organiser\",\"organizer\":true}"}""")
         }
         check(response.status.isSuccess()) { "Setting claims failed: ${response.bodyAsText()}" }
         first.getIdToken(forceRefresh = true)

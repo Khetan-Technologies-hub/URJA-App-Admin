@@ -148,4 +148,14 @@ class FinalResultTest {
         val outcome = store.finaliseMatch(live, AdminRole.OWNER, complete)
         assertEquals(MatchUpdateError.UNKNOWN, assertIs<MatchUpdateOutcome.Failed>(outcome).error)
     }
+
+    @Test
+    fun aDraftSurvivesBeingSavedAsText() {
+        val empty = FinalResultDraft(scoreA = "164/4", scoreB = "3")
+        assertEquals(empty, finalDraftFromSaved(empty.toSaved()), "no winner stays no winner")
+        val full = FinalResultDraft("166/4", "3", "River Valley", mapOf("q_top" to "Ravi", "q_margin" to "1-20 runs"))
+        assertEquals(full, finalDraftFromSaved(full.toSaved()))
+        assertEquals(null, finalDraftFromSaved(listOf("only", "two")))
+        assertEquals(null, finalDraftFromSaved(listOf("a", "b", "c", "dangling")))
+    }
 }

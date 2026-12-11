@@ -1,7 +1,7 @@
 # Handoff — Ticket #8
 
 **Ticket:** #8 — [Matches] Finalise a result with winner and bonus answers
-**Branch:** `ticket-8-finalise-result`, from `main`. Its dependency, #7, is merged.
+**Branch:** `ticket-8-finalise-result`, rebased onto `main` (with #11–#45). Its dependency, #7, is merged.
 
 ## Summary
 
@@ -63,8 +63,15 @@
 2. **Final scores are pre-filled** from the live score and can be edited. Winner and answers are never preselected.
 3. **Winner is sent by full team name** (`teamA`/`teamB`), as the server stores and checks it.
 4. **Radio groups** (core Material, one per question) instead of chips, so it reads well with a screen reader and uses no new dependency.
-5. Branched from `main`, not stacked on the open Admin chain. Its PRs touch the same files (`MatchUpdateStore`/`MatchPanel` from #21 (PR #31), plus both strings files), so expect small merge conflicts there. Whichever merges second needs a rebase.
+
+## Review fixes (Manager review of PR #34)
+
+1. **Rebased onto `main`.** Conflicts were only additions (`ARCHITECTURE.md`, both strings files). Two test fakes added on main since (`ScorerBoardTest`, `ScorerPortalUiTest`) now implement `publishFinalResult`.
+2. **The form keeps its choices through rotation and process death:** the draft is saved with `FinalResultDraft.toSaved` / `finalDraftFromSaved` (tested). Compose's state-restoration tester isn't implemented on Desktop, so restoring was not UI-tested; check it on a phone.
+3. **Publish final result** uses the warning (danger) button style, since the result can't be changed.
+4. **Emulator tests:** their test users now carry `role: "organiser"`. Since #11, matches load through `getAdminMatches`, which checks `role`, so the old `organizer`-only claim was refused there (this broke on main, not in #8). Both emulator tests pass again against URJA-App `main`, finalising a real match.
 
 ## Open questions
 
 - Owner-only **amend result** (spec mentions it) isn't in this ticket. Should it be ticketed?
+- **Draws:** the server requires a winner, so a drawn match (e.g. football, hockey) can't be finalised. Decide how draws are recorded.

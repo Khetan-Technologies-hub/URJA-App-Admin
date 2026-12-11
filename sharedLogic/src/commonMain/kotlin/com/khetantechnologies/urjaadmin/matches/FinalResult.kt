@@ -70,6 +70,23 @@ fun validateFinalResult(match: AdminMatch, role: AdminRole?, draft: FinalResultD
 fun unansweredQuestions(match: AdminMatch, draft: FinalResultDraft): List<String> =
     match.bonusQuestions.filter { it.id !in draft.answers }.map { it.id }
 
+/** Marks "no winner chosen" in [toSaved]; team names never contain it. */
+private const val NO_WINNER = "\u0000"
+
+/**
+ * The draft as plain text (scores, winner, then question id and answer pairs), so the form keeps
+ * every choice through rotation and process death. [finalDraftFromSaved] reads it back.
+ */
+fun FinalResultDraft.toSaved(): ArrayList<String> =
+    arrayListOf(scoreA, scoreB, winner ?: NO_WINNER).apply { answers.forEach { (id, answer) -> add(id); add(answer) } }
+
+/** Reads [toSaved]'s text; `null` when it isn't a saved draft. */
+fun finalDraftFromSaved(saved: List<String>): FinalResultDraft? {
+    if (saved.size < 3 || (saved.size - 3) % 2 != 0) return null
+    val answers = saved.drop(3).chunked(2).associate { (id, answer) -> id to answer }
+    return FinalResultDraft(saved[0], saved[1], saved[2].takeIf { it != NO_WINNER }, answers)
+}
+
 /** A new draft for [match], with the current live scores filled in and nothing chosen. */
 fun finalDraftFor(match: AdminMatch): FinalResultDraft =
     FinalResultDraft(scoreA = match.scoreA, scoreB = match.scoreB)

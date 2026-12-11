@@ -79,7 +79,7 @@ class MatchUpdateEmulatorTest {
                 }.toString(),
             )
             val uid = assertNotNull(IdTokenClaims.decode(rest.signInWithGoogle(account).idToken)).userId
-            setCustomClaims(http, uid, """{"organizer":true}""")
+            setCustomClaims(http, uid, """{"role":"organiser","organizer":true}""")
             val session = AuthRepository(rest, FakeGoogle { account }, FakeTokenStore())
             session.signIn()
 

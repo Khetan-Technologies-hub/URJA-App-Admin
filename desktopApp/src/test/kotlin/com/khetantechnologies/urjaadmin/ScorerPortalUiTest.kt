@@ -46,6 +46,8 @@ class ScorerPortalUiTest {
         override suspend fun startMatch(matchId: String) {
             match = match.copy(status = MatchStatus.LIVE)
         }
+        override suspend fun publishFinalResult(matchId: String, scoreA: String, scoreB: String, officialWinner: String, officialBonusAnswers: Map<String, String>) =
+            error("not used by this test")
         override suspend fun publishLiveScore(matchId: String, scoreA: String, scoreB: String) {
             sent += scoreA to scoreB
             match = match.copy(scoreA = scoreA, scoreB = scoreB)
