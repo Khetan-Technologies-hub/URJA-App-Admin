@@ -107,10 +107,18 @@ fun CheckInSitesScreen(store: CheckInSitesStore, catalog: CatalogStore, session:
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     NoticeBanner(t(Strings.checkin_page_intro))
-                    val error = state.loadError
+                    // The page needs both the sites and the catalogue (its sports and venues); a failure
+                    // in either shows here, and Retry reloads both.
+                    val error = state.loadError ?: catalogState.loadError
                     when {
                         (!state.loaded && state.loading) || (!catalogState.loaded && catalogState.loading) -> LoadingState(Modifier.fillMaxWidth())
-                        error != null -> ErrorBanner(t(Strings.checkin_load_error) + "\n" + t(error.messageKey), onRetry = { scope.launch { store.refresh() } })
+                        error != null -> ErrorBanner(
+                            t(Strings.checkin_load_error) + "\n" + t(error.messageKey),
+                            onRetry = {
+                                scope.launch { store.refresh() }
+                                scope.launch { catalog.refresh() }
+                            },
+                        )
                     }
                     if (catalogState.loaded && sports.isEmpty()) EmptyState(t(Strings.checkin_no_sports))
                 }
@@ -176,6 +184,11 @@ private fun SportSite(
         touched = true
         onDraft(next)
     }
+    // A point typed or copied replaces whatever the location button last said about its fix.
+    val setPoint = { next: SiteDraft ->
+        locationNote = null
+        edit(next)
+    }
 
     UrjaCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(UrjaTheme.spacing.sm)) {
@@ -193,12 +206,12 @@ private fun SportSite(
             if (!canEdit) return@Column
 
             UrjaTextField(
-                value = draft.lat, onValueChange = { edit(draft.copy(lat = it)) }, label = t(Strings.checkin_lat),
+                value = draft.lat, onValueChange = { setPoint(draft.copy(lat = it)) }, label = t(Strings.checkin_lat),
                 error = error(SiteBlockReason.LAT_INVALID), enabled = !busy,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
             )
             UrjaTextField(
-                value = draft.lng, onValueChange = { edit(draft.copy(lng = it)) }, label = t(Strings.checkin_lng),
+                value = draft.lng, onValueChange = { setPoint(draft.copy(lng = it)) }, label = t(Strings.checkin_lng),
                 error = error(SiteBlockReason.LNG_INVALID), enabled = !busy,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
             )
@@ -206,7 +219,7 @@ private fun SportSite(
                 venueChoices.forEach { (name, lat, lng) ->
                     UrjaButton(
                         text = t(Strings.checkin_copy_venue, name),
-                        onClick = { edit(draft.copy(lat = formatCoordinate(lat), lng = formatCoordinate(lng))) },
+                        onClick = { setPoint(draft.copy(lat = formatCoordinate(lat), lng = formatCoordinate(lng))) },
                         variant = UrjaButtonVariant.TEXT,
                         icon = Icons.Default.Place,
                         enabled = !busy,
