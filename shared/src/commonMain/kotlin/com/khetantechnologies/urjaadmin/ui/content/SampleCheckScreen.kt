@@ -80,7 +80,7 @@ fun SampleCheckScreen(store: CatalogStore, onOpen: (CatalogKind, String) -> Unit
             val live = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             when {
                 !state.loaded && state.loading -> LoadingState(Modifier.fillMaxWidth().padding(spacing.xl))
-                !state.loaded && error != null -> ErrorBanner(LocalizationRegistry.t(error.messageKey), onRetry = refresh)
+                !state.loaded && error != null -> ErrorBanner(LocalizationRegistry.t(error.loadMessageKey), onRetry = refresh)
                 !check.complete -> ErrorBanner(LocalizationRegistry.t(Strings.sample_incomplete), modifier = live, onRetry = if (state.loading) null else refresh)
                 check.clear -> UrjaCard(modifier = live) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {

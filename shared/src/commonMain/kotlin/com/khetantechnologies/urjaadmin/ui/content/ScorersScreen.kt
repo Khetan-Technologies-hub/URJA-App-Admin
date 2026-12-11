@@ -116,7 +116,7 @@ fun ScorersScreen(
                     val error = state.loadError
                     when {
                         (!state.loaded && state.loading) || (!catalogState.loaded && catalogState.loading) -> LoadingState(Modifier.fillMaxWidth())
-                        !state.loaded && error != null -> ErrorBanner(LocalizationRegistry.t(error.messageKey), onRetry = { scope.launch { store.refresh() } })
+                        !state.loaded && error != null -> ErrorBanner(LocalizationRegistry.t(error.loadMessageKey), onRetry = { scope.launch { store.refresh() } })
                         state.stale && error != null -> StaleBanner(IstTime.formatTime(state.updatedMillis ?: 0), onRetry = { scope.launch { store.refresh() } })
                     }
                     if (catalogState.loaded && sports.isEmpty()) EmptyState(LocalizationRegistry.t(Strings.scorers_no_sports))
