@@ -31,6 +31,9 @@ import com.khetantechnologies.urjaadmin.scorers.ScorersRepository
 import com.khetantechnologies.urjaadmin.scorers.ScorersStore
 import com.khetantechnologies.urjaadmin.fixtures.FixtureEditStore
 import com.khetantechnologies.urjaadmin.fixtures.FixtureRepository
+import com.khetantechnologies.urjaadmin.announcements.MatchAnnouncementRepository
+import com.khetantechnologies.urjaadmin.announcements.MatchAnnouncementStore
+import com.khetantechnologies.urjaadmin.announcements.canAnnounce
 import com.khetantechnologies.urjaadmin.matches.canUpdateMatches
 import com.khetantechnologies.urjaadmin.scoring.ScoringDefinitionsRepository
 import com.khetantechnologies.urjaadmin.scoring.ScoringDefinitionsStore
@@ -59,6 +62,7 @@ fun AuthGate(
     scorers: ScorersRepository? = null,
     checkInSites: CheckInSitesRepository? = null,
     fixtureWrites: FixtureRepository? = null,
+    announcements: MatchAnnouncementRepository? = null,
     scoringDefinitions: ScoringDefinitionsRepository? = null,
     location: CurrentLocationSource? = null,
     platform: AdminPlatform = if (desktop) AdminPlatform.DESKTOP else AdminPlatform.ANDROID,
@@ -110,6 +114,11 @@ fun AuthGate(
                 checkInSites?.takeIf { visibleContentPages(current.session.role).isNotEmpty() }?.let { CheckInSitesStore(it, platform) }
             }
             // Score buttons for owners, organisers and scorers (#21); loaded when Matches opens.
+            // Match announcements (#9) for owners and organisers: one store per session, so a draft
+            // whose send wasn't confirmed is kept when the dialog closes and can't be sent twice.
+            val announcementStore = remember {
+                announcements?.takeIf { current.session.role.canAnnounce() }?.let { MatchAnnouncementStore(it, platform) }
+            }
             val definitionsStore = remember {
                 scoringDefinitions?.takeIf { current.session.role.canUpdateMatches() }?.let(::ScoringDefinitionsStore)
             }
@@ -134,6 +143,7 @@ fun AuthGate(
                 fixtureEdits = fixtureEdits,
                 checkInSites = checkInSitesStore,
                 definitions = definitionsStore,
+                announcements = announcementStore,
                 location = location,
             )
         }

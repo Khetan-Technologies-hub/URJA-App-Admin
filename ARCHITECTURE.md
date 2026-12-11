@@ -362,18 +362,24 @@ the copy and sends the push.
   1. `previewMatchAnnouncement({ matchId })` returns the server's title and body.
   2. `saveAnnouncement` saves that copy **unchanged** as a `MATCH` draft for everyone.
   3. `sendAnnouncement({ id })` returns `delivered`, `failed` and `alreadySent`.
-  Errors map to `AnnouncementError`. `NO_VENUE_LOCATION` and `NO_KICKOFF` come from the server's
-  `details.reason`, and a bare HTTP 404 means the callables aren't deployed.
-- `MatchAnnouncementStore`:
+  Calls go through `callAdmin`; failures map from `AdminCallException` to `AnnouncementError`.
+  `NO_VENUE_LOCATION` and `NO_KICKOFF` come from the server's `details.reason`, and a bare HTTP 404
+  means the callables aren't deployed. Writes send `AdminPlatform.wireValue`.
+- `MatchAnnouncementStore` (one per session, built in `AuthGate` for owners and organisers):
   - handles one request at a time;
-  - saves the draft once and keeps its id, so a retry re-sends the same announcement, which the
-    server delivers at most once;
+  - keeps each match's draft id until the server confirms the send, even when the dialog closes,
+    so a retry or a reopen re-sends the same announcement, which the server delivers at most once.
+    If the copy changed it updates that draft; if the server says it already went out (`SENT`),
+    sending again only returns the earlier counts (`alreadySent`);
+  - notes when a match was already announced this session;
   - shows success only from the server's answer.
+  The kept ids live for the session only: a process death in the seconds after an unconfirmed send
+  loses them.
 - UI: owners and organisers see **Announce match…** on an upcoming or live match's panel. The
   `AnnouncementDialog` shows the preview read-only, then **Send announcement**, then an explicit
   **Yes, send it now**, then the server's counts.
-- The repository and the platform name reach the panel through `LocalMatchAnnouncements` and
-  `LocalAdminPlatform`, which `App` provides. iOS passes `platform = "ios"`.
+- The store reaches the panel as a parameter: `AuthGate` → `AppShell` → `MatchesScreen` →
+  `MatchPanelHost`, like the other stores.
 
 ## Required practices
 

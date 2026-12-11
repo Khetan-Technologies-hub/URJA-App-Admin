@@ -700,6 +700,7 @@ object Strings {
     const val announce_retry = "announce_retry"
     const val announce_sent = "announce_sent"
     const val announce_already_sent = "announce_already_sent"
+    const val announce_repeat = "announce_repeat"
     const val announce_error_no_venue = "announce_error_no_venue"
     const val announce_error_no_kickoff = "announce_error_no_kickoff"
     const val announce_error_no_permission = "announce_error_no_permission"

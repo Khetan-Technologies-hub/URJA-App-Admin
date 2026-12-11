@@ -43,8 +43,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.automirrored.filled.Send as SendMirrored
-import androidx.compose.runtime.staticCompositionLocalOf
-import com.khetantechnologies.urjaadmin.announcements.MatchAnnouncementRepository
 import com.khetantechnologies.urjaadmin.announcements.MatchAnnouncementStore
 import com.khetantechnologies.urjaadmin.announcements.canAnnounce
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
@@ -72,7 +70,6 @@ import com.khetantechnologies.urjaadmin.ui.components.ErrorBanner
 import com.khetantechnologies.urjaadmin.ui.components.NoticeBanner
 import com.khetantechnologies.urjaadmin.ui.components.StatusChip
 import com.khetantechnologies.urjaadmin.ui.components.UrjaButton
-import com.khetantechnologies.urjaadmin.ui.components.UrjaButtonVariant
 import com.khetantechnologies.urjaadmin.ui.components.UrjaTextField
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
 import kotlinx.coroutines.CoroutineScope
@@ -391,14 +388,11 @@ internal fun MatchPanelHost(
     onClose: () -> Unit,
     scope: CoroutineScope,
     modifier: Modifier = Modifier,
+    /** Match announcements (#9), one store per session; `null` hides the action. */
+    announcements: MatchAnnouncementStore? = null,
 ) {
     val state by updates.state.collectAsState()
     val current = withConfirmed(match, state.lastConfirmed, fixturesUpdatedMillis)
-    val announcementRepository = LocalMatchAnnouncements.current
-    val platform = LocalAdminPlatform.current
-    val announcements = remember(match.id, announcementRepository) {
-        announcementRepository?.let { MatchAnnouncementStore(it, platform) }
-    }
     var announcing by remember(match.id) { mutableStateOf(false) }
     if (announcing && announcements != null) {
         val announcementState by announcements.state.collectAsState()
@@ -445,6 +439,7 @@ internal fun MatchSheet(
     updates: MatchUpdateStore,
     fixturesUpdatedMillis: Long?,
     scope: CoroutineScope,
+    announcements: MatchAnnouncementStore?,
     onClose: () -> Unit,
 ) {
     val sending by rememberUpdatedState(updates.state.collectAsState().value.isSending)
@@ -466,12 +461,7 @@ internal fun MatchSheet(
             onClose = { if (!sending) onClose() },
             modifier = Modifier.fillMaxWidth().imePadding(),
             scope = scope,
+            announcements = announcements,
         )
     }
 }
-
-/** The announcement callables (#9); `null` hides the action (tests, previews). */
-val LocalMatchAnnouncements = staticCompositionLocalOf<MatchAnnouncementRepository?> { null }
-
-/** "android", "ios" or "desktop", sent with audited callables. */
-val LocalAdminPlatform = staticCompositionLocalOf { "android" }

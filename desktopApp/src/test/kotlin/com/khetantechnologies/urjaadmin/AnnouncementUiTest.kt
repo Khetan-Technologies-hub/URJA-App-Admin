@@ -16,14 +16,14 @@ import com.khetantechnologies.urjaadmin.announcements.AnnouncementException
 import com.khetantechnologies.urjaadmin.announcements.AnnouncementSendResult
 import com.khetantechnologies.urjaadmin.announcements.MatchAnnouncementPreview
 import com.khetantechnologies.urjaadmin.announcements.MatchAnnouncementRepository
+import com.khetantechnologies.urjaadmin.announcements.MatchAnnouncementStore
+import com.khetantechnologies.urjaadmin.model.AdminPlatform
 import com.khetantechnologies.urjaadmin.matches.FixturesStore
 import com.khetantechnologies.urjaadmin.matches.MatchRepository
 import com.khetantechnologies.urjaadmin.matches.MatchUpdateRepository
 import com.khetantechnologies.urjaadmin.model.AdminMatch
 import com.khetantechnologies.urjaadmin.model.AdminRole
 import com.khetantechnologies.urjaadmin.model.UserSession
-import com.khetantechnologies.urjaadmin.ui.matches.LocalAdminPlatform
-import com.khetantechnologies.urjaadmin.ui.matches.LocalMatchAnnouncements
 import com.khetantechnologies.urjaadmin.ui.matches.MatchesScreen
 import com.khetantechnologies.urjaadmin.ui.theme.LocalWindowWidthClass
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaAdminTheme
@@ -36,6 +36,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class AnnouncementUiTest {
     private val match = AdminMatch(
+        sportId = "hockey",
         id = "m9", sport = "Hockey", stage = "Final", dayLabel = "Day 2 · 19 Feb", startTimeLabel = "04:30 PM IST",
         venueName = "Turf", teamA = "North Campus", teamAShort = "NCC", teamB = "River Valley", teamBShort = "RVC",
     )
@@ -48,12 +49,12 @@ class AnnouncementUiTest {
             if (!venueVerified) throw AnnouncementException(AnnouncementError.NO_VENUE_LOCATION, "no location")
             return MatchAnnouncementPreview(matchId, "Hockey · Final: NCC vs RVC", "North Campus vs River Valley — Fri 19 Feb, 4:30 PM IST at Turf.")
         }
-        override suspend fun saveDraft(preview: MatchAnnouncementPreview, platform: String): String {
+        override suspend fun saveDraft(preview: MatchAnnouncementPreview, platform: AdminPlatform, id: String?): String {
             saves.incrementAndGet()
             savedTitle = preview.title
             return "a1"
         }
-        override suspend fun send(id: String, platform: String): AnnouncementSendResult {
+        override suspend fun send(id: String, platform: AdminPlatform): AnnouncementSendResult {
             sends.incrementAndGet()
             return AnnouncementSendResult(id, "SENT", delivered = 120, failed = 4, alreadySent = false)
         }
@@ -64,15 +65,18 @@ class AnnouncementUiTest {
             override suspend fun getMatches() = listOf(match)
             override suspend fun startMatch(matchId: String) = Unit
             override suspend fun publishLiveScore(matchId: String, scoreA: String, scoreB: String) = Unit
+            override suspend fun publishFinalResult(matchId: String, scoreA: String, scoreB: String, officialWinner: String, officialBonusAnswers: Map<String, String>) = Unit
         }
         setContent {
             UrjaAdminTheme {
-                CompositionLocalProvider(
-                    LocalWindowWidthClass provides WindowWidthClass.EXPANDED,
-                    LocalMatchAnnouncements provides announcements,
-                    LocalAdminPlatform provides "desktop",
-                ) {
-                    MatchesScreen(FixturesStore(server), UserSession("u1", "org@example.com", "Org", role), desktop = true, updates = server)
+                CompositionLocalProvider(LocalWindowWidthClass provides WindowWidthClass.EXPANDED) {
+                    MatchesScreen(
+                        FixturesStore(server),
+                        UserSession("u1", "org@example.com", "Org", role, assignedSportIds = listOf("hockey")),
+                        desktop = true,
+                        updates = server,
+                        announcements = MatchAnnouncementStore(announcements, AdminPlatform.DESKTOP),
+                    )
                 }
             }
         }

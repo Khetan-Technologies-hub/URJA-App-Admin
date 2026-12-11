@@ -1,7 +1,7 @@
 # Handoff — Ticket #9
 
 **Ticket:** #9 — Match announcement (pick a match, review the server's copy, send)
-**Branch:** `ticket-9-match-announcement`, from `main`. Its dependency, #6, is merged. **Needs backend URJA-App#108 (PR Khetan-Technologies-hub/URJA-App#147, open)**, which provides the announcement callables.
+**Branch:** `ticket-9-match-announcement`, rebased onto `main`. Its dependency, #6, is merged. **Backend URJA-App#108 (PR Khetan-Technologies-hub/URJA-App#147) is merged**; it provides the announcement callables.
 
 ## Summary
 
@@ -53,7 +53,16 @@ Not run against the emulator: the callables are in URJA-App#147, which isn't mer
 2. **Who can announce:** owners and organisers only, matching the server.
 3. **Audience is everyone with match notifications on**: kind `MATCH` → the `matchStarting` category on the server. There's no audience picker here.
 4. **The server's `sendAnnouncement` now returns `failed`.** I added it to URJA-App#147 for this ticket.
-5. **Platform plumbing:** `App(platform = …)`, with iOS passing "ios", because `main` has no platform model yet.
+5. **Platform:** uses `main`'s `AdminPlatform` (iOS passes `AdminPlatform.IOS`).
+
+## Review fixes (Manager review of PR #35)
+
+1. **Rebased onto `main`**, using its `AdminPlatform` and `callAdmin`/`AdminCallException` instead of a string platform and a separate error mapping. The CompositionLocals are gone.
+2. **Reopening can't send twice.** `MatchAnnouncementStore` is now one per session (built in `AuthGate`) and keeps each match's draft id until the server confirms the send. Closing and reopening the dialog reuses it; a changed copy updates the same draft; if the server says it already went out (`SENT`), sending again only returns the earlier counts. Checked against URJA-App `main` on the emulators: updating a sent draft is refused with `SENT`, and a re-send returns `alreadySent: true`.
+3. **A repeat is never by accident:** a match announced this session shows "You announced this match at …".
+4. Tests: `MatchAnnouncementTest` 7 (3 new: reopen after a failed send, a changed copy, the repeat note); `AnnouncementUiTest` 3. The scorer case now gives the scorer the match's sport (since #20 scorers only see their sports).
+
+Limits: the kept ids live for the session only. The server doesn't rebuild a `MATCH` announcement's copy on save, so only this app keeps it unchanged (backend follow-up).
 
 ## Open questions
 

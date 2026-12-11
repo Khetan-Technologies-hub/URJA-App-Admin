@@ -683,6 +683,7 @@ object EnglishStrings {
         Strings.announce_retry to "Try again",
         Strings.announce_sent to "Sent by the server to {0} devices · {1} failed",
         Strings.announce_already_sent to "Already sent earlier to {0} devices. Nothing was sent again.",
+        Strings.announce_repeat to "You announced this match at {0}. Sending again pushes it to fans again.",
         Strings.announce_error_no_venue to "This match's venue has no verified location yet, so it can't be announced. Ask an organiser to publish the venue with its map location.",
         Strings.announce_error_no_kickoff to "This match has no kickoff time yet, so it can't be announced.",
         Strings.announce_error_no_permission to "Only owners and organisers can send announcements.",

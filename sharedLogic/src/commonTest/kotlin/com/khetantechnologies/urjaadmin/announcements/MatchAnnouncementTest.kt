@@ -3,6 +3,7 @@ package com.khetantechnologies.urjaadmin.announcements
 import com.khetantechnologies.urjaadmin.config.FirebaseFunctionsConfig
 import com.khetantechnologies.urjaadmin.data.FirebaseCallableClient
 import com.khetantechnologies.urjaadmin.model.AdminMatch
+import com.khetantechnologies.urjaadmin.model.AdminPlatform
 import com.khetantechnologies.urjaadmin.model.AdminRole
 import com.khetantechnologies.urjaadmin.model.MatchStatus
 import com.khetantechnologies.urjaadmin.repository.FirebaseIdTokenProvider
@@ -22,6 +23,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The match announcement use case (#9) against mock announcement callables. */
@@ -62,7 +65,7 @@ class MatchAnnouncementTest {
                 "saveAnnouncement" -> saved
                 else -> sentJson()
             }
-        }, platform = "desktop")
+        }, platform = AdminPlatform.DESKTOP)
 
         store.loadPreview(match)
         val ready = assertIs<AnnouncementState.Ready>(store.state.value)
@@ -89,7 +92,7 @@ class MatchAnnouncementTest {
                 "saveAnnouncement" -> saved
                 else -> if (count == 1) HttpStatusCode.ServiceUnavailable to """{"error":{"status":"UNAVAILABLE","message":"down"}}""" else sentJson(already = true)
             }
-        }, platform = "android")
+        }, platform = AdminPlatform.ANDROID)
 
         store.loadPreview(match)
         store.send()
@@ -106,7 +109,7 @@ class MatchAnnouncementTest {
     fun aVenueWithoutLocationIsRefusedWithItsReason() = runTest {
         val store = MatchAnnouncementStore(repository { _, _ ->
             HttpStatusCode.BadRequest to """{"error":{"status":"FAILED_PRECONDITION","message":"no location","details":{"reason":"NO_VENUE_LOCATION"}}}"""
-        }, platform = "ios")
+        }, platform = AdminPlatform.IOS)
         store.loadPreview(match)
         val failed = assertIs<AnnouncementState.Failed>(store.state.value)
         assertEquals(AnnouncementError.NO_VENUE_LOCATION, failed.error)
@@ -117,7 +120,7 @@ class MatchAnnouncementTest {
 
     @Test
     fun errorsAndRolesMapClearly() = runTest {
-        val store = MatchAnnouncementStore(repository { _, _ -> HttpStatusCode.NotFound to "Not Found" }, platform = "desktop")
+        val store = MatchAnnouncementStore(repository { _, _ -> HttpStatusCode.NotFound to "Not Found" }, platform = AdminPlatform.DESKTOP)
         store.loadPreview(match)
         assertEquals(AnnouncementError.NOT_AVAILABLE, assertIs<AnnouncementState.Failed>(store.state.value).error)
 
@@ -125,5 +128,74 @@ class MatchAnnouncementTest {
         assertTrue(canAnnounce(match.copy(status = MatchStatus.LIVE), AdminRole.OWNER))
         assertFalse(canAnnounce(match, AdminRole.SCORER))
         assertFalse(canAnnounce(match.copy(status = MatchStatus.COMPLETED), AdminRole.OWNER))
+    }
+
+    private val offline = HttpStatusCode.ServiceUnavailable to """{"error":{"status":"UNAVAILABLE","message":"down"}}"""
+
+    @Test
+    fun closingAndReopeningAfterAFailedSendNeverSendsASecondAnnouncement() = runTest {
+        val store = MatchAnnouncementStore(repository { name, count ->
+            when (name) {
+                "previewMatchAnnouncement" -> ok(previewJson)
+                "saveAnnouncement" -> saved
+                else -> if (count == 1) offline else sentJson(already = true)
+            }
+        }, platform = AdminPlatform.ANDROID)
+
+        store.loadPreview(match)
+        store.send()
+        assertIs<AnnouncementState.Failed>(store.state.value)
+        // The organiser closes the dialog and opens it again later.
+        store.reset()
+        assertEquals("a1", store.pendingDraftId("m1"), "the unconfirmed draft is kept")
+        store.loadPreview(match)
+        store.send()
+
+        assertEquals(1, calls.count { it.first == "saveAnnouncement" }, "no second draft")
+        assertEquals(listOf("a1", "a1"), calls.filter { it.first == "sendAnnouncement" }.map { it.second.getValue("id").jsonPrimitive.content })
+        assertTrue(assertIs<AnnouncementState.Sent>(store.state.value).result.alreadySent)
+        assertNull(store.pendingDraftId("m1"), "a confirmed send releases the draft")
+    }
+
+    @Test
+    fun aChangedCopyUpdatesTheKeptDraftAndAnAlreadySentOneOnlyReturnsItsCounts() = runTest {
+        val changed = previewJson.replace("4:30 PM", "5:00 PM")
+        var previews = 0
+        val store = MatchAnnouncementStore(repository { name, count ->
+            when (name) {
+                "previewMatchAnnouncement" -> { previews++; ok(if (previews == 1) previewJson else changed) }
+                // The first save creates a1; the update finds it already went out.
+                "saveAnnouncement" -> if (count == 1) saved else HttpStatusCode.BadRequest to """{"error":{"status":"FAILED_PRECONDITION","message":"This announcement is sent and can't change.","details":{"reason":"SENT"}}}"""
+                else -> if (count == 1) offline else sentJson(already = true)
+            }
+        }, platform = AdminPlatform.DESKTOP)
+
+        store.loadPreview(match)
+        store.send()
+        store.reset()
+        store.loadPreview(match) // the kickoff moved: the server's copy changed
+        store.send()
+
+        val saves = calls.filter { it.first == "saveAnnouncement" }.map { it.second }
+        assertEquals(2, saves.size)
+        assertEquals("a1", saves[1].getValue("id").jsonPrimitive.content, "the kept draft is updated, not a new one")
+        assertTrue(assertIs<AnnouncementState.Sent>(store.state.value).result.alreadySent)
+    }
+
+    @Test
+    fun aMatchAnnouncedThisSessionSaysSoBeforeAnotherSend() = runTest {
+        val store = MatchAnnouncementStore(repository { name, _ ->
+            when (name) {
+                "previewMatchAnnouncement" -> ok(previewJson)
+                "saveAnnouncement" -> saved
+                else -> sentJson()
+            }
+        }, platform = AdminPlatform.DESKTOP, nowMillis = { 1_000L })
+        store.loadPreview(match)
+        assertNull(assertIs<AnnouncementState.Ready>(store.state.value).announcedAtMillis)
+        store.send()
+        store.reset()
+        store.loadPreview(match)
+        assertEquals(1_000L, assertNotNull(assertIs<AnnouncementState.Ready>(store.state.value).announcedAtMillis))
     }
 }

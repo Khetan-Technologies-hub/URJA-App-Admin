@@ -45,6 +45,7 @@ import com.khetantechnologies.urjaadmin.checkin.CheckInSitesStore
 import com.khetantechnologies.urjaadmin.scorers.ScorersStore
 import com.khetantechnologies.urjaadmin.fixtures.FixtureEditStore
 import com.khetantechnologies.urjaadmin.scoring.ScoringDefinitionsStore
+import com.khetantechnologies.urjaadmin.announcements.MatchAnnouncementStore
 import com.khetantechnologies.urjaadmin.location.CurrentLocationSource
 import com.khetantechnologies.urjaadmin.ui.content.ContentScreen
 import com.khetantechnologies.urjaadmin.ui.auth.AccountMenu
@@ -83,6 +84,7 @@ fun AppShell(
     fixtureEdits: FixtureEditStore? = null,
     checkInSites: CheckInSitesStore? = null,
     definitions: ScoringDefinitionsStore? = null,
+    announcements: MatchAnnouncementStore? = null,
     location: CurrentLocationSource? = null,
 ) {
     val role = session.role
@@ -151,7 +153,7 @@ fun AppShell(
                                     modifier = Modifier.align(Alignment.Center),
                                 )
                                 selected == Section.MATCHES && fixtures != null ->
-                                    MatchesScreen(fixtures, session, desktop, matchUpdates, definitions)
+                                    MatchesScreen(fixtures, session, desktop, matchUpdates, definitions, announcements)
                                 selected == Section.CONTENT ->
                                     ContentScreen(session, desktop, roles, catalog, location, scorers, fixtures, fixtureEdits, checkInSites)
                                 else -> EmptyState(

@@ -28,6 +28,7 @@ import com.khetantechnologies.urjaadmin.announcements.AnnouncementState
 import com.khetantechnologies.urjaadmin.announcements.MatchAnnouncementPreview
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
+import com.khetantechnologies.urjaadmin.matches.IstTime
 import com.khetantechnologies.urjaadmin.model.AdminMatch
 import com.khetantechnologies.urjaadmin.ui.components.ErrorBanner
 import com.khetantechnologies.urjaadmin.ui.components.NoticeBanner
@@ -72,7 +73,11 @@ internal fun AnnouncementDialog(
                         CircularProgressIndicator(color = UrjaTheme.colors.primary)
                         Muted(t(Strings.announce_loading))
                     }
-                    is AnnouncementState.Ready -> PreviewCard(state.preview)
+                    is AnnouncementState.Ready -> {
+                        PreviewCard(state.preview)
+                        // A repeat is allowed, but never by accident: say it was already announced.
+                        state.announcedAtMillis?.let { NoticeBanner(t(Strings.announce_repeat, IstTime.formatTime(it))) }
+                    }
                     is AnnouncementState.Sending -> PreviewCard(state.preview)
                     is AnnouncementState.Sent -> {
                         PreviewCard(state.preview)
