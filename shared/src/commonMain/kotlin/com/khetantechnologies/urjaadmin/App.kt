@@ -37,6 +37,7 @@ fun App(
             announcements = services.announcements,
             platform = platform,
             location = location,
+            leaderboards = services.leaderboards,
         )
     }
 }

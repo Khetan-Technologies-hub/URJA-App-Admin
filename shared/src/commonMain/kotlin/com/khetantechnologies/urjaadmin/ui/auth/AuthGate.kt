@@ -19,6 +19,10 @@ import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.matches.FixturesStore
 import com.khetantechnologies.urjaadmin.matches.MatchRepository
+import com.khetantechnologies.urjaadmin.leaderboard.LeaderboardRepository
+import com.khetantechnologies.urjaadmin.leaderboard.LeaderboardStore
+import com.khetantechnologies.urjaadmin.navigation.Section
+import com.khetantechnologies.urjaadmin.navigation.canAccess
 import com.khetantechnologies.urjaadmin.matches.MatchUpdateRepository
 import com.khetantechnologies.urjaadmin.model.AdminPlatform
 import com.khetantechnologies.urjaadmin.model.AdminRole
@@ -66,6 +70,7 @@ fun AuthGate(
     scoringDefinitions: ScoringDefinitionsRepository? = null,
     location: CurrentLocationSource? = null,
     platform: AdminPlatform = if (desktop) AdminPlatform.DESKTOP else AdminPlatform.ANDROID,
+    leaderboards: LeaderboardRepository? = null,
 ) {
     val state by auth.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -130,6 +135,11 @@ fun AuthGate(
                 fixtureWrites?.takeIf { visibleContentPages(current.session.role).isNotEmpty() }
                     ?.let { FixtureEditStore(it, platform, onChanged = { fixtures?.refresh() }) }
             }
+            // Leaderboards (#10) for the roles that see the section: one store per session, so the
+            // boards survive switching sections.
+            val leaderboardStore = remember {
+                leaderboards?.takeIf { canAccess(current.session.role, Section.LEADERBOARD) }?.let { LeaderboardStore(it) }
+            }
             AppShell(
                 session = current.session,
                 stale = current.stale,
@@ -145,6 +155,7 @@ fun AuthGate(
                 definitions = definitionsStore,
                 announcements = announcementStore,
                 location = location,
+                leaderboards = leaderboardStore,
             )
         }
     }

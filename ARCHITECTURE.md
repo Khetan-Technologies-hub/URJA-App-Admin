@@ -380,6 +380,23 @@ the copy and sends the push.
   **Yes, send it now**, then the server's counts.
 - The store reaches the panel as a parameter: `AuthGate` → `AppShell` → `MatchesScreen` →
   `MatchPanelHost`, like the other stores.
+## Leaderboard (ticket #10)
+
+The Leaderboard section shows `getLeaderboards` (URJA-App#101) as the server returns it.
+- `sharedLogic/leaderboard/Leaderboards.kt` has `parseLeaderboards`, `CallableLeaderboardRepository`
+  (through `callAdmin`) and `LeaderboardStore`.
+  - `parseLeaderboards` reads only `totalPoints`, which is **leaderboard points** (prediction
+    points). A wallet balance is never read, shown or used for ranking. A college id is never
+    shown in place of a college's name.
+  - Athletes with equal points share a rank (1, 1, 3). `Leaderboards.leaders` is everyone at the
+    top rank, so a tie shows **Joint leaders** instead of picking one.
+  - `LeaderboardStore` is built once per session in `AuthGate` for the roles that see the
+    section. It loads when the section first opens, refreshes on demand, and keeps the last
+    boards, marked stale, after a failure. Errors use the load wording (`loadMessageKey`); a
+    server without the callable says leaderboards aren't available yet.
+- `ui/leaderboard/LeaderboardScreen.kt` shows the leader card, then the top 10 athletes and top 10
+  colleges, with **Refresh**. Rows are keyed by position, because tied athletes can share a rank
+  and a name.
 
 ## Required practices
 

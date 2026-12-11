@@ -35,7 +35,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.matches.FixturesStore
+import com.khetantechnologies.urjaadmin.leaderboard.LeaderboardStore
 import com.khetantechnologies.urjaadmin.matches.MatchUpdateRepository
+import com.khetantechnologies.urjaadmin.ui.leaderboard.LeaderboardScreen
 import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.navigation.Section
 import com.khetantechnologies.urjaadmin.navigation.visibleSections
@@ -86,6 +88,8 @@ fun AppShell(
     definitions: ScoringDefinitionsStore? = null,
     announcements: MatchAnnouncementStore? = null,
     location: CurrentLocationSource? = null,
+    /** The Leaderboard section (ticket #10). */
+    leaderboards: LeaderboardStore? = null,
 ) {
     val role = session.role
     val sections = visibleSections(role)
@@ -156,6 +160,8 @@ fun AppShell(
                                     MatchesScreen(fixtures, session, desktop, matchUpdates, definitions, announcements)
                                 selected == Section.CONTENT ->
                                     ContentScreen(session, desktop, roles, catalog, location, scorers, fixtures, fixtureEdits, checkInSites)
+                                selected == Section.LEADERBOARD && leaderboards != null ->
+                                    LeaderboardScreen(leaderboards)
                                 else -> EmptyState(
                                     message = LocalizationRegistry.t(
                                         Strings.section_placeholder,

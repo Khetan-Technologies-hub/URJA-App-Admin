@@ -692,6 +692,20 @@ object EnglishStrings {
         Strings.announce_error_not_available to "Announcements aren't available on the server yet.",
         Strings.announce_error_refused to "The server refused this announcement.",
         Strings.announce_error_unknown to "The server didn't confirm the announcement. Retrying won't send it twice.",
+        Strings.leaderboard_points to "Leaderboard points",
+        Strings.leaderboard_points_note to "Ranked by leaderboard points from graded predictions. Wallet balances aren't shown or used.",
+        Strings.leaderboard_leader to "Current leader",
+        Strings.leaderboard_joint_leaders to "Joint leaders",
+        Strings.leaderboard_no_colleges to "No college has leaderboard points yet.",
+        Strings.leaderboard_no_leader to "No predictions have been graded yet.",
+        Strings.leaderboard_individual to "Top {0} athletes",
+        Strings.leaderboard_colleges to "Top {0} colleges",
+        Strings.leaderboard_row to "#{0} {1}",
+        Strings.leaderboard_row_points to "{0} pts",
+        Strings.leaderboard_college_members to "{0} athletes",
+        Strings.leaderboard_updated to "Server rebuilt the boards at {0}",
+        Strings.leaderboard_refresh to "Refresh",
+        Strings.leaderboard_error_not_available to "Leaderboards aren't available on the server yet.",
     )
 
     fun get(key: String): String = strings[key] ?: key
