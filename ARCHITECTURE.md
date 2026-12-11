@@ -51,7 +51,7 @@ Build each feature from a ticket that cites the relevant section of the specific
 callables and fields are not available until their backend tickets land in the URJA Users repo,
 which owns `functions/` and `firestore.rules`.
 
-Start match and live scores (ticket #7) and the roles and audit-log screen (ticket #18) are built. Finalise, notifications and streaming are not built yet; add them
+Start match and live scores (ticket #7), finalising a result (ticket #8) and the roles and audit-log screen (ticket #18) are built. Notifications and streaming are not built yet; add them
 with their approved feature work. No credentials or privileged tokens belong in the app.
 
 ## Sign-in (ticket #5)
@@ -125,6 +125,28 @@ lives in `sharedLogic/matches`:
 
 `MatchUpdateEmulatorTest` (jvmTest, opt-in) runs start, a refused second start, a score update
 and the server's score limits against the Functions emulator; see its KDoc for the commands.
+
+## Final result (ticket #8)
+
+Finalising a LIVE match goes through `publishMatchUpdate({ matchId, status: "COMPLETED", scoreA,
+scoreB, officialWinner, officialBonusAnswers })`. The server never lets the result change after this.
+
+- `FinalResult.kt` (`sharedLogic/matches`) holds `FinalResultDraft` and `validateFinalResult`, which
+  mirrors the server's own check:
+  - the winner is `teamA` or `teamB`, by full name;
+  - every bonus question has exactly one answer, taken from its options;
+  - the scores follow the live score rule;
+  - the match is LIVE and the role can update matches.
+  `finalDraftFor` starts with the live scores and nothing chosen.
+- `MatchUpdateStore.finaliseMatch` uses that rule before sending anything (`FinalBlocked`). It
+  accepts only the answer `{ matchId, status: "COMPLETED" }`. `withConfirmed` then shows the
+  completed match with its official winner and answers until the fixture list catches up.
+- UI (`ui/matches/FinalResultSection.kt`): a LIVE match's panel has **Finalise result…**, which
+  opens the form. It has radio groups with nothing preselected, and **Review result** stays
+  disabled until the rule passes. The confirmation lists the scores, the winner and every answer,
+  and says the result can't be changed. A completed match shows its result read only, with no
+  edit action.
+- Grading and points run on the server when the match completes (URJA-App#101).
 
 ## Roles and audit log (ticket #18)
 

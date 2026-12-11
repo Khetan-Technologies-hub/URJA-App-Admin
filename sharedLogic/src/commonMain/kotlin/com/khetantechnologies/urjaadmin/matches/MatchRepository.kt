@@ -38,6 +38,19 @@ interface MatchUpdateRepository {
     /** Replaces both scores of a LIVE match. Callers validate with [validateScoreUpdate] first. */
     @Throws(MatchUpdateException::class, CancellationException::class)
     suspend fun publishLiveScore(matchId: String, scoreA: String, scoreB: String)
+
+    /**
+     * `LIVE → COMPLETED` with the final scores, winner and every bonus answer. Callers validate
+     * with [validateFinalResult] first. The server never lets the result change afterwards.
+     */
+    @Throws(MatchUpdateException::class, CancellationException::class)
+    suspend fun publishFinalResult(
+        matchId: String,
+        scoreA: String,
+        scoreB: String,
+        officialWinner: String,
+        officialBonusAnswers: Map<String, String>,
+    )
 }
 
 class CallableMatchRepository(private val callables: FirebaseCallableClient?) : MatchRepository, MatchUpdateRepository {
@@ -73,8 +86,28 @@ class CallableMatchRepository(private val callables: FirebaseCallableClient?) : 
         }, matchId)
     }
 
-    /** Sends one update and accepts it only if the server answers `{ matchId, status: "LIVE" }`. */
-    private suspend fun publishLive(data: JsonObject, matchId: String) {
+    @Throws(MatchUpdateException::class, CancellationException::class)
+    override suspend fun publishFinalResult(
+        matchId: String,
+        scoreA: String,
+        scoreB: String,
+        officialWinner: String,
+        officialBonusAnswers: Map<String, String>,
+    ) {
+        publish(buildJsonObject {
+            put("matchId", matchId)
+            put("status", COMPLETED)
+            put("scoreA", scoreA)
+            put("scoreB", scoreB)
+            put("officialWinner", officialWinner)
+            put("officialBonusAnswers", JsonObject(officialBonusAnswers.mapValues { JsonPrimitive(it.value) }))
+        }, matchId, COMPLETED)
+    }
+
+    private suspend fun publishLive(data: JsonObject, matchId: String) = publish(data, matchId, LIVE)
+
+    /** Sends one update and accepts it only if the server answers `{ matchId, status: [expected] }`. */
+    private suspend fun publish(data: JsonObject, matchId: String, expected: String) {
         val client = callables ?: throw MatchUpdateException(MatchUpdateError.NOT_CONFIGURED)
         val result = try {
             client.call(PUBLISH_FUNCTION, data)
@@ -86,7 +119,7 @@ class CallableMatchRepository(private val callables: FirebaseCallableClient?) : 
         val answer = result as? JsonObject
         val confirmedId = (answer?.get("matchId") as? JsonPrimitive)?.contentOrNull
         val confirmedStatus = (answer?.get("status") as? JsonPrimitive)?.contentOrNull
-        if (confirmedId != matchId || confirmedStatus != LIVE) {
+        if (confirmedId != matchId || confirmedStatus != expected) {
             throw MatchUpdateException(MatchUpdateError.UNKNOWN, "publishMatchUpdate returned an unexpected answer")
         }
     }
@@ -95,5 +128,6 @@ class CallableMatchRepository(private val callables: FirebaseCallableClient?) : 
         const val FUNCTION_NAME = "getAdminMatches"
         const val PUBLISH_FUNCTION = "publishMatchUpdate"
         const val LIVE = "LIVE"
+        const val COMPLETED = "COMPLETED"
     }
 }

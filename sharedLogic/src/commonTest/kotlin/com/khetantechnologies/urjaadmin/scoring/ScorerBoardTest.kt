@@ -28,6 +28,8 @@ class ScorerBoardTest {
         override suspend fun startMatch(matchId: String) {
             starts++
         }
+        override suspend fun publishFinalResult(matchId: String, scoreA: String, scoreB: String, officialWinner: String, officialBonusAnswers: Map<String, String>) =
+            error("not used by this test")
         override suspend fun publishLiveScore(matchId: String, scoreA: String, scoreB: String) {
             gate?.await()
             if (failNext) {

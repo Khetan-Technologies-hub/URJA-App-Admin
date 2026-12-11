@@ -12,8 +12,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
-/** The two match actions of ticket #7. */
-enum class MatchAction { START, SCORE }
+/** The match actions: start and score (#7), finalise (#8). */
+enum class MatchAction { START, SCORE, FINALISE }
 
 /**
  * An update the server confirmed. `publishMatchUpdate` answers only `{ matchId, status }`, so the
@@ -27,6 +27,9 @@ data class ConfirmedUpdate(
     val scoreA: String,
     val scoreB: String,
     val confirmedAtMillis: Long,
+    /** Set by a confirmed [MatchAction.FINALISE]. */
+    val officialWinner: String? = null,
+    val officialBonusAnswers: Map<String, String> = emptyMap(),
 )
 
 /**
@@ -52,6 +55,8 @@ sealed interface MatchUpdateOutcome {
     data class StartBlocked(val reason: StartBlockReason) : MatchUpdateOutcome
     /** Refused by [validateScoreUpdate]; nothing was sent. */
     data class ScoreBlocked(val reasons: List<ScoreBlockReason>) : MatchUpdateOutcome
+    /** Refused by [validateFinalResult]; nothing was sent. */
+    data class FinalBlocked(val reasons: List<FinalBlockReason>) : MatchUpdateOutcome
     data class Failed(val error: MatchUpdateError, val serverMessage: String?) : MatchUpdateOutcome
     /** Another request for this match was still in flight; nothing was sent. */
     data object Ignored : MatchUpdateOutcome
@@ -97,6 +102,23 @@ class MatchUpdateStore @OptIn(ExperimentalTime::class) constructor(
         return send(MatchAction.SCORE) {
             repository.publishLiveScore(match.id, a, b)
             ConfirmedUpdate(match.id, MatchAction.SCORE, MatchStatus.LIVE, a, b, nowMillis())
+        }
+    }
+
+    /**
+     * Publishes the final result of the LIVE [match] (`LIVE → COMPLETED`). It can't be changed
+     * afterwards. Scores are trimmed; nothing is sent unless [validateFinalResult] passes.
+     */
+    @Throws(CancellationException::class)
+    suspend fun finaliseMatch(match: AdminMatch, role: AdminRole?, draft: FinalResultDraft): MatchUpdateOutcome {
+        val blocked = validateFinalResult(match, role, draft)
+        if (blocked.isNotEmpty()) return MatchUpdateOutcome.FinalBlocked(blocked)
+        val a = normaliseScore(draft.scoreA)
+        val b = normaliseScore(draft.scoreB)
+        val winner = draft.winner!!
+        return send(MatchAction.FINALISE) {
+            repository.publishFinalResult(match.id, a, b, winner, draft.answers)
+            ConfirmedUpdate(match.id, MatchAction.FINALISE, MatchStatus.COMPLETED, a, b, nowMillis(), winner, draft.answers)
         }
     }
 
@@ -154,5 +176,11 @@ fun withConfirmed(match: AdminMatch, confirmed: ConfirmedUpdate?, fixturesUpdate
     if (confirmed == null || confirmed.matchId != match.id) return match
     if (fixturesUpdatedMillis != null && fixturesUpdatedMillis > confirmed.confirmedAtMillis) return match
     if (match.status == MatchStatus.COMPLETED) return match
-    return match.copy(status = confirmed.status, scoreA = confirmed.scoreA, scoreB = confirmed.scoreB)
+    val updated = match.copy(status = confirmed.status, scoreA = confirmed.scoreA, scoreB = confirmed.scoreB)
+    if (confirmed.action != MatchAction.FINALISE) return updated
+    return updated.copy(
+        officialWinner = confirmed.officialWinner,
+        officialBonusAnswers = confirmed.officialBonusAnswers,
+        bonusQuestions = updated.bonusQuestions.map { it.copy(officialAnswer = confirmed.officialBonusAnswers[it.id]) },
+    )
 }
