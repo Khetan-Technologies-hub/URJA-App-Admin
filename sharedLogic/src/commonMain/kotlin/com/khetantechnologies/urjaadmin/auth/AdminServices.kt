@@ -12,6 +12,8 @@ import com.khetantechnologies.urjaadmin.scoring.CallableScoringDefinitionsReposi
 import com.khetantechnologies.urjaadmin.scoring.ScoringDefinitionsRepository
 import com.khetantechnologies.urjaadmin.scorers.ScorersRepository
 import com.khetantechnologies.urjaadmin.roles.RolesRepository
+import com.khetantechnologies.urjaadmin.announcements.CallableMatchAnnouncementRepository
+import com.khetantechnologies.urjaadmin.announcements.MatchAnnouncementRepository
 import com.khetantechnologies.urjaadmin.config.FirebaseFunctionsConfig
 import com.khetantechnologies.urjaadmin.data.FirebaseCallableClient
 import com.khetantechnologies.urjaadmin.matches.CallableMatchRepository
@@ -78,4 +80,7 @@ class AdminServices(
 
     /** Score buttons for the sports the caller may score (ticket #21, `getScoringDefinitions`). */
     val scoringDefinitions: ScoringDefinitionsRepository = CallableScoringDefinitionsRepository(callables)
+
+    /** Server-built match announcements (ticket #9). */
+    val announcements: MatchAnnouncementRepository = CallableMatchAnnouncementRepository(callables)
 }

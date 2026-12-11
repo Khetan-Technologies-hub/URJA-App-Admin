@@ -34,6 +34,7 @@ fun App(
             checkInSites = services.checkInSites,
             fixtureWrites = services.fixtureWrites,
             scoringDefinitions = services.scoringDefinitions,
+            announcements = services.announcements,
             platform = platform,
             location = location,
         )

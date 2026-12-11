@@ -61,6 +61,7 @@ import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.matches.FixtureDay
 import com.khetantechnologies.urjaadmin.matches.FixtureQuery
 import com.khetantechnologies.urjaadmin.matches.FixturesState
+import com.khetantechnologies.urjaadmin.announcements.MatchAnnouncementStore
 import com.khetantechnologies.urjaadmin.matches.FixturesStore
 import com.khetantechnologies.urjaadmin.matches.IstTime
 import com.khetantechnologies.urjaadmin.matches.MatchLoadError
@@ -104,6 +105,8 @@ fun MatchesScreen(
     updates: MatchUpdateRepository? = null,
     /** Score buttons per sport (#21); with them, a match of a set-up sport opens the scoreboard. */
     definitions: ScoringDefinitionsStore? = null,
+    /** Match announcements (#9); `null` hides the action. */
+    announcements: MatchAnnouncementStore? = null,
 ) {
     val state by store.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -212,6 +215,7 @@ fun MatchesScreen(
                 fixturesUpdatedMillis = state.lastUpdatedMillis,
                 onClose = { selectedId = null },
                 scope = scope,
+                announcements = announcements,
                 modifier = Modifier.width(UrjaTheme.sizes.matchPanelWidth).fillMaxHeight().background(UrjaTheme.colors.surface),
             )
         }
@@ -221,7 +225,7 @@ fun MatchesScreen(
     } else if (!wide && selected != null && updates != null && definitionsPending) {
         ButtonsUnavailableSheet(selected, definitionsState, onRetry = retryDefinitions, onClose = { selectedId = null })
     } else if (!wide && selected != null && updateStore != null) {
-        MatchSheet(selected, session, updateStore, state.lastUpdatedMillis, scope, onClose = { selectedId = null })
+        MatchSheet(selected, session, updateStore, state.lastUpdatedMillis, scope, announcements, onClose = { selectedId = null })
     }
 }
 
