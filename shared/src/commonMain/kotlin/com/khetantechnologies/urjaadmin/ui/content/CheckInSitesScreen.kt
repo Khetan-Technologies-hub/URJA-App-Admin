@@ -113,7 +113,7 @@ fun CheckInSitesScreen(store: CheckInSitesStore, catalog: CatalogStore, session:
                     when {
                         (!state.loaded && state.loading) || (!catalogState.loaded && catalogState.loading) -> LoadingState(Modifier.fillMaxWidth())
                         error != null -> ErrorBanner(
-                            t(Strings.checkin_load_error) + "\n" + t(error.messageKey),
+                            t(Strings.checkin_load_error) + "\n" + t(error.loadMessageKey),
                             onRetry = {
                                 scope.launch { store.refresh() }
                                 scope.launch { catalog.refresh() }

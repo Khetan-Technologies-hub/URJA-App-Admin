@@ -639,10 +639,10 @@ private fun LoadStatus(
 ) {
     when {
         !loaded && loading -> LoadingState(Modifier.fillMaxWidth().padding(UrjaTheme.spacing.xl))
-        !loaded && error != null -> ErrorBanner(LocalizationRegistry.t(error.messageKey), onRetry = onRetry)
+        !loaded && error != null -> ErrorBanner(LocalizationRegistry.t(error.loadMessageKey), onRetry = onRetry)
         stale && updatedMillis != null && error != null -> Column(verticalArrangement = Arrangement.spacedBy(UrjaTheme.spacing.sm)) {
             StaleBanner(IstTime.formatTime(updatedMillis), onRetry = if (loading) null else onRetry)
-            if (error != AdminCallError.OFFLINE) ErrorBanner(LocalizationRegistry.t(error.messageKey))
+            if (error != AdminCallError.OFFLINE) ErrorBanner(LocalizationRegistry.t(error.loadMessageKey))
         }
         loaded && empty -> EmptyState(message = emptyMessage)
         else -> Unit

@@ -12,22 +12,29 @@ import kotlinx.serialization.json.contentOrNull
  * feature that calls the URJA Functions. Reasons with [showsServerMessage] are shown with the
  * server's own text, which names the field or state that was refused.
  */
-enum class AdminCallError(val messageKey: String, val showsServerMessage: Boolean = false) {
+/**
+ * Why an admin call failed. [messageKey] is worded for a change (a save may or may not have gone
+ * through); [loadMessageKey] is worded for a load, where nothing was being changed.
+ */
+enum class AdminCallError(val messageKey: String, val showsServerMessage: Boolean = false, loadMessageKey: String? = null) {
     NOT_SIGNED_IN(Strings.call_error_not_signed_in),
     NO_PERMISSION(Strings.call_error_no_permission),
     /** The request may not have reached the server. Nothing is assumed to have changed. */
-    OFFLINE(Strings.call_error_offline),
+    OFFLINE(Strings.call_error_offline, loadMessageKey = Strings.call_error_offline_load),
     /** `invalid-argument`: the server refused a field. */
     INVALID_INPUT(Strings.call_error_invalid_input, showsServerMessage = true),
     /** `failed-precondition`: the change isn't allowed in the current state. */
-    NOT_ALLOWED_NOW(Strings.call_error_not_allowed_now, showsServerMessage = true),
+    NOT_ALLOWED_NOW(Strings.call_error_not_allowed_now, showsServerMessage = true, loadMessageKey = Strings.call_error_not_allowed_now_load),
     /** `not-found`: the account or document doesn't exist. */
     NOT_FOUND(Strings.call_error_not_found, showsServerMessage = true),
     /** `data-loss`, or an answer this app can't read. */
     DATA_PROBLEM(Strings.call_error_data_problem),
-    NOT_CONFIGURED(Strings.call_error_not_configured),
-    UNKNOWN(Strings.call_error_unknown),
+    NOT_CONFIGURED(Strings.call_error_not_configured, loadMessageKey = Strings.call_error_not_configured_load),
+    UNKNOWN(Strings.call_error_unknown, loadMessageKey = Strings.call_error_unknown_load),
     ;
+
+    /** The message for a failed load (a list or page that couldn't be fetched). */
+    val loadMessageKey: String = loadMessageKey ?: messageKey
 
     companion object {
         fun from(exception: FirebaseCallableException): AdminCallError = when (exception.status) {

@@ -194,10 +194,10 @@ private fun RecordList(
             val error = state.loadError
             when {
                 !state.loaded && state.loading -> LoadingState(Modifier.fillMaxWidth().padding(spacing.xl))
-                !state.loaded && error != null -> ErrorBanner(LocalizationRegistry.t(error.messageKey), onRetry = onRefresh)
+                !state.loaded && error != null -> ErrorBanner(LocalizationRegistry.t(error.loadMessageKey), onRetry = onRefresh)
                 state.stale && error != null -> {
                     StaleBanner(IstTime.formatTime(state.updatedMillis ?: 0), onRetry = if (state.loading) null else onRefresh)
-                    if (error != AdminCallError.OFFLINE) ErrorBanner(LocalizationRegistry.t(error.messageKey))
+                    if (error != AdminCallError.OFFLINE) ErrorBanner(LocalizationRegistry.t(error.loadMessageKey))
                 }
             }
             if (kind.isContent && state.contentLoadError != null) ErrorBanner(LocalizationRegistry.t(Strings.content_unavailable), onRetry = onRefresh)

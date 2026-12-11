@@ -105,7 +105,7 @@ private fun SportList(state: CatalogState, onOpen: (String) -> Unit) {
     val error = state.loadError
     when {
         !state.loaded && state.loading -> return LoadingState(Modifier.fillMaxSize())
-        !state.loaded && error != null -> return ErrorBanner(LocalizationRegistry.t(error.messageKey), Modifier.padding(spacing.lg))
+        !state.loaded && error != null -> return ErrorBanner(LocalizationRegistry.t(error.loadMessageKey), Modifier.padding(spacing.lg))
         state.loaded && state.of(CatalogKind.SPORTS).isEmpty() -> return EmptyState(LocalizationRegistry.t(Strings.catalog_empty), Modifier.fillMaxSize())
     }
     LazyColumn(
