@@ -221,33 +221,29 @@ text. Everything except the screen lives in `sharedLogic/scoring`:
 changes. A `SPORT_LIVE` refusal is shown with its own message. `AdminCallException.serverReason`
 now carries the server's `details.reason`.
 
-## Scorers per sport (ticket #20)
+## Sports coordinators (tickets #20, #40)
 
-Scorers are assigned per sport, not per match (URJA-App#114).
+The owner makes **sports coordinators** per sport (URJA-App#156); coordinators pick each match's
+organisers. The `scorer` role (wire value unchanged) shows as **Match organiser**, and the all-sports
+`organiser` role is retired from the Roles page (accounts that still carry it keep working).
 
-**Naming:** the app shows the `scorer` role as **Sport organiser**, and Content → Scorers as
-"Sport organisers" (Manager decision, 10 Dec 2026: the owner creates a sport, then assigns that
-sport's organiser emails, and only they use the app). Only the visible text changed: the role's
-wire value, claim and code names stay `scorer`, as the backend uses them. The separate
-all-sports `organiser` role is unchanged and shows as "Organiser".
-
-- **The token:** `AdminClaims.sportIds` reads the `sportIds` claim, and `UserSession.assignedSportIds`
-  carries it.
-- **What a scorer sees:** `sportsScorableBy(session)` (in `matches/FixtureFilter.kt`) returns `null`
-  (all sports) for owners and organisers, the assigned sports for a scorer, and none for anyone
-  else. `visibleTo(matches, session)` filters only scorers: they see their sports' fixtures, and
-  never one without `sportId` (the server refuses it, `NO_SPORT`); every other role sees all.
-  `AdminMatch.sportId` replaces `scorerUids`. Fixtures load from `getAdminMatches` (URJA-App#97),
-  which returns `sportId`, drafts and `published`; drafts are labelled in the list.
-- **Pending scorers:** a token without a role makes `AuthRepository` call `getMyAdminProfile`
-  (`PendingAccessCheck`), which applies a pending assignment; it then refreshes the token, so a
-  scorer assigned before their first sign-in gets in straight away.
-- **Refusals:** `MatchUpdateError.SPORT_NOT_ASSIGNED` and `NO_SPORT` map the server's
-  `details.reason` to their own messages.
-- **Content → Scorers:** lists each sport's scorer emails, including pending ones.
-  - Owners add and remove emails through `assignSportScorer`; organisers see the list read-only.
-  - `sharedLogic/scorers` holds `ScorersRepository` (with `listScorers`), `validateAssignment`,
-    `scorersOf` and `ScorersStore`: one change at a time, confirmed by the server, then a reload.
+- **Role and token:** `AdminRole.COORDINATOR("coordinator")`, "Sports coordinator". `AdminClaims.sportIds`
+  reaches `UserSession.assignedSportIds`.
+- **Visibility (`navigation/Section.kt`):** a coordinator sees Matches and Content, and in Content only
+  Fixtures, Events and Teams (`listCatalog` accepts coordinators; the server answers
+  `SPORT_NOT_COORDINATED` for other sports). `ContentPage.COORDINATORS` and `ROLES` are owner only.
+- **What a coordinator sees in Matches:** like a match organiser, `visibleTo` and `sportsScorableBy`
+  limit them to their assigned sports.
+- **Pending first sign-in:** a token without a role makes `AuthRepository` call `getMyAdminProfile`
+  (`PendingAccessCheck`), which applies a pending assignment and refreshes the token.
+- **Refusals:** `MatchUpdateError.SPORT_NOT_ASSIGNED` and `NO_SPORT` map the server's `details.reason`.
+- **Content -> Sports coordinators** (`ui/content/CoordinatorsScreen.kt`, owner only): each sport with
+  its coordinators, assign by email, remove behind a confirmation.
+  - `sharedLogic/coordinators` holds `CoordinatorsRepository` (`listCoordinators`,
+    `assignSportCoordinator({sportId, email, assign, platform})` -> `{uid, email, role, sportIds,
+    pending, changed}`), `validateAssignment`, `coordinatorsOf`, `matchesSearch` and
+    `CoordinatorsStore`: one change at a time, confirmed by the server, then a reload.
+- **Roles page:** offers `grantableRoles` (Owner, Desk, Viewer), what `setAdminRole` grants.
 
 ## Scorer portal (ticket #21)
 
@@ -328,7 +324,7 @@ edits upcoming fixtures, and imports CSV.
   they survive rotation and process death.
 - **Server refusals:** `VENUE_CLASH`, `TEAM_CLASH`, `NOT_UPCOMING` and `HAS_PREDICTIONS` have their
   own messages.
-- Scorers are per sport (#20), so fixtures have no scorer field.
+- Coordinators are per sport (#40) and organisers per match, so fixtures have no scorer field.
 
 ## Check-in sites (ticket #13)
 
