@@ -591,6 +591,7 @@ object EnglishStrings {
         Strings.fixture_server_venue_clash to "The venue is already booked at that time.",
         Strings.fixture_server_team_clash to "One of the teams is already playing at that time.",
         Strings.fixture_server_not_upcoming to "This fixture has started, so it can't be edited.",
+        Strings.error_sport_not_coordinated to "You don't coordinate this sport, so you can't change it. Ask an owner to assign you.",
         Strings.fixture_server_has_predictions to "Fans have already predicted this match, so its teams and questions can't change.",
         Strings.import_title to "Import fixtures from CSV",
         Strings.import_hint to "Paste CSV with a header row. Required: id, eventId, teamAId, teamBId, venueId, dayNumber, date, time, stage. Optional: durationMinutes, isStreamed, streamChannel, published. Dates and times are IST. Bonus questions are added in the form.",

@@ -95,7 +95,7 @@ fun ContentScreen(
                 open == ContentPage.ROLES && roles != null -> RolesScreen(roles, session, desktop)
                 open == ContentPage.SCORING && catalog != null -> ScoringScreen(catalog)
                 open == ContentPage.FIXTURES && catalog != null && fixtures != null && fixtureEdits != null ->
-                    FixturesAdminScreen(fixtures, catalog, fixtureEdits, desktop)
+                    FixturesAdminScreen(fixtures, catalog, fixtureEdits, desktop, session)
                 open == ContentPage.COORDINATORS && catalog != null && coordinators != null -> {
                     // Owners have the admin list (#18), which names who assigned each scorer.
                     val admins = roles?.state?.collectAsState()?.value?.users.orEmpty()
@@ -108,7 +108,7 @@ fun ContentScreen(
                 }
                 open == ContentPage.CHECK_IN_SITES && catalog != null && checkInSites != null ->
                     CheckInSitesScreen(checkInSites, catalog, session, location)
-                kind != null && catalog != null -> CatalogScreen(kind, catalog, desktop, location, session.userId, openRecordId = openRecord)
+                kind != null && catalog != null -> CatalogScreen(kind, catalog, desktop, location, session.userId, session, openRecordId = openRecord)
                 else -> EmptyState(message = LocalizationRegistry.t(Strings.section_placeholder, LocalizationRegistry.t(open.titleKey)))
             }
         }

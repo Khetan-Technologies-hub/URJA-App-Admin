@@ -606,6 +606,7 @@ object Strings {
     const val fixture_server_team_clash = "fixture_server_team_clash"
     const val fixture_server_not_upcoming = "fixture_server_not_upcoming"
     const val fixture_server_has_predictions = "fixture_server_has_predictions"
+    const val error_sport_not_coordinated = "error_sport_not_coordinated"
     const val import_title = "import_title"
     const val import_hint = "import_hint"
     const val import_csv_label = "import_csv_label"

@@ -1,5 +1,8 @@
 package com.khetantechnologies.urjaadmin.matches
 
+import com.khetantechnologies.urjaadmin.catalog.CatalogKind
+import com.khetantechnologies.urjaadmin.catalog.CatalogRecord
+import com.khetantechnologies.urjaadmin.catalog.CatalogState
 import com.khetantechnologies.urjaadmin.model.AdminMatch
 import com.khetantechnologies.urjaadmin.model.AdminRole
 import com.khetantechnologies.urjaadmin.model.MatchStatus
@@ -7,6 +10,8 @@ import com.khetantechnologies.urjaadmin.model.UserSession
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 class FixtureFilterTest {
     private fun match(
@@ -140,5 +145,41 @@ class FixtureFilterTest {
     fun kickoffLabelIsAlwaysIst() {
         assertEquals("10:00 AM IST", kickoffTimeLabel(match("a", kickoff = 1_739_507_400_000)))
         assertEquals("04:30 PM IST", kickoffTimeLabel(match("a", time = "04:30 PM IST")))
+    }
+
+    private fun record(id: String, vararg fields: Pair<String, String>) =
+        CatalogRecord(id, JsonObject(fields.associate { it.first to JsonPrimitive(it.second) }))
+
+    private val catalog = CatalogState(
+        records = mapOf(
+            CatalogKind.SPORTS to listOf(record("cricket"), record("chess")),
+            CatalogKind.EVENTS to listOf(record("e-cricket", "sportId" to "cricket"), record("e-chess", "sportId" to "chess")),
+            CatalogKind.TEAMS to listOf(record("t-cricket", "eventId" to "e-cricket"), record("t-chess", "eventId" to "e-chess")),
+            CatalogKind.VENUES to listOf(record("main")),
+        ),
+    )
+
+    private fun ids(state: CatalogState, kind: CatalogKind) = state.of(kind).map { it.id }
+
+    @Test
+    fun ownerAndOrganiserSeeTheWholeCatalogue() {
+        listOf(AdminRole.OWNER, AdminRole.ORGANISER).forEach { role ->
+            assertEquals(catalog, catalog.visibleTo(UserSession(role = role)))
+        }
+    }
+
+    @Test
+    fun coordinatorSeesOnlyEventsAndTeamsOfTheirSports() {
+        val seen = catalog.visibleTo(UserSession(role = AdminRole.COORDINATOR, assignedSportIds = listOf("chess")))
+        assertEquals(listOf("chess"), ids(seen, CatalogKind.SPORTS))
+        assertEquals(listOf("e-chess"), ids(seen, CatalogKind.EVENTS))
+        assertEquals(listOf("t-chess"), ids(seen, CatalogKind.TEAMS))
+        assertEquals(listOf("main"), ids(seen, CatalogKind.VENUES))
+    }
+
+    @Test
+    fun coordinatorWithNoSportsSeesNoSportEventsOrTeams() {
+        val seen = catalog.visibleTo(UserSession(role = AdminRole.COORDINATOR))
+        listOf(CatalogKind.SPORTS, CatalogKind.EVENTS, CatalogKind.TEAMS).forEach { assertEquals(emptyList(), ids(seen, it)) }
     }
 }

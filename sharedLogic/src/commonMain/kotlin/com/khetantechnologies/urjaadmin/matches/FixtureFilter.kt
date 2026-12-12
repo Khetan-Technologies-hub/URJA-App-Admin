@@ -1,5 +1,7 @@
 package com.khetantechnologies.urjaadmin.matches
 
+import com.khetantechnologies.urjaadmin.catalog.CatalogKind
+import com.khetantechnologies.urjaadmin.catalog.CatalogState
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.model.AdminMatch
@@ -30,6 +32,25 @@ fun visibleTo(matches: List<AdminMatch>, session: UserSession): List<AdminMatch>
     if (session.role != AdminRole.SCORER && session.role != AdminRole.COORDINATOR) return matches
     val sports = sportsScorableBy(session).orEmpty()
     return matches.filter { match -> match.sportId != null && match.sportId in sports }
+}
+
+/**
+ * The catalogue as [session] may see it (#40). `listCatalog` returns every sport to a coordinator,
+ * so the app narrows sports, events and teams (by their event's sport) to the assigned sports;
+ * venues and colleges stay. Every other role sees it unchanged. The server still checks writes.
+ */
+fun CatalogState.visibleTo(session: UserSession): CatalogState {
+    if (session.role != AdminRole.COORDINATOR) return this
+    val sports = session.assignedSportIds.toSet()
+    val events = of(CatalogKind.EVENTS).filter { it.text("sportId") in sports }
+    val eventIds = events.map { it.id }.toSet()
+    return copy(
+        records = records + mapOf(
+            CatalogKind.SPORTS to of(CatalogKind.SPORTS).filter { it.id in sports },
+            CatalogKind.EVENTS to events,
+            CatalogKind.TEAMS to of(CatalogKind.TEAMS).filter { it.text("eventId") in eventIds },
+        ),
+    )
 }
 
 /**

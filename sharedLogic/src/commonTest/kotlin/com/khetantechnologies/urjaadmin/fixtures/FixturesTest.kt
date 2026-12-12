@@ -5,6 +5,7 @@ import com.khetantechnologies.urjaadmin.catalog.CatalogRecord
 import com.khetantechnologies.urjaadmin.catalog.CatalogState
 import com.khetantechnologies.urjaadmin.data.AdminCallError
 import com.khetantechnologies.urjaadmin.data.AdminCallException
+import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.model.AdminMatch
 import com.khetantechnologies.urjaadmin.model.AdminPlatform
 import com.khetantechnologies.urjaadmin.model.MatchStatus
@@ -48,6 +49,13 @@ class FixturesTest {
 
     private fun reasons(draft: FixtureDraft, isNew: Boolean = true, existing: Set<String> = emptySet()) =
         FixtureRules.validate(draft, catalog, existing, isNew).associate { it.field to it.reason }
+
+    @Test
+    fun sportNotCoordinatedHasItsOwnMessage() {
+        val reason = FixtureBlockReason.fromServer("SPORT_NOT_COORDINATED")
+        assertEquals(FixtureBlockReason.SPORT_NOT_COORDINATED, reason)
+        assertTrue(LocalizationRegistry.t(reason!!.messageKey).contains("coordinate"))
+    }
 
     @Test
     fun aCompleteFixtureIsValidAndKickoffIsSentInIst() {
