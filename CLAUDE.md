@@ -34,3 +34,16 @@ Independent pieces go to separate subagents in parallel; dependent pieces run in
 - `opus` — only for architecture decisions, hard multi-module debugging, or after a `sonnet` attempt failed. Say why in the brief.
 
 If a cheaper model's result is wrong or incomplete, re-run that task one tier up rather than patching it in the main conversation.
+
+### Ticket pipeline — every GitHub ticket
+Builder, Reviewer and Tester are three separate agents. The main agent verifies every claim against the real diff or output.
+1. **Explore & plan** — `Explore` maps the code; `Plan` lists affected files, dependencies, risks and steps.
+2. **Build** — the Builder implements the whole ticket, runs build, lint and tests, commits to a `<backlog-id>-<short-name>` branch, pushes, and opens a PR into `main` linked to the ticket.
+3. **Review** — a different `Code Reviewer` inspects the actual PR (architecture, security, performance, quality, edge cases, missing requirements). It never edits code. Findings go back to the Builder, who fixes them on the same PR; review repeats until approved.
+4. **Test** — after approval, an independent `Test Automation Engineer` runs tests, build and lint, checks each acceptance criterion, edge cases and regressions, and reports bugs with repro steps. It never fixes them. Bugs go to the Builder → Reviewer re-checks → Tester re-tests, until clean.
+5. **Done** only when the PR is open, review passed with all findings resolved, builds and tests pass, independent testing passed, and no blocking bug remains.
+
+Never push to `main` and never merge without the user's explicit permission. If subagents are unavailable, say so instead of doing the work in the main conversation.
+
+**Report before starting:** task breakdown, agents, models.
+**Report when done:** ticket #, Builder, Reviewer, Tester, branch, PR URL, files changed, review results, test results, remaining issues, final status.
