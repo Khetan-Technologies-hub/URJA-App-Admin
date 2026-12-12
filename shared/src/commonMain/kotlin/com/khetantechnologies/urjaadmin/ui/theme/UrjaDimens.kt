@@ -31,6 +31,9 @@ data class UrjaSizes(
     val spinnerInline: Dp = 18.dp,
     val spinnerStroke: Dp = 2.dp,
     val border: Dp = 1.dp,
+    /** Dash and gap of a dashed outline, e.g. a pending avatar. */
+    val dashOn: Dp = 6.dp,
+    val dashOff: Dp = 4.dp,
     /** Filter chip height; the touch target is still 48 dp. */
     val chip: Dp = 40.dp,
     val statusChip: Dp = 28.dp,

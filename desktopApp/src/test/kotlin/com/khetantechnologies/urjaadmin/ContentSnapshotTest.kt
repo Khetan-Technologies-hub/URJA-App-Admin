@@ -106,7 +106,7 @@ class ContentSnapshotTest {
         override suspend fun listAdminUsers() = listOf(
             AdminUser("u-owner", "asha.rao.owner@example.test", AdminRole.OWNER, true),
             AdminUser("u-org", "a.very.long.organiser.email.address@college.example.test", AdminRole.ORGANISER, true),
-            AdminUser("u-sc", "coordinator@example.test", AdminRole.SCORER, true),
+            AdminUser("u-sc", "match.organiser@example.test", AdminRole.SCORER, true),
         )
         override suspend fun setAdminRole(email: String, role: AdminRole?, platform: AdminPlatform, reason: String?) = RoleChangeResult("u", role, false)
         override suspend fun getAuditLog(pageSize: Int, pageToken: String?) = AuditPage(

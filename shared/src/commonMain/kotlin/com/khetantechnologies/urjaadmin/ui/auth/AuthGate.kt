@@ -111,7 +111,7 @@ fun AuthGate(
             val rolesStore = remember {
                 roles?.takeIf { current.session.role == AdminRole.OWNER }?.let { RolesStore(it, platform) }
             }
-            // The catalogue for owners and organisers (#12).
+            // Sports coordinators are assigned by owners only (#40).
             val coordinatorsStore = remember {
                 coordinators?.takeIf { current.session.role == AdminRole.OWNER }?.let { CoordinatorsStore(it, platform) }
             }
@@ -127,6 +127,7 @@ fun AuthGate(
             val definitionsStore = remember {
                 scoringDefinitions?.takeIf { current.session.role.canUpdateMatches() }?.let(::ScoringDefinitionsStore)
             }
+            // The catalogue for owners, organisers and coordinators (#12, #40).
             val catalogStore = remember {
                 catalog?.takeIf { visibleContentPages(current.session.role).isNotEmpty() }?.let { CatalogStore(it, platform) }
             }

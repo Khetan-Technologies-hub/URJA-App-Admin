@@ -251,7 +251,7 @@ When a match's sport has score buttons, opening the match shows the scoreboard (
 a side pane or a bottom sheet) instead of #7's free-text score form.
 
 - **Definitions:** `ScoringDefinitionsStore` loads them through `getScoringDefinitions`
-  (URJA-App#141), which returns a sport organiser's own sports or every sport for owners and
+  (URJA-App#141), which returns a match organiser's or sports coordinator's own sports, or every sport for owners and
   organisers. A loaded set is kept for the session; a failed load is retried whenever a match is
   opened. While loading or failed, the match shows `ButtonsUnavailable` (with Retry), never #7's
   free-text form, so a network drop can't quietly swap the scorer's buttons for a text box.

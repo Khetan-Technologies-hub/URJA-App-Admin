@@ -297,12 +297,13 @@ private fun CoordinatorRow(
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
         val avatar = Modifier.size(UrjaTheme.sizes.chip).clearAndSetSemantics {}
-        val dash = PathEffect.dashPathEffect(floatArrayOf(6f, 4f))
         val stroke = UrjaTheme.sizes.border
+        val dashOn = UrjaTheme.sizes.dashOn
+        val dashOff = UrjaTheme.sizes.dashOff
         val line = colors.warningBorder
         Box(
             if (coordinator.pending) avatar.drawBehind {
-                drawCircle(color = line, style = Stroke(width = stroke.toPx(), pathEffect = dash))
+                drawCircle(color = line, style = Stroke(width = stroke.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashOn.toPx(), dashOff.toPx()))))
             } else avatar.background(colors.primaryContainer, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
