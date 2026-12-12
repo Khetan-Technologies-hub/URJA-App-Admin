@@ -340,8 +340,6 @@ object EnglishStrings {
         Strings.scoring_not_set_up to "Not set up",
         Strings.scoring_buttons_count to "{0} buttons",
         Strings.scoring_edit_title to "Scoring: {0}",
-        Strings.scoring_presets to "Start from a preset",
-        Strings.scoring_preset_hint to "Replaces the definition below with a copy you can edit. Nothing is saved until you tap Save.",
         Strings.scoring_counters to "Counters",
         Strings.scoring_counters_hint to "Numbers kept for each team. Exactly one is the main score.",
         Strings.scoring_counter_key to "Key",
@@ -395,8 +393,7 @@ object EnglishStrings {
         Strings.scoring_part_effects to "effects",
         Strings.scoring_part_display to "display",
         Strings.scoring_part_template to "the score text",
-        Strings.scoring_start_preset to "Not saved yet. This is the {0} preset to start from; check it, then tap Save.",
-        Strings.scoring_start_blank to "Not set up yet. Pick a preset above or add score buttons. Nothing is saved until you tap Save.",
+        Strings.scoring_start_blank to "Not set up yet. Add score buttons. Nothing is saved until you tap Save.",
 
         Strings.match_error_sport_not_assigned to "You aren't assigned to score this sport. Ask an owner to add it to your sports.",
         Strings.match_error_no_sport to "This match has no sport set, so match organisers and coordinators can't update it. Ask an owner to set its sport.",

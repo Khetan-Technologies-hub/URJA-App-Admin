@@ -9,6 +9,7 @@ import com.khetantechnologies.urjaadmin.model.MatchStatus
 import com.khetantechnologies.urjaadmin.model.UserSession
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -181,5 +182,27 @@ class FixtureFilterTest {
     fun coordinatorWithNoSportsSeesNoSportEventsOrTeams() {
         val seen = catalog.visibleTo(UserSession(role = AdminRole.COORDINATOR))
         listOf(CatalogKind.SPORTS, CatalogKind.EVENTS, CatalogKind.TEAMS).forEach { assertEquals(emptyList(), ids(seen, it)) }
+    }
+
+    private fun mayEdit(session: UserSession, kind: CatalogKind, id: String) = catalog.mayEdit(session, kind, id)
+
+    @Test
+    fun ownerMayEditAnyRecord() {
+        val owner = UserSession(role = AdminRole.OWNER)
+        assertTrue(mayEdit(owner, CatalogKind.SPORTS, "cricket"))
+        assertTrue(mayEdit(owner, CatalogKind.EVENTS, "e-chess"))
+        assertTrue(mayEdit(owner, CatalogKind.VENUES, "main"))
+    }
+
+    @Test
+    fun coordinatorMayEditOnlyEventsAndTeamsOfTheirSports() {
+        val chess = UserSession(role = AdminRole.COORDINATOR, assignedSportIds = listOf("chess"))
+        assertTrue(mayEdit(chess, CatalogKind.EVENTS, "e-chess"))
+        assertTrue(mayEdit(chess, CatalogKind.TEAMS, "t-chess"))
+        assertFalse(mayEdit(chess, CatalogKind.EVENTS, "e-cricket"))
+        assertFalse(mayEdit(chess, CatalogKind.TEAMS, "t-cricket"))
+        assertFalse(mayEdit(chess, CatalogKind.EVENTS, "unknown"))
+        listOf(CatalogKind.SPORTS to "chess", CatalogKind.VENUES to "main", CatalogKind.COLLEGES to "x")
+            .forEach { (kind, id) -> assertFalse(mayEdit(chess, kind, id)) }
     }
 }

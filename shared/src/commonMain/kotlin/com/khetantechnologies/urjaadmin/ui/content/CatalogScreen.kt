@@ -70,6 +70,7 @@ import com.khetantechnologies.urjaadmin.location.CurrentLocationSource
 import com.khetantechnologies.urjaadmin.location.PointFromLocation
 import com.khetantechnologies.urjaadmin.location.pointForForm
 import com.khetantechnologies.urjaadmin.matches.IstTime
+import com.khetantechnologies.urjaadmin.matches.mayEdit
 import com.khetantechnologies.urjaadmin.matches.visibleTo
 import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.ui.components.EmptyState
@@ -110,6 +111,8 @@ fun CatalogScreen(
     val scope = rememberCoroutineScope()
     // `null` = list only; "" = a new record; otherwise the ID being edited.
     var editing by rememberSaveable(kind, openRecordId) { mutableStateOf(openRecordId) }
+    // A coordinator is never shown a record outside their sports (#43); re-checked once the catalogue loads.
+    val shownEditing = editing?.takeIf { it.isEmpty() || session == null || !loaded.loaded || loaded.mayEdit(session, kind, it) }
     var search by rememberSaveable(kind) { mutableStateOf("") }
 
     LaunchedEffect(store) { if (!store.state.value.loaded) store.refresh() }
@@ -125,7 +128,7 @@ fun CatalogScreen(
             state = state,
             search = search,
             onSearch = { search = it },
-            selectedId = editing,
+            selectedId = shownEditing,
             onOpen = openEditor,
             onNew = { openEditor("") },
             onRefresh = { scope.launch { store.refresh() } },
@@ -148,7 +151,7 @@ fun CatalogScreen(
             )
         }
     }
-    val current = editing
+    val current = shownEditing
     when {
         current == null -> list(Modifier.fillMaxSize())
         wide -> Row(Modifier.fillMaxSize()) {

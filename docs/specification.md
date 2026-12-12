@@ -720,7 +720,7 @@ Write-once by Functions, in the same transaction as the change. `owner` reads it
 2. **Score updates** → `publishMatchUpdate({ matchId, status: "LIVE", scoreA, scoreB })`. Both scores are required every time (strings ≤ 32).
    - 🆕 Clock text and a `notify` flag go in the same call.
    - ⚠️ Today every change pushes to everyone, so batch updates until throttling ships.
-3. The scorer screen uses large tap targets, + / − per side, and sport presets (cricket runs/wickets/overs, kabaddi points, goals). The API stays the same.
+3. The scorer screen uses large tap targets, + / − per side, and sport scoring buttons set by the owner. The API stays the same.
 
 ### 6.4 Finalise a result
 

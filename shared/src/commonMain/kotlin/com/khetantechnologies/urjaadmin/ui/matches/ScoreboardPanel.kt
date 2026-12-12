@@ -340,7 +340,7 @@ private fun Confirmed(state: ScorerBoardState) {
     )
 }
 
-/** Presentation only: the cricket preset's wicket button gets the red "out" style and a full-width row. */
+/** Presentation only: a button with id `wicket` gets the red "out" style and a full-width row. */
 private const val OUT_BUTTON_ID = "wicket"
 
 private enum class PadStyle { NORMAL, HOT, OUT }

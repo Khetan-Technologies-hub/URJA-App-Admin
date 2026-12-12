@@ -256,6 +256,23 @@ class CatalogTest {
     }
 
     @Test
+    fun aCoordinatorRefusalForAnotherSportKeepsItsReason() = runTest {
+        val repo = repository(
+            mapOf(
+                "listCatalog" to listOf(listing),
+                "upsertSport" to listOf(
+                    HttpStatusCode.Forbidden to """{"error":{"status":"PERMISSION_DENIED","message":"no","details":{"reason":"SPORT_NOT_COORDINATED"}}}""",
+                ),
+            ),
+        )
+        val store = CatalogStore(repo, AdminPlatform.ANDROID)
+        store.refresh()
+        val raw = CatalogForm.defaults(CatalogKind.SPORTS) + sport
+        assertIs<SaveOutcome.Failed>(store.save(CatalogKind.SPORTS, "cricket", raw + ("name" to "Cricket 2"), original = raw))
+        assertEquals("SPORT_NOT_COORDINATED", store.state.value.saveServerReason)
+    }
+
+    @Test
     fun aNewRecordThatAlreadyExistedOnTheServerIsFlagged() = runTest {
         // Someone else created "football" after this list loaded; the upsert merged into theirs.
         val repo = repository(

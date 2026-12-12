@@ -214,8 +214,8 @@ text. Everything except the screen lives in `sharedLogic/scoring`:
   server's `details.reason`, with the same limits.
 - `ScoringEngine` (`start`, `press`, `undo`, `render`) is the scoreboard the scorer portal (#21)
   will use. Counters never go below 0, and Undo replays the history from the starting counters.
-- `ScoringPresets` matches the backend's starter presets. `EffectText` reads effects typed as
-  `runs+6, balls+1`.
+- No presets (#43): a sport starts blank (`ScoringStarts.startFor`: saved definition, else blank);
+  the owner sets its buttons. `EffectText` reads effects typed as `runs+6, balls+1`.
 
 `CatalogStore.saveScoring` sends `{ id, scoring }` through `upsertSport`, so no other sport field
 changes. A `SPORT_LIVE` refusal is shown with its own message. `AdminCallException.serverReason`
@@ -243,6 +243,9 @@ organisers. The `scorer` role (wire value unchanged) shows as **Match organiser*
     `assignSportCoordinator({sportId, email, assign, platform})` -> `{uid, email, role, sportIds,
     pending, changed}`), `validateAssignment`, `coordinatorsOf`, `matchesSearch` and
     `CoordinatorsStore`: one change at a time, confirmed by the server, then a reload.
+- **Editing (#43):** `CatalogState.mayEdit(session, kind, id)` (`matches/FixtureFilter.kt`) says whether a
+  coordinator may edit a record (their sports' events and teams only); `CatalogScreen` uses it to decide
+  whether to open a record straight into the editor. The server still checks every write.
 - **Roles page:** offers `grantableRoles` (Owner, Desk, Viewer), what `setAdminRole` grants.
 
 ## Scorer portal (ticket #21)

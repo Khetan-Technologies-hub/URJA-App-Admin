@@ -350,8 +350,6 @@ object Strings {
     const val scoring_not_set_up = "scoring_not_set_up"
     const val scoring_buttons_count = "scoring_buttons_count"
     const val scoring_edit_title = "scoring_edit_title"
-    const val scoring_presets = "scoring_presets"
-    const val scoring_preset_hint = "scoring_preset_hint"
     const val scoring_counters = "scoring_counters"
     const val scoring_counters_hint = "scoring_counters_hint"
     const val scoring_counter_key = "scoring_counter_key"
@@ -405,7 +403,6 @@ object Strings {
     const val scoring_part_effects = "scoring_part_effects"
     const val scoring_part_display = "scoring_part_display"
     const val scoring_part_template = "scoring_part_template"
-    const val scoring_start_preset = "scoring_start_preset"
     const val scoring_start_blank = "scoring_start_blank"
 
     // Sports coordinators (ticket #40)
