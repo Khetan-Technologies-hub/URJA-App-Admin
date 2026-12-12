@@ -145,11 +145,13 @@ enum class FixtureBlockReason(val messageKey: String) {
     TEAM_CLASH(Strings.fixture_server_team_clash),
     NOT_UPCOMING(Strings.fixture_server_not_upcoming),
     HAS_PREDICTIONS(Strings.fixture_server_has_predictions),
+    /** A coordinator tried a sport they don't coordinate (#40). */
+    SPORT_NOT_COORDINATED(Strings.error_sport_not_coordinated),
     ;
 
     companion object {
         fun fromServer(code: String?): FixtureBlockReason? =
-            listOf(VENUE_CLASH, TEAM_CLASH, NOT_UPCOMING, HAS_PREDICTIONS).firstOrNull { it.name == code }
+            listOf(VENUE_CLASH, TEAM_CLASH, NOT_UPCOMING, HAS_PREDICTIONS, SPORT_NOT_COORDINATED).firstOrNull { it.name == code }
     }
 }
 

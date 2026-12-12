@@ -60,6 +60,8 @@ import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.matches.FixturesStore
 import com.khetantechnologies.urjaadmin.matches.IstTime
 import com.khetantechnologies.urjaadmin.matches.kickoffTimeLabel
+import com.khetantechnologies.urjaadmin.matches.visibleTo
+import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.model.AdminMatch
 import com.khetantechnologies.urjaadmin.ui.components.ErrorBanner
 import com.khetantechnologies.urjaadmin.ui.components.LoadingState
@@ -109,9 +111,13 @@ fun FixturesAdminScreen(
     catalog: CatalogStore,
     edit: FixtureEditStore,
     desktop: Boolean,
+    /** Narrows a coordinator to their own sports (#40); `null` shows everything loaded. */
+    session: UserSession? = null,
 ) {
     val fixturesState by fixtures.state.collectAsState()
-    val catalogState by catalog.state.collectAsState()
+    val loadedCatalog by catalog.state.collectAsState()
+    val catalogState = session?.let { loadedCatalog.visibleTo(it) } ?: loadedCatalog
+    val shownMatches = session?.let { visibleTo(fixturesState.matches, it) } ?: fixturesState.matches
     val scope = rememberCoroutineScope()
     var viewText by rememberSaveable { mutableStateOf(FixturesView.List.encode()) }
     val view = FixturesView.decode(viewText)
@@ -124,10 +130,10 @@ fun FixturesAdminScreen(
     LaunchedEffect(catalog) { if (!catalog.state.value.loaded) catalog.refresh() }
 
     when (val current = view) {
-        FixturesView.List -> FixtureList(fixturesState.matches, fixturesState.isInitialLoading, desktop, onNew = { open(FixturesView.Edit(null)) }, onImport = { open(FixturesView.Import) }, onOpen = { open(FixturesView.Edit(it)) })
+        FixturesView.List -> FixtureList(shownMatches, fixturesState.isInitialLoading, desktop, onNew = { open(FixturesView.Edit(null)) }, onImport = { open(FixturesView.Import) }, onOpen = { open(FixturesView.Edit(it)) })
         is FixturesView.Edit -> androidx.compose.runtime.key(current.id) {
             FixtureForm(
-                match = current.id?.let { id -> fixturesState.matches.firstOrNull { it.id == id } },
+                match = current.id?.let { id -> shownMatches.firstOrNull { it.id == id } },
                 catalog = catalogState,
                 existingIds = fixturesState.matches.map { it.id }.toSet(),
                 store = edit,

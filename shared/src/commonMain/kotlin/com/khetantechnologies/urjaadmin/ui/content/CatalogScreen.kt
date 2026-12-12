@@ -70,6 +70,8 @@ import com.khetantechnologies.urjaadmin.location.CurrentLocationSource
 import com.khetantechnologies.urjaadmin.location.PointFromLocation
 import com.khetantechnologies.urjaadmin.location.pointForForm
 import com.khetantechnologies.urjaadmin.matches.IstTime
+import com.khetantechnologies.urjaadmin.matches.visibleTo
+import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.ui.components.EmptyState
 import com.khetantechnologies.urjaadmin.ui.components.ErrorBanner
 import com.khetantechnologies.urjaadmin.ui.components.LoadingState
@@ -98,10 +100,13 @@ fun CatalogScreen(
     location: CurrentLocationSource?,
     /** The signed-in uid, to tell whether this person may fact-check (#14). */
     userId: String? = null,
+    /** Narrows a coordinator to their own sports (#40); `null` shows the catalogue as loaded. */
+    session: UserSession? = null,
     /** A record to open on arrival, e.g. from the sample-content check (#14). */
     openRecordId: String? = null,
 ) {
-    val state by store.state.collectAsState()
+    val loaded by store.state.collectAsState()
+    val state = session?.let { loaded.visibleTo(it) } ?: loaded
     val scope = rememberCoroutineScope()
     // `null` = list only; "" = a new record; otherwise the ID being edited.
     var editing by rememberSaveable(kind, openRecordId) { mutableStateOf(openRecordId) }
@@ -410,6 +415,7 @@ private fun SaveOutcomeLine(kind: CatalogKind, recordId: String?, state: Catalog
             "NOT_FACT_CHECKED" -> return ErrorBanner(LocalizationRegistry.t(Strings.factcheck_not_checked))
             "SAME_PERSON" -> return ErrorBanner(LocalizationRegistry.t(Strings.factcheck_same_person))
             "STALE" -> return ErrorBanner(LocalizationRegistry.t(Strings.factcheck_stale))
+            "SPORT_NOT_COORDINATED" -> return ErrorBanner(LocalizationRegistry.t(Strings.error_sport_not_coordinated))
         }
         val message = buildString {
             append(LocalizationRegistry.t(error.messageKey))

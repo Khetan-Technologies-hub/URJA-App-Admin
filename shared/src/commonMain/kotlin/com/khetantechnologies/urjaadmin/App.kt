@@ -30,7 +30,7 @@ fun App(
             matchUpdates = services.matchUpdates,
             roles = services.roles,
             catalog = services.catalog,
-            scorers = services.scorers,
+            coordinators = services.coordinators,
             checkInSites = services.checkInSites,
             fixtureWrites = services.fixtureWrites,
             scoringDefinitions = services.scoringDefinitions,

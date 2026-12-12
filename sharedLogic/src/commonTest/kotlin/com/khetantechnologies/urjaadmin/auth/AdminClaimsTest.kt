@@ -21,6 +21,15 @@ class AdminClaimsTest {
     }
 
     @Test
+    fun coordinatorClaimAndSportIdsReachTheSession() {
+        val claims = AdminClaims("u", roleClaim = "coordinator", sportIds = listOf("cricket", "chess"))
+        assertEquals(AdminRole.COORDINATOR, resolveAdminRole(claims))
+        val session = claims.toUserSession()
+        assertEquals(AdminRole.COORDINATOR, session.role)
+        assertEquals(listOf("cricket", "chess"), session.assignedSportIds)
+    }
+
+    @Test
     fun organizerWithoutRoleIsOrganiser() {
         val role = resolveAdminRole(AdminClaims("u", organizer = true))
         assertEquals(AdminRole.ORGANISER, role)

@@ -1,4 +1,4 @@
-package com.khetantechnologies.urjaadmin.scorers
+package com.khetantechnologies.urjaadmin.coordinators
 
 import com.khetantechnologies.urjaadmin.data.AdminCallError
 import com.khetantechnologies.urjaadmin.data.AdminCallException
@@ -28,49 +28,49 @@ import kotlinx.serialization.json.put
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
-/** One scorer, or a pending assignment for an email that hasn't signed in (#20, URJA-App#114). */
-data class Scorer(
+/** One coordinator, or a pending assignment for an email that hasn't signed in (#40, URJA-App#156). */
+data class Coordinator(
     val uid: String?,
     val email: String,
     val role: AdminRole?,
     val sportIds: List<String>,
     val assignedAtMillis: Long?,
     val pending: Boolean,
-    /** UID of the owner who last changed this scorer's sports. */
+    /** UID of the owner who last changed this coordinator's sports. */
     val assignedBy: String? = null,
 )
 
 /**
- * Who assigned [scorer], for display: [you] when it was the signed-in account, else that admin's
+ * Who assigned [coordinator], for display: [you] when it was the signed-in account, else that admin's
  * email from [adminEmails] (UID → email; owners have it from the roles list), else `null`.
  */
-fun assignerOf(scorer: Scorer, selfUid: String, adminEmails: Map<String, String>, you: String): String? {
-    val uid = scorer.assignedBy ?: return null
+fun assignerOf(coordinator: Coordinator, selfUid: String, adminEmails: Map<String, String>, you: String): String? {
+    val uid = coordinator.assignedBy ?: return null
     return if (uid == selfUid) you else adminEmails[uid]
 }
 
-/** The server's answer to `assignSportScorer`. */
-data class ScorerChange(val email: String, val role: AdminRole?, val sportIds: List<String>, val pending: Boolean, val changed: Boolean)
+/** The server's answer to `assignSportCoordinator`. */
+data class CoordinatorChange(val email: String, val role: AdminRole?, val sportIds: List<String>, val pending: Boolean, val changed: Boolean)
 
-/** `listScorers` (owner/organiser) and `assignSportScorer` (owner). */
-interface ScorersRepository {
+/** `listCoordinators` and `assignSportCoordinator`, both owner only. */
+interface CoordinatorsRepository {
     @Throws(AdminCallException::class, CancellationException::class)
-    suspend fun listScorers(): List<Scorer>
+    suspend fun listCoordinators(): List<Coordinator>
 
     @Throws(AdminCallException::class, CancellationException::class)
-    suspend fun assign(sportId: String, email: String, assign: Boolean, platform: AdminPlatform): ScorerChange
+    suspend fun assign(sportId: String, email: String, assign: Boolean, platform: AdminPlatform): CoordinatorChange
 }
 
-class CallableScorersRepository(private val callables: FirebaseCallableClient?) : ScorersRepository {
+class CallableCoordinatorsRepository(private val callables: FirebaseCallableClient?) : CoordinatorsRepository {
     private fun JsonObject.sportIds() = arrayOrNull("sportIds")?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
 
     @Throws(AdminCallException::class, CancellationException::class)
-    override suspend fun listScorers(): List<Scorer> {
+    override suspend fun listCoordinators(): List<Coordinator> {
         val answer = callables.callAdmin(LIST, JsonObject(emptyMap())) as? JsonObject
-        val list = answer?.arrayOrNull("scorers") ?: throw unexpectedAnswer(LIST)
+        val list = answer?.arrayOrNull("coordinators") ?: throw unexpectedAnswer(LIST)
         return list.map { element ->
             val obj = element as? JsonObject ?: throw unexpectedAnswer(LIST)
-            Scorer(
+            Coordinator(
                 uid = obj.stringOrNull("uid"),
                 email = obj.stringOrNull("email") ?: throw unexpectedAnswer(LIST),
                 role = AdminRole.fromClaim(obj.stringOrNull("role")),
@@ -83,7 +83,7 @@ class CallableScorersRepository(private val callables: FirebaseCallableClient?) 
     }
 
     @Throws(AdminCallException::class, CancellationException::class)
-    override suspend fun assign(sportId: String, email: String, assign: Boolean, platform: AdminPlatform): ScorerChange {
+    override suspend fun assign(sportId: String, email: String, assign: Boolean, platform: AdminPlatform): CoordinatorChange {
         val data = buildJsonObject {
             put("sportId", sportId)
             put("email", email)
@@ -95,7 +95,7 @@ class CallableScorersRepository(private val callables: FirebaseCallableClient?) 
         val changed = answer.booleanOrNull("changed") ?: throw unexpectedAnswer(ASSIGN)
         // The answer must reflect what was asked: the sport added, or gone.
         if (answer.arrayOrNull("sportIds") == null || (sportId in sportIds) != assign) throw unexpectedAnswer(ASSIGN)
-        return ScorerChange(
+        return CoordinatorChange(
             email = answer.stringOrNull("email") ?: email,
             role = AdminRole.fromClaim(answer.stringOrNull("role")),
             sportIds = sportIds,
@@ -105,8 +105,8 @@ class CallableScorersRepository(private val callables: FirebaseCallableClient?) 
     }
 
     private companion object {
-        const val LIST = "listScorers"
-        const val ASSIGN = "assignSportScorer"
+        const val LIST = "listCoordinators"
+        const val ASSIGN = "assignSportCoordinator"
     }
 }
 
@@ -127,14 +127,20 @@ fun validateAssignment(actorRole: AdminRole?, email: String): List<AssignBlockRe
     }
 }
 
-/** The scorers of [sportId], sorted by email. */
-fun scorersOf(scorers: List<Scorer>, sportId: String): List<Scorer> =
-    scorers.filter { sportId in it.sportIds }.sortedBy { it.email }
+/** The coordinators of [sportId], sorted by email. */
+fun coordinatorsOf(coordinators: List<Coordinator>, sportId: String): List<Coordinator> =
+    coordinators.filter { sportId in it.sportIds }.sortedBy { it.email }
 
-data class ConfirmedAssignment(val sportId: String, val change: ScorerChange, val assigned: Boolean, val atMillis: Long)
+/** Whether a sport card passes the search box: [query] is part of the sport's name or a coordinator's email. */
+fun matchesSearch(sportName: String, coordinators: List<Coordinator>, query: String): Boolean {
+    val needle = query.trim()
+    return needle.isEmpty() || sportName.contains(needle, ignoreCase = true) || coordinators.any { it.email.contains(needle, ignoreCase = true) }
+}
 
-data class ScorersState(
-    val scorers: List<Scorer> = emptyList(),
+data class ConfirmedAssignment(val sportId: String, val change: CoordinatorChange, val assigned: Boolean, val atMillis: Long)
+
+data class CoordinatorsState(
+    val coordinators: List<Coordinator> = emptyList(),
     val updatedMillis: Long? = null,
     val loading: Boolean = false,
     val loadError: AdminCallError? = null,
@@ -157,26 +163,26 @@ sealed interface AssignOutcome {
 }
 
 /**
- * Scorer assignment use case (ticket #20): one change at a time, success only from the server's
+ * Coordinator assignment use case (ticket #40): one change at a time, success only from the server's
  * answer, then a reload of the list. A failed load keeps the last list, marked stale.
  */
-class ScorersStore @OptIn(ExperimentalTime::class) constructor(
-    private val repository: ScorersRepository,
+class CoordinatorsStore @OptIn(ExperimentalTime::class) constructor(
+    private val repository: CoordinatorsRepository,
     private val platform: AdminPlatform,
     private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     private val loadLock = Mutex()
     private val changeLock = Mutex()
-    private val _state = MutableStateFlow(ScorersState())
-    val state: StateFlow<ScorersState> = _state.asStateFlow()
+    private val _state = MutableStateFlow(CoordinatorsState())
+    val state: StateFlow<CoordinatorsState> = _state.asStateFlow()
 
     @Throws(CancellationException::class)
     suspend fun refresh() {
         if (!loadLock.tryLock()) return
         try {
             _state.update { it.copy(loading = true) }
-            val scorers = try {
-                repository.listScorers()
+            val coordinators = try {
+                repository.listCoordinators()
             } catch (cancellation: CancellationException) {
                 _state.update { it.copy(loading = false) }
                 throw cancellation
@@ -184,7 +190,7 @@ class ScorersStore @OptIn(ExperimentalTime::class) constructor(
                 _state.update { it.copy(loading = false, loadError = (failure as? AdminCallException)?.reason ?: AdminCallError.UNKNOWN) }
                 return
             }
-            _state.update { it.copy(scorers = scorers, updatedMillis = nowMillis(), loading = false, loadError = null) }
+            _state.update { it.copy(coordinators = coordinators, updatedMillis = nowMillis(), loading = false, loadError = null) }
         } finally {
             loadLock.unlock()
         }

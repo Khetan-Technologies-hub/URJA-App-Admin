@@ -9,7 +9,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonObject
 
 /**
- * Asks the server for this account's admin access when its token has none (#20). A scorer
+ * Asks the server for this account's admin access when its token has none (#20, #40). A coordinator
  * assigned before their first sign-in is pending; the backend applies that assignment on sign-up
  * in a trigger, which can finish after the first token was issued. `getMyAdminProfile` applies it
  * at once (URJA-App#114).

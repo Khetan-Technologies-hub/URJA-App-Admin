@@ -44,7 +44,7 @@ import com.khetantechnologies.urjaadmin.navigation.visibleSections
 import com.khetantechnologies.urjaadmin.roles.RolesStore
 import com.khetantechnologies.urjaadmin.catalog.CatalogStore
 import com.khetantechnologies.urjaadmin.checkin.CheckInSitesStore
-import com.khetantechnologies.urjaadmin.scorers.ScorersStore
+import com.khetantechnologies.urjaadmin.coordinators.CoordinatorsStore
 import com.khetantechnologies.urjaadmin.fixtures.FixtureEditStore
 import com.khetantechnologies.urjaadmin.scoring.ScoringDefinitionsStore
 import com.khetantechnologies.urjaadmin.announcements.MatchAnnouncementStore
@@ -82,7 +82,7 @@ fun AppShell(
     matchUpdates: MatchUpdateRepository? = null,
     roles: RolesStore? = null,
     catalog: CatalogStore? = null,
-    scorers: ScorersStore? = null,
+    coordinators: CoordinatorsStore? = null,
     fixtureEdits: FixtureEditStore? = null,
     checkInSites: CheckInSitesStore? = null,
     definitions: ScoringDefinitionsStore? = null,
@@ -159,7 +159,7 @@ fun AppShell(
                                 selected == Section.MATCHES && fixtures != null ->
                                     MatchesScreen(fixtures, session, desktop, matchUpdates, definitions, announcements)
                                 selected == Section.CONTENT ->
-                                    ContentScreen(session, desktop, roles, catalog, location, scorers, fixtures, fixtureEdits, checkInSites)
+                                    ContentScreen(session, desktop, roles, catalog, location, coordinators, fixtures, fixtureEdits, checkInSites)
                                 selected == Section.LEADERBOARD && leaderboards != null ->
                                     LeaderboardScreen(leaderboards)
                                 else -> EmptyState(
