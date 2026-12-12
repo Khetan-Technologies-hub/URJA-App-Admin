@@ -22,6 +22,16 @@ import com.khetantechnologies.urjaadmin.catalog.CatalogRepository
 import com.khetantechnologies.urjaadmin.catalog.CatalogStore
 import com.khetantechnologies.urjaadmin.catalog.UpsertResult
 import com.khetantechnologies.urjaadmin.checkin.CheckInSite
+import com.khetantechnologies.urjaadmin.fixtures.FixtureEditStore
+import com.khetantechnologies.urjaadmin.fixtures.FixtureRepository
+import com.khetantechnologies.urjaadmin.fixtures.ImportResult
+import com.khetantechnologies.urjaadmin.fixtures.UpsertFixtureResult
+import com.khetantechnologies.urjaadmin.matches.FixturesStore
+import com.khetantechnologies.urjaadmin.matches.MatchRepository
+import com.khetantechnologies.urjaadmin.model.AdminMatch
+import com.khetantechnologies.urjaadmin.model.MatchStatus
+import com.khetantechnologies.urjaadmin.ui.content.FixturesAdminScreen
+import kotlinx.coroutines.runBlocking
 import com.khetantechnologies.urjaadmin.checkin.CheckInSitesRepository
 import com.khetantechnologies.urjaadmin.checkin.CheckInSitesStore
 import com.khetantechnologies.urjaadmin.leaderboard.LeaderboardRepository
@@ -59,8 +69,8 @@ import javax.imageio.ImageIO
 import kotlin.test.Test
 
 /**
- * Renders the Content pages, Roles (admins and audit log) and the Leaderboard on a Desktop window,
- * in Paper and Floodlight, to `build/layout-snapshots` for review (#39). Fails only if a frame
+ * Renders the Content pages (Fixtures included), Roles (admins and audit log) and the Leaderboard on
+ * a Desktop window and a phone, in Paper and Floodlight, to `build/layout-snapshots` for review (#39). Fails only if a frame
  * cannot be rendered.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -125,20 +135,26 @@ class ContentSnapshotTest {
         )!!
     }
 
-    /** Renders [content] in both themes; [then] runs after the first frame settles (e.g. opens a tab). */
-    private fun shot(name: String, then: ComposeUiTest.() -> Unit = {}, content: @Composable () -> Unit) {
-        for (dark in listOf(false, true)) runDesktopComposeUiTest(1280, 900) {
-            setContent {
-                UrjaAdminTheme(dark = dark) {
-                    CompositionLocalProvider(LocalWindowWidthClass provides WindowWidthClass.EXPANDED) {
-                        Box(Modifier.fillMaxSize().background(UrjaTheme.colors.background)) { content() }
+    /**
+     * Renders [content] on Desktop (1280×900) and on a phone (390×844, `-phone`), each in both themes
+     * (`-dark`); [then] runs after the first frame settles (e.g. opens a tab). [content] gets `desktop`.
+     */
+    private fun shot(name: String, then: ComposeUiTest.() -> Unit = {}, content: @Composable (desktop: Boolean) -> Unit) {
+        for (desktop in listOf(true, false)) for (dark in listOf(false, true)) {
+            runDesktopComposeUiTest(if (desktop) 1280 else 390, if (desktop) 900 else 844) {
+                setContent {
+                    UrjaAdminTheme(dark = dark) {
+                        CompositionLocalProvider(LocalWindowWidthClass provides if (desktop) WindowWidthClass.EXPANDED else WindowWidthClass.COMPACT) {
+                            Box(Modifier.fillMaxSize().background(UrjaTheme.colors.background)) { content(desktop) }
+                        }
                     }
                 }
+                waitForIdle()
+                then()
+                waitForIdle()
+                val file = name + (if (desktop) "" else "-phone") + (if (dark) "-dark" else "") + ".png"
+                ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(outDir, file))
             }
-            waitForIdle()
-            then()
-            waitForIdle()
-            ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(outDir, if (dark) "$name-dark.png" else "$name.png"))
         }
     }
 
@@ -147,7 +163,7 @@ class ContentSnapshotTest {
     @Test
     fun catalogPages() {
         for (kind in listOf(CatalogKind.SPORTS, CatalogKind.EVENTS, CatalogKind.COLLEGES, CatalogKind.TEAMS, CatalogKind.VENUES)) {
-            shot("content-${kind.collection}") { CatalogScreen(kind, catalog(), desktop = true, location = null, userId = "u-owner") }
+            shot("content-${kind.collection}") { desktop -> CatalogScreen(kind, catalog(), desktop, location = null, userId = "u-owner") }
         }
     }
 
@@ -161,9 +177,29 @@ class ContentSnapshotTest {
 
     @Test
     fun rolesAndAuditLog() {
-        shot("roles-admins") { RolesScreen(RolesStore(Roles(), AdminPlatform.DESKTOP), owner, desktop = true) }
-        shot("roles-audit-log", then = { onNode(hasText("Audit log") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick) }) {
-            RolesScreen(RolesStore(Roles(), AdminPlatform.DESKTOP), owner, desktop = true)
+        shot("roles-admins") { desktop -> RolesScreen(RolesStore(Roles(), AdminPlatform.DESKTOP), owner, desktop) }
+        shot("roles-audit-log", then = { onNode(hasText("Audit log") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick) }) { desktop ->
+            RolesScreen(RolesStore(Roles(), AdminPlatform.DESKTOP), owner, desktop)
+        }
+    }
+
+    private class Fixtures : MatchRepository, FixtureRepository {
+        override suspend fun getMatches() = listOf(
+            AdminMatch("m1", "Cricket", "Quarter-Final 1", 1, "Day 1 · 12 Feb", "10:00 AM IST", venueName = "Main Ground",
+                teamA = "TIET Patiala", teamAShort = "TIET", teamB = "PEC Chandigarh", teamBShort = "PEC", status = MatchStatus.LIVE, scoreA = "104/2 (10.1)", scoreB = "0/0 (0.0)"),
+            AdminMatch("m2", "Cricket", "Semi-Final 1", 2, "Day 2 · 13 Feb", "05:30 PM IST", venueName = "Main Ground",
+                teamA = "Thapar Institute of Engineering and Technology", teamAShort = "TIET", teamB = "PEC Chandigarh", teamBShort = "PEC"),
+        )
+        override suspend fun upsert(id: String, fields: Map<String, JsonElement>, platform: AdminPlatform) = UpsertFixtureResult(id, false, false)
+        override suspend fun import(rows: List<Map<String, JsonElement>>, dryRun: Boolean, platform: AdminPlatform) = ImportResult(dryRun, true, false, emptyList())
+    }
+
+    @Test
+    fun fixturesAdmin() {
+        shot("content-fixtures") { desktop ->
+            val server = Fixtures()
+            val fixtures = FixturesStore(server).also { runBlocking { it.refresh() } }
+            FixturesAdminScreen(fixtures, catalog(), FixtureEditStore(server, AdminPlatform.DESKTOP, onChanged = {}), desktop)
         }
     }
 

@@ -48,7 +48,7 @@
   - `shared/src/commonTest/.../ThemeContrastTest.kt`: checks about 30 text pairs at ≥ 4.5:1 in both themes, plus non-text borders.
   - `desktopApp/.../LayoutSnapshotTest.kt`: every snapshot now renders in Paper and Floodlight (`-dark.png`).
   - `desktopApp/.../ScoreboardSnapshotTest.kt` (new): renders the live scoreboard on a phone (390×844) and on Desktop (1280×800) in both themes.
-  - `desktopApp/.../ContentSnapshotTest.kt` (new): renders Content (Sports, Events, Colleges, Teams, Venues, Scoring, Sport organisers, Check-in sites, Sample check), Roles (admins and audit log) and the Leaderboard on Desktop in both themes.
+  - `desktopApp/.../ContentSnapshotTest.kt` (new): renders Content (Sports, Events, Colleges, Teams, Venues, Fixtures, Scoring, Sport organisers, Check-in sites, Sample check), Roles (admins and audit log) and the Leaderboard on Desktop and on a phone (`-phone`), in both themes.
   - `desktopApp/.../ScorerPortalUiTest.kt`: finds the pad button by content description `"4"` instead of the old text `"4  (4)"`. This is a structure change only.
 - **Docs:** `docs/design-system.md` is rewritten for the new system and links the canvas.
 
@@ -58,7 +58,7 @@
 2. Run the tests and the Android build:
    `./gradlew :sharedLogic:jvmTest :sharedLogic:testAndroidHostTest :shared:jvmTest :shared:testAndroidHostTest :desktopApp:test :androidApp:assembleDebug --continue`
    This passed locally.
-3. Open `desktopApp/build/layout-snapshots/`. It holds 94 PNGs, each screen in Paper and in Floodlight (`-dark`). Compare them with the canvas, especially `fixtures-*`, `scoreboard-phone*`, `scoreboard-desktop*`, `sign-in-*` and `gallery-*`.
+3. Open `desktopApp/build/layout-snapshots/`. It holds 122 PNGs, each screen in Paper and in Floodlight (`-dark`). Compare them with the canvas, especially `fixtures-*`, `content-*`, `roles-*`, `scoreboard-phone*`, `scoreboard-desktop*`, `sign-in-*` and `gallery-*`.
 4. Run the Desktop app and switch the OS between light and dark mode; the app should follow.
 5. Open a live match:
    - On Desktop: two pads with key hints.
@@ -68,8 +68,7 @@
 
 - **Every screen matches the canvas's design system in both themes, and none uses the old styling or the system font: partly met.**
   - Met: the theme, fonts and components; the Matches list, scoreboard, sign-in and access denied screens, the shell and the gallery. All are checked in snapshots in both themes.
-  - Content pages, Roles, the audit log and the Leaderboard are rendered on Desktop in both themes and checked by eye. Their code is unchanged apart from the card-width fix; they restyle through the tokens and components.
-  - Not rendered: Fixtures admin and the content pages on a phone.
+  - Content pages (Fixtures included), Roles, the audit log and the Leaderboard are rendered on Desktop and on a phone in both themes and checked by eye. Their code is unchanged apart from the card-width fix; they restyle through the tokens and components.
 - **The phone scoreboard matches the "Live scoreboard · phone" board, with key hints only on Desktop: met with deviations** (see below). Hints are gated on `desktop`.
 - **All text pairs meet 4.5:1 in both themes, and gold is never text: met.** `ThemeContrastTest` covers this.
 - **No business-logic changes, and existing tests pass unchanged: met.** `sharedLogic/` is untouched. The one UI test change is a selector (`ScorerPortalUiTest`).
