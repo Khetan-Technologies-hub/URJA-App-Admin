@@ -555,19 +555,16 @@ private fun AuditTab(store: RolesStore, state: RolesState) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AuditEntryCard(entry: AuditEntry) {
     val colors = UrjaTheme.colors
     val spacing = UrjaTheme.spacing
     UrjaCard {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                Text(
-                    entry.action,
-                    style = UrjaTheme.type.subtitle,
-                    color = colors.textPrimary,
-                    modifier = Modifier.weight(1f),
-                )
+            // Action left and time right on one line; the time wraps below at large font scales.
+            FlowRow(horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(spacing.xxs), modifier = Modifier.fillMaxWidth()) {
+                Text(entry.action, style = UrjaTheme.type.subtitle, color = colors.textPrimary)
                 Text(IstTime.formatDateTime(entry.atMillis), style = UrjaTheme.type.mono, color = colors.textMuted)
             }
             Text(

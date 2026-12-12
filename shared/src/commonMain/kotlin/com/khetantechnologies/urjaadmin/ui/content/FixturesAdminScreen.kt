@@ -147,11 +147,12 @@ fun FixturesAdminScreen(
 @Composable
 private fun gutter() = if (UrjaTheme.widthClass == WindowWidthClass.COMPACT) UrjaTheme.spacing.md else UrjaTheme.spacing.lg
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FixtureList(matches: List<AdminMatch>, loading: Boolean, desktop: Boolean, onNew: () -> Unit, onImport: () -> Unit, onOpen: (String) -> Unit) {
     val spacing = UrjaTheme.spacing
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.padding(horizontal = gutter(), vertical = spacing.sm), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+        FlowRow(Modifier.padding(horizontal = gutter(), vertical = spacing.sm), horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
             UrjaButton(LocalizationRegistry.t(Strings.fixture_new), onNew, icon = Icons.Default.Add)
             UrjaButton(LocalizationRegistry.t(Strings.fixture_import), onImport, variant = UrjaButtonVariant.SECONDARY)
         }

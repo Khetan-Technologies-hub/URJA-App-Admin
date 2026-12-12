@@ -7,6 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -70,7 +72,7 @@ import kotlin.test.Test
 
 /**
  * Renders the Content pages (Fixtures included), Roles (admins and audit log) and the Leaderboard on
- * a Desktop window and a phone, in Paper and Floodlight, to `build/layout-snapshots` for review (#39). Fails only if a frame
+ * Desktop, tablet, phone and phone at 2x font, in Paper and Floodlight, to `build/layout-snapshots` for review (#39). Fails only if a frame
  * cannot be rendered.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -135,24 +137,38 @@ class ContentSnapshotTest {
         )!!
     }
 
+    /** A window to render in: its file suffix, size, width class, `desktop` flag and font scale. */
+    private data class Variant(val suffix: String, val width: Int, val height: Int, val widthClass: WindowWidthClass, val desktop: Boolean, val fontScale: Float = 1f)
+
+    private val variants = listOf(
+        Variant("", 1280, 900, WindowWidthClass.EXPANDED, desktop = true),
+        Variant("-tablet", 800, 1280, WindowWidthClass.MEDIUM, desktop = false),
+        Variant("-phone", 390, 844, WindowWidthClass.COMPACT, desktop = false),
+        Variant("-phone-font2x", 390, 844, WindowWidthClass.COMPACT, desktop = false, fontScale = 2f),
+    )
+
     /**
-     * Renders [content] on Desktop (1280×900) and on a phone (390×844, `-phone`), each in both themes
-     * (`-dark`); [then] runs after the first frame settles (e.g. opens a tab). [content] gets `desktop`.
+     * Renders [content] in every [variants] window, each in Paper and Floodlight (`-dark`); [then] runs
+     * after the first frame settles (e.g. opens a tab). [content] gets the window's `desktop` flag.
      */
     private fun shot(name: String, then: ComposeUiTest.() -> Unit = {}, content: @Composable (desktop: Boolean) -> Unit) {
-        for (desktop in listOf(true, false)) for (dark in listOf(false, true)) {
-            runDesktopComposeUiTest(if (desktop) 1280 else 390, if (desktop) 900 else 844) {
+        for (v in variants) for (dark in listOf(false, true)) {
+            runDesktopComposeUiTest(v.width, v.height) {
                 setContent {
+                    val density = LocalDensity.current
                     UrjaAdminTheme(dark = dark) {
-                        CompositionLocalProvider(LocalWindowWidthClass provides if (desktop) WindowWidthClass.EXPANDED else WindowWidthClass.COMPACT) {
-                            Box(Modifier.fillMaxSize().background(UrjaTheme.colors.background)) { content(desktop) }
+                        CompositionLocalProvider(
+                            LocalWindowWidthClass provides v.widthClass,
+                            LocalDensity provides Density(density.density, v.fontScale),
+                        ) {
+                            Box(Modifier.fillMaxSize().background(UrjaTheme.colors.background)) { content(v.desktop) }
                         }
                     }
                 }
                 waitForIdle()
                 then()
                 waitForIdle()
-                val file = name + (if (desktop) "" else "-phone") + (if (dark) "-dark" else "") + ".png"
+                val file = name + v.suffix + (if (dark) "-dark" else "") + ".png"
                 ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(outDir, file))
             }
         }

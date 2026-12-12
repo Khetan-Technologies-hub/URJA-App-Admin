@@ -221,6 +221,7 @@ private fun RecordList(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RecordRow(kind: CatalogKind, record: CatalogRecord, selected: Boolean, onClick: () -> Unit) {
     val colors = UrjaTheme.colors
@@ -229,7 +230,7 @@ internal fun RecordRow(kind: CatalogKind, record: CatalogRecord, selected: Boole
         Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
             Text(record.name, style = UrjaTheme.type.subtitle, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(summary(kind, record), style = UrjaTheme.type.bodySmall, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                 Flag(
                     LocalizationRegistry.t(if (record.published) Strings.catalog_published else Strings.catalog_draft),
                     if (record.published) colors.successContainer else colors.completedContainer,
