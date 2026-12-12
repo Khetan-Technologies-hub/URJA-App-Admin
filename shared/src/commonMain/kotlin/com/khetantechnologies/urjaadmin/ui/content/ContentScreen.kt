@@ -41,7 +41,7 @@ import com.khetantechnologies.urjaadmin.navigation.ContentPage
 import com.khetantechnologies.urjaadmin.navigation.visibleContentPages
 import com.khetantechnologies.urjaadmin.roles.RolesStore
 import com.khetantechnologies.urjaadmin.checkin.CheckInSitesStore
-import com.khetantechnologies.urjaadmin.scorers.ScorersStore
+import com.khetantechnologies.urjaadmin.coordinators.CoordinatorsStore
 import com.khetantechnologies.urjaadmin.fixtures.FixtureEditStore
 import com.khetantechnologies.urjaadmin.matches.FixturesStore
 import com.khetantechnologies.urjaadmin.ui.components.EmptyState
@@ -61,7 +61,7 @@ fun ContentScreen(
     roles: RolesStore?,
     catalog: CatalogStore?,
     location: CurrentLocationSource?,
-    scorers: ScorersStore? = null,
+    coordinators: CoordinatorsStore? = null,
     fixtures: FixturesStore? = null,
     fixtureEdits: FixtureEditStore? = null,
     checkInSites: CheckInSitesStore? = null,
@@ -96,11 +96,11 @@ fun ContentScreen(
                 open == ContentPage.SCORING && catalog != null -> ScoringScreen(catalog)
                 open == ContentPage.FIXTURES && catalog != null && fixtures != null && fixtureEdits != null ->
                     FixturesAdminScreen(fixtures, catalog, fixtureEdits, desktop)
-                open == ContentPage.SCORERS && catalog != null && scorers != null -> {
+                open == ContentPage.COORDINATORS && catalog != null && coordinators != null -> {
                     // Owners have the admin list (#18), which names who assigned each scorer.
                     val admins = roles?.state?.collectAsState()?.value?.users.orEmpty()
                     LaunchedEffect(roles) { if (roles != null && roles.state.value.usersUpdatedMillis == null) roles.refreshUsers() }
-                    ScorersScreen(scorers, catalog, session, admins.associate { it.uid to it.email })
+                    CoordinatorsScreen(coordinators, catalog, session, admins.associate { it.uid to it.email })
                 }
                 open == ContentPage.SAMPLE_CHECK && catalog != null -> SampleCheckScreen(catalog) { recordKind, id ->
                     openRecord = id

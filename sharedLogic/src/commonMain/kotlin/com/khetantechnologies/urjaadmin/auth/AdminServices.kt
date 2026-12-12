@@ -5,12 +5,12 @@ import com.khetantechnologies.urjaadmin.catalog.CatalogRepository
 import com.khetantechnologies.urjaadmin.roles.CallableRolesRepository
 import com.khetantechnologies.urjaadmin.checkin.CallableCheckInSitesRepository
 import com.khetantechnologies.urjaadmin.checkin.CheckInSitesRepository
-import com.khetantechnologies.urjaadmin.scorers.CallableScorersRepository
+import com.khetantechnologies.urjaadmin.coordinators.CallableCoordinatorsRepository
 import com.khetantechnologies.urjaadmin.fixtures.CallableFixtureRepository
 import com.khetantechnologies.urjaadmin.fixtures.FixtureRepository
 import com.khetantechnologies.urjaadmin.scoring.CallableScoringDefinitionsRepository
 import com.khetantechnologies.urjaadmin.scoring.ScoringDefinitionsRepository
-import com.khetantechnologies.urjaadmin.scorers.ScorersRepository
+import com.khetantechnologies.urjaadmin.coordinators.CoordinatorsRepository
 import com.khetantechnologies.urjaadmin.roles.RolesRepository
 import com.khetantechnologies.urjaadmin.announcements.CallableMatchAnnouncementRepository
 import com.khetantechnologies.urjaadmin.announcements.MatchAnnouncementRepository
@@ -71,8 +71,8 @@ class AdminServices(
     /** The fest catalogue (ticket #12); owner or organiser on the server. */
     val catalog: CatalogRepository = CallableCatalogRepository(callables)
 
-    /** Scorers per sport (ticket #20): `listScorers` and `assignSportScorer`. */
-    val scorers: ScorersRepository = CallableScorersRepository(callables)
+    /** Sports coordinators (ticket #40): `listCoordinators` and `assignSportCoordinator`. */
+    val coordinators: CoordinatorsRepository = CallableCoordinatorsRepository(callables)
 
     /** Each sport's check-in site (#13, URJA-App#103). */
     val checkInSites: CheckInSitesRepository = CallableCheckInSitesRepository(callables)

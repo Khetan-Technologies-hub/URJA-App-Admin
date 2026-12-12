@@ -48,14 +48,14 @@ import com.khetantechnologies.urjaadmin.roles.AuditPage
 import com.khetantechnologies.urjaadmin.roles.RoleChangeResult
 import com.khetantechnologies.urjaadmin.roles.RolesRepository
 import com.khetantechnologies.urjaadmin.roles.RolesStore
-import com.khetantechnologies.urjaadmin.scorers.Scorer
-import com.khetantechnologies.urjaadmin.scorers.ScorerChange
-import com.khetantechnologies.urjaadmin.scorers.ScorersRepository
-import com.khetantechnologies.urjaadmin.scorers.ScorersStore
+import com.khetantechnologies.urjaadmin.coordinators.Coordinator
+import com.khetantechnologies.urjaadmin.coordinators.CoordinatorChange
+import com.khetantechnologies.urjaadmin.coordinators.CoordinatorsRepository
+import com.khetantechnologies.urjaadmin.coordinators.CoordinatorsStore
 import com.khetantechnologies.urjaadmin.ui.content.CatalogScreen
 import com.khetantechnologies.urjaadmin.ui.content.CheckInSitesScreen
 import com.khetantechnologies.urjaadmin.ui.content.SampleCheckScreen
-import com.khetantechnologies.urjaadmin.ui.content.ScorersScreen
+import com.khetantechnologies.urjaadmin.ui.content.CoordinatorsScreen
 import com.khetantechnologies.urjaadmin.ui.content.ScoringScreen
 import com.khetantechnologies.urjaadmin.ui.leaderboard.LeaderboardScreen
 import com.khetantechnologies.urjaadmin.ui.roles.RolesScreen
@@ -106,7 +106,7 @@ class ContentSnapshotTest {
         override suspend fun listAdminUsers() = listOf(
             AdminUser("u-owner", "asha.rao.owner@example.test", AdminRole.OWNER, true),
             AdminUser("u-org", "a.very.long.organiser.email.address@college.example.test", AdminRole.ORGANISER, true),
-            AdminUser("u-sc", "scorer@example.test", AdminRole.SCORER, true),
+            AdminUser("u-sc", "coordinator@example.test", AdminRole.SCORER, true),
         )
         override suspend fun setAdminRole(email: String, role: AdminRole?, platform: AdminPlatform, reason: String?) = RoleChangeResult("u", role, false)
         override suspend fun getAuditLog(pageSize: Int, pageToken: String?) = AuditPage(
@@ -118,9 +118,9 @@ class ContentSnapshotTest {
         )
     }
 
-    private class Scorers : ScorersRepository {
-        override suspend fun listScorers() = listOf(Scorer(null, "scorer@example.test", null, listOf("cricket"), null, pending = true))
-        override suspend fun assign(sportId: String, email: String, assign: Boolean, platform: AdminPlatform) = ScorerChange(email, null, emptyList(), false, false)
+    private class Coordinators : CoordinatorsRepository {
+        override suspend fun listCoordinators() = listOf(Coordinator(null, "coordinator@example.test", null, listOf("cricket"), null, pending = true))
+        override suspend fun assign(sportId: String, email: String, assign: Boolean, platform: AdminPlatform) = CoordinatorChange(email, null, emptyList(), false, false)
     }
 
     private class Sites : CheckInSitesRepository {
@@ -186,9 +186,9 @@ class ContentSnapshotTest {
     }
 
     @Test
-    fun scoringScorersCheckInAndSamples() {
+    fun scoringCoordinatorsCheckInAndSamples() {
         shot("content-scoring") { ScoringScreen(catalog()) }
-        shot("content-sport-organisers") { ScorersScreen(ScorersStore(Scorers(), AdminPlatform.DESKTOP), catalog(), owner) }
+        shot("content-sports-coordinators") { CoordinatorsScreen(CoordinatorsStore(Coordinators(), AdminPlatform.DESKTOP), catalog(), owner) }
         shot("content-check-in-sites") { CheckInSitesScreen(CheckInSitesStore(Sites(), AdminPlatform.DESKTOP), catalog(), owner, location = null) }
         shot("content-sample-check") { SampleCheckScreen(catalog()) { _, _ -> } }
     }

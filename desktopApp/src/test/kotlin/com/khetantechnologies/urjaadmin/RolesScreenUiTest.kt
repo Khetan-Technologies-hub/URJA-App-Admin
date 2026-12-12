@@ -90,17 +90,20 @@ class RolesScreenUiTest {
         waitForIdle()
         onNodeWithText("owner@example.test").assertExists()
 
-        // Grant the per-sport role (shown as "Sport organiser") to a new account, through the dialog.
+        // Grant a role to a new account, through the dialog. Only Owner, Desk and Viewer are offered.
+        onNodeWithText("Sport organiser").assertDoesNotExist()
+        onNodeWithText("Sports coordinator").assertDoesNotExist()
+        onNodeWithText("Organiser").assertDoesNotExist()
         emailField().performTextReplacement("New@Example.test")
         reasonField().performTextReplacement("fest day")
-        onNodeWithText("Sport organiser").performClick()
+        onNodeWithText("Viewer").performClick()
         onNodeWithText("Save role").performClick()
-        onNodeWithText("Give new@example.test the Sport organiser role?").assertExists()
+        onNodeWithText("Give new@example.test the Viewer role?").assertExists()
         onAllNodesWithText("Save role").onLast().performClick()
         waitForIdle()
-        onNodeWithText("Saved: new@example.test is now Sport organiser", substring = true).assertExists()
+        onNodeWithText("Saved: new@example.test is now Viewer", substring = true).assertExists()
         assertEquals(listOf(AdminPlatform.DESKTOP), server.platforms)
-        assertEquals(AdminRole.SCORER, server.users.getValue("u-new").role)
+        assertEquals(AdminRole.VIEWER, server.users.getValue("u-new").role)
         assertEquals(listOf<String?>("fest day"), server.reasons)
         // A confirmed change clears the reason, so it can't be sent again with the next change.
         onNodeWithText("fest day").assertDoesNotExist()

@@ -11,6 +11,7 @@ import com.khetantechnologies.urjaadmin.i18n.Strings
 enum class AdminRole(val claimValue: String, val labelKey: String) {
     OWNER("owner", Strings.role_owner),
     ORGANISER("organiser", Strings.role_organiser),
+    COORDINATOR("coordinator", Strings.role_coordinator),
     SCORER("scorer", Strings.role_scorer),
     DESK("desk", Strings.role_desk),
     VIEWER("viewer", Strings.role_viewer),

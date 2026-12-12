@@ -31,8 +31,8 @@ import com.khetantechnologies.urjaadmin.catalog.CatalogRepository
 import com.khetantechnologies.urjaadmin.catalog.CatalogStore
 import com.khetantechnologies.urjaadmin.checkin.CheckInSitesRepository
 import com.khetantechnologies.urjaadmin.checkin.CheckInSitesStore
-import com.khetantechnologies.urjaadmin.scorers.ScorersRepository
-import com.khetantechnologies.urjaadmin.scorers.ScorersStore
+import com.khetantechnologies.urjaadmin.coordinators.CoordinatorsRepository
+import com.khetantechnologies.urjaadmin.coordinators.CoordinatorsStore
 import com.khetantechnologies.urjaadmin.fixtures.FixtureEditStore
 import com.khetantechnologies.urjaadmin.fixtures.FixtureRepository
 import com.khetantechnologies.urjaadmin.announcements.MatchAnnouncementRepository
@@ -63,7 +63,7 @@ fun AuthGate(
     matchUpdates: MatchUpdateRepository? = null,
     roles: RolesRepository? = null,
     catalog: CatalogRepository? = null,
-    scorers: ScorersRepository? = null,
+    coordinators: CoordinatorsRepository? = null,
     checkInSites: CheckInSitesRepository? = null,
     fixtureWrites: FixtureRepository? = null,
     announcements: MatchAnnouncementRepository? = null,
@@ -112,13 +112,13 @@ fun AuthGate(
                 roles?.takeIf { current.session.role == AdminRole.OWNER }?.let { RolesStore(it, platform) }
             }
             // The catalogue for owners and organisers (#12).
-            val scorersStore = remember {
-                scorers?.takeIf { visibleContentPages(current.session.role).isNotEmpty() }?.let { ScorersStore(it, platform) }
+            val coordinatorsStore = remember {
+                coordinators?.takeIf { current.session.role == AdminRole.OWNER }?.let { CoordinatorsStore(it, platform) }
             }
             val checkInSitesStore = remember {
                 checkInSites?.takeIf { visibleContentPages(current.session.role).isNotEmpty() }?.let { CheckInSitesStore(it, platform) }
             }
-            // Score buttons for owners, organisers and scorers (#21); loaded when Matches opens.
+            // Score buttons for owners, organisers and match organisers (#21); loaded when Matches opens.
             // Match announcements (#9) for owners and organisers: one store per session, so a draft
             // whose send wasn't confirmed is kept when the dialog closes and can't be sent twice.
             val announcementStore = remember {
@@ -149,7 +149,7 @@ fun AuthGate(
                 matchUpdates = matchUpdates,
                 roles = rolesStore,
                 catalog = catalogStore,
-                scorers = scorersStore,
+                coordinators = coordinatorsStore,
                 fixtureEdits = fixtureEdits,
                 checkInSites = checkInSitesStore,
                 definitions = definitionsStore,

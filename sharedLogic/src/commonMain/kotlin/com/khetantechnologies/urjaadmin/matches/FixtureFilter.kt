@@ -21,13 +21,13 @@ data class FixtureDay(
 )
 
 /**
- * Matches [session] may see (#20). A scorer sees only matches of their assigned sports
+ * Matches [session] may see (#20). A scorer or coordinator sees only matches of their assigned sports
  * ([sportsScorableBy]). A match with no `sportId` is hidden from scorers, as the server refuses
  * their updates to it (`NO_SPORT`). Every other role sees all: viewers read fixtures without
  * scoring them, so "may see" isn't "may score". The server still checks every update.
  */
 fun visibleTo(matches: List<AdminMatch>, session: UserSession): List<AdminMatch> {
-    if (session.role != AdminRole.SCORER) return matches
+    if (session.role != AdminRole.SCORER && session.role != AdminRole.COORDINATOR) return matches
     val sports = sportsScorableBy(session).orEmpty()
     return matches.filter { match -> match.sportId != null && match.sportId in sports }
 }
@@ -38,7 +38,7 @@ fun visibleTo(matches: List<AdminMatch>, session: UserSession): List<AdminMatch>
  */
 fun sportsScorableBy(session: UserSession): Set<String>? = when (session.role) {
     AdminRole.OWNER, AdminRole.ORGANISER -> null
-    AdminRole.SCORER -> session.assignedSportIds.toSet()
+    AdminRole.SCORER, AdminRole.COORDINATOR -> session.assignedSportIds.toSet()
     else -> emptySet()
 }
 

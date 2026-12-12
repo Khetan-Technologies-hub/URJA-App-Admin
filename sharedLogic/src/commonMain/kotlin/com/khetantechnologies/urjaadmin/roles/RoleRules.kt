@@ -31,6 +31,12 @@ fun emailBlock(email: String): RoleChangeBlockReason? {
 }
 
 /**
+ * Roles the Roles page offers: what `setAdminRole` grants since URJA-App#156. Coordinators and match
+ * organisers are made per sport and per match, and the all-sports organiser role is retired.
+ */
+val grantableRoles: List<AdminRole> = listOf(AdminRole.OWNER, AdminRole.DESK, AdminRole.VIEWER)
+
+/**
  * Every reason the change can't be sent, empty when it can. [newRole] `null` means revoke.
  * [actorEmail] is the signed-in owner's email, used to stop self-demotion before the server does.
  */

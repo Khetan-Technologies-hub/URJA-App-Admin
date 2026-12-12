@@ -31,6 +31,7 @@ fun visibleSections(role: AdminRole?): List<Section> {
             Section.REDEMPTION,
             Section.CONTENT,
         )
+        AdminRole.COORDINATOR -> setOf(Section.MATCHES, Section.CONTENT)
         AdminRole.SCORER -> setOf(Section.MATCHES)
         AdminRole.DESK -> setOf(Section.REDEMPTION)
         AdminRole.VIEWER -> setOf(Section.MATCHES, Section.LEADERBOARD)
@@ -52,8 +53,8 @@ enum class ContentPage(val titleKey: String, val bodyKey: String) {
     SPORTS(Strings.catalog_sports, Strings.catalog_sports_body),
     /** Each sport's counters, score buttons and score text (#19). */
     SCORING(Strings.scoring_title, Strings.scoring_body),
-    /** Which emails score which sports (#20). Owners assign; organisers see the list. */
-    SCORERS(Strings.scorers_title, Strings.scorers_body),
+    /** Which emails coordinate which sports (#40). Owner only. */
+    COORDINATORS(Strings.coordinators_title, Strings.coordinators_body),
     /** Each sport's check-in point, radius and minimum stay (#13). */
     CHECK_IN_SITES(Strings.checkin_title, Strings.checkin_body),
     EVENTS(Strings.catalog_events, Strings.catalog_events_body),
@@ -74,12 +75,17 @@ enum class ContentPage(val titleKey: String, val bodyKey: String) {
     ROLES(Strings.section_roles, Strings.content_roles_body),
 }
 
+private val COORDINATOR_PAGES = listOf(ContentPage.FIXTURES, ContentPage.EVENTS, ContentPage.TEAMS)
+
 /**
  * Content pages a role may open. The catalogue is for owners and organisers (the `upsert*` and
- * `listCatalog` callables refuse everyone else); roles and the audit log are owner only.
+ * `listCatalog` callables refuse everyone else); roles, the audit log and sports coordinators are
+ * owner only. A coordinator edits fixtures, events and teams for their own sports (#40; the server
+ * answers `SPORT_NOT_COORDINATED` for any other, and `listCatalog` accepts coordinators).
  */
 fun visibleContentPages(role: AdminRole?): List<ContentPage> = when (role) {
     AdminRole.OWNER -> ContentPage.entries.toList()
-    AdminRole.ORGANISER -> ContentPage.entries.filter { it != ContentPage.ROLES }
+    AdminRole.ORGANISER -> ContentPage.entries.filter { it != ContentPage.ROLES && it != ContentPage.COORDINATORS }
+    AdminRole.COORDINATOR -> COORDINATOR_PAGES
     else -> emptyList()
 }

@@ -39,8 +39,22 @@ class SectionVisibilityTest {
     }
 
     @Test
-    fun onlyOwnersAndOrganisersSeeContent() {
-        assertEquals(ContentPage.entries.filter { it != ContentPage.ROLES }, visibleContentPages(AdminRole.ORGANISER))
+    fun coordinatorSeesMatchesAndContentWithTheirPagesOnly() {
+        assertEquals(listOf(Section.MATCHES, Section.CONTENT), visibleSections(AdminRole.COORDINATOR))
+        assertEquals(listOf(ContentPage.FIXTURES, ContentPage.EVENTS, ContentPage.TEAMS), visibleContentPages(AdminRole.COORDINATOR))
+    }
+
+    @Test
+    fun onlyTheOwnerAssignsCoordinators() {
+        assertTrue(ContentPage.COORDINATORS in visibleContentPages(AdminRole.OWNER))
+        AdminRole.entries.filter { it != AdminRole.OWNER }.forEach { role ->
+            assertTrue(ContentPage.COORDINATORS !in visibleContentPages(role), "$role must not see coordinators")
+        }
+    }
+
+    @Test
+    fun onlyOwnersAndOrganisersSeeFullContent() {
+        assertEquals(ContentPage.entries.filter { it != ContentPage.ROLES && it != ContentPage.COORDINATORS }, visibleContentPages(AdminRole.ORGANISER))
         listOf(AdminRole.SCORER, AdminRole.DESK, AdminRole.VIEWER, null).forEach { role ->
             assertTrue(Section.CONTENT !in visibleSections(role))
             assertTrue(visibleContentPages(role).isEmpty())

@@ -86,6 +86,11 @@ class RolesTest {
     private val granted = ok to """{"result":{"uid":"u3","role":"scorer","changed":true}}"""
 
     @Test
+    fun theRolesPageOffersOnlyWhatSetAdminRoleGrants() {
+        assertEquals(listOf(AdminRole.OWNER, AdminRole.DESK, AdminRole.VIEWER), grantableRoles)
+    }
+
+    @Test
     fun listParsesActiveAndRevokedAccounts() = runTest {
         val users = repository(mapOf("listAdminUsers" to listOf(usersAnswer))).listAdminUsers()
         assertEquals(listOf("u1", "u2"), users.map { it.uid })

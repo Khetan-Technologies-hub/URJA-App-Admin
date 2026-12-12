@@ -62,6 +62,7 @@ import com.khetantechnologies.urjaadmin.roles.RolesStore
 import com.khetantechnologies.urjaadmin.roles.auditActions
 import com.khetantechnologies.urjaadmin.roles.changes
 import com.khetantechnologies.urjaadmin.roles.emailBlock
+import com.khetantechnologies.urjaadmin.roles.grantableRoles
 import com.khetantechnologies.urjaadmin.roles.filterAudit
 import com.khetantechnologies.urjaadmin.roles.normaliseEmail
 import com.khetantechnologies.urjaadmin.roles.validateRoleChange
@@ -158,7 +159,7 @@ private fun AdminsTab(store: RolesStore, state: RolesState, session: UserSession
     val scope = rememberCoroutineScope()
     val spacing = UrjaTheme.spacing
     var email by rememberSaveable { mutableStateOf("") }
-    var roleName by rememberSaveable { mutableStateOf(AdminRole.ORGANISER.name) }
+    var roleName by rememberSaveable { mutableStateOf(grantableRoles.first { it != AdminRole.OWNER }.name) }
     var reason by rememberSaveable { mutableStateOf("") }
     var touched by rememberSaveable { mutableStateOf(false) }
     var confirmGrant by rememberSaveable { mutableStateOf(false) }
@@ -350,7 +351,7 @@ private fun GrantForm(
             )
             Text(LocalizationRegistry.t(Strings.roles_role_label), style = UrjaTheme.type.label, color = UrjaTheme.colors.textSecondary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                AdminRole.entries.forEach { option ->
+                grantableRoles.forEach { option ->
                     UrjaFilterChip(
                         label = roleLabel(option),
                         selected = option == role,

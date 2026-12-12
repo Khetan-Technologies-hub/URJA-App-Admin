@@ -35,7 +35,7 @@ enum class StartBlockReason(val messageKey: String) {
  * only the `organizer` claim (specification §4.1).
  */
 fun AdminRole?.canUpdateMatches(): Boolean =
-    this == AdminRole.OWNER || this == AdminRole.ORGANISER || this == AdminRole.SCORER
+    this == AdminRole.OWNER || this == AdminRole.ORGANISER || this == AdminRole.COORDINATOR || this == AdminRole.SCORER
 
 /** The score as it is sent: surrounding spaces removed. */
 fun normaliseScore(raw: String): String = raw.trim()
