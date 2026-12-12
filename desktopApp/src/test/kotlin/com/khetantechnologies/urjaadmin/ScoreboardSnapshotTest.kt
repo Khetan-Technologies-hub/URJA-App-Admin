@@ -21,7 +21,6 @@ import com.khetantechnologies.urjaadmin.model.AdminRole
 import com.khetantechnologies.urjaadmin.model.MatchStatus
 import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.scoring.ScoringDefinitionsStore
-import com.khetantechnologies.urjaadmin.scoring.ScoringPresets
 import com.khetantechnologies.urjaadmin.scoring.SportScoring
 import com.khetantechnologies.urjaadmin.ui.matches.MatchesScreen
 import com.khetantechnologies.urjaadmin.ui.theme.LocalWindowWidthClass
@@ -58,7 +57,7 @@ class ScoreboardSnapshotTest {
             ),
         )
         val scorer = UserSession("u1", "scorer@x.test", role = AdminRole.SCORER, assignedSportIds = listOf("cricket"))
-        val definitions = ScoringDefinitionsStore { listOf(SportScoring("cricket", "Cricket", ScoringPresets.all.getValue("cricket"))) }
+        val definitions = ScoringDefinitionsStore { listOf(SportScoring("cricket", "Cricket", TestCricket.cricket)) }
         setContent {
             UrjaAdminTheme(dark = dark) {
                 Box(Modifier.fillMaxSize().background(UrjaTheme.colors.background)) {

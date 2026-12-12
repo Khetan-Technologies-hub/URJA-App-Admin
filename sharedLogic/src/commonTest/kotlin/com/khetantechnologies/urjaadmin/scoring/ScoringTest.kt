@@ -19,18 +19,17 @@ import kotlin.test.assertTrue
 
 /** Scoring definitions, rules and engine (ticket #19). */
 class ScoringTest {
-    private val cricket = ScoringPresets.all.getValue("cricket")
+    private val cricket = TestScoring.cricket
 
     private fun reasons(definition: ScoringDefinition) = ScoringRules.validate(definition).map { it.reason }.toSet()
 
     @Test
-    fun everyPresetIsValidAndRoundTripsThroughJson() {
-        ScoringPresets.all.forEach { (name, preset) ->
-            assertEquals(emptyList(), ScoringRules.validate(preset), name)
-            assertEquals(preset, ScoringDefinition.fromJson(preset.toJson()), name)
-            assertTrue(ScoringRules.sampleScore(preset).length <= ScoringRules.MAX_SCORE_LENGTH, name)
+    fun aDefinitionIsValidAndRoundTripsThroughJson() {
+        listOf(TestScoring.cricket, TestScoring.basketball, TestScoring.chess).forEach { definition ->
+            assertEquals(emptyList(), ScoringRules.validate(definition))
+            assertEquals(definition, ScoringDefinition.fromJson(definition.toJson()))
+            assertTrue(ScoringRules.sampleScore(definition).length <= ScoringRules.MAX_SCORE_LENGTH)
         }
-        assertEquals(9, ScoringPresets.all.size)
     }
 
     @Test
@@ -68,7 +67,7 @@ class ScoringTest {
 
     @Test
     fun countersNeverGoBelowZeroAndUndoStaysExact() {
-        val basketball = ScoringPresets.all.getValue("basketball")
+        val basketball = TestScoring.basketball
         var board = ScoringEngine.start(basketball)
         board = ScoringEngine.press(board, Side.A, "minus_1")
         assertEquals("0", board.scoreA)
@@ -125,19 +124,14 @@ class ScoringTest {
     }
 
     @Test
-    fun anUnsetSportStartsFromItsOwnPresetOrBlankNeverAnotherSports() {
-        val saved = ScoringPresets.all.getValue("chess")
-        assertEquals(ScoringStart(saved, ScoringStartSource.STORED), ScoringStarts.startFor("cricket", saved))
+    fun anUnsetSportStartsBlankAndASavedOneStartsFromItsDefinition() {
+        val saved = TestScoring.chess
+        assertEquals(ScoringStart(saved, ScoringStartSource.STORED), ScoringStarts.startFor(saved))
 
-        val cricket = ScoringStarts.startFor("cricket", null)
-        assertEquals(ScoringStartSource.PRESET, cricket.source)
-        assertEquals(ScoringPresets.all.getValue("cricket"), cricket.definition)
-        assertEquals("kho_kho", ScoringStarts.startFor("kho-kho", null).presetName)
-
-        // No preset named "athletics_400m": a blank start that the shared rule won't let you save.
-        val athletics = ScoringStarts.startFor("athletics_400m", null)
-        assertEquals(ScoringStartSource.BLANK, athletics.source)
-        assertEquals(listOf(ScoringBlockReason.BUTTON_COUNT), ScoringRules.validate(athletics.definition).map { it.reason })
+        // Even a sport that used to have a preset starts blank, and the shared rule won't let you save it.
+        val blank = ScoringStarts.startFor(null)
+        assertEquals(ScoringStart(ScoringStarts.BLANK, ScoringStartSource.BLANK), blank)
+        assertEquals(listOf(ScoringBlockReason.BUTTON_COUNT), ScoringRules.validate(blank.definition).map { it.reason })
     }
 
     @Test

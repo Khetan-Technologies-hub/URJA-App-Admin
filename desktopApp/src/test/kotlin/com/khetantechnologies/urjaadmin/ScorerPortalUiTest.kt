@@ -25,7 +25,6 @@ import com.khetantechnologies.urjaadmin.model.AdminRole
 import com.khetantechnologies.urjaadmin.model.MatchStatus
 import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.scoring.ScoringDefinitionsStore
-import com.khetantechnologies.urjaadmin.scoring.ScoringPresets
 import com.khetantechnologies.urjaadmin.scoring.SportScoring
 import com.khetantechnologies.urjaadmin.ui.matches.MatchesScreen
 import com.khetantechnologies.urjaadmin.ui.theme.LocalWindowWidthClass
@@ -66,7 +65,7 @@ class ScorerPortalUiTest {
             ),
         )
         val scorer = UserSession("u1", "scorer@x.test", role = AdminRole.SCORER, assignedSportIds = listOf("cricket"))
-        val definitions = ScoringDefinitionsStore { listOf(SportScoring("cricket", "Cricket", ScoringPresets.all.getValue("cricket"))) }
+        val definitions = ScoringDefinitionsStore { listOf(SportScoring("cricket", "Cricket", TestCricket.cricket)) }
         setContent {
             UrjaAdminTheme {
                 CompositionLocalProvider(LocalWindowWidthClass provides WindowWidthClass.EXPANDED) {
@@ -116,7 +115,7 @@ class ScorerPortalUiTest {
         val definitions = ScoringDefinitionsStore {
             calls++
             if (calls <= 2) throw com.khetantechnologies.urjaadmin.data.AdminCallException(com.khetantechnologies.urjaadmin.data.AdminCallError.OFFLINE)
-            listOf(SportScoring("cricket", "Cricket", ScoringPresets.all.getValue("cricket")))
+            listOf(SportScoring("cricket", "Cricket", TestCricket.cricket))
         }
         setContent {
             UrjaAdminTheme {

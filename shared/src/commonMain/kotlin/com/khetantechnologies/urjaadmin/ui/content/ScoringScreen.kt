@@ -50,7 +50,6 @@ import com.khetantechnologies.urjaadmin.scoring.ScoringButton
 import com.khetantechnologies.urjaadmin.scoring.ScoringCounter
 import com.khetantechnologies.urjaadmin.scoring.ScoringDefinition
 import com.khetantechnologies.urjaadmin.scoring.ScoringEngine
-import com.khetantechnologies.urjaadmin.scoring.ScoringPresets
 import com.khetantechnologies.urjaadmin.scoring.ScoringProblem
 import com.khetantechnologies.urjaadmin.scoring.ScoringRules
 import com.khetantechnologies.urjaadmin.scoring.Side
@@ -66,7 +65,6 @@ import com.khetantechnologies.urjaadmin.ui.components.UrjaTextField
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
 import com.khetantechnologies.urjaadmin.ui.theme.WindowWidthClass
 import com.khetantechnologies.urjaadmin.scoring.ScoringPaths
-import com.khetantechnologies.urjaadmin.scoring.ScoringStartSource
 import com.khetantechnologies.urjaadmin.scoring.ScoringStarts
 import kotlinx.coroutines.launch
 
@@ -155,8 +153,8 @@ private fun definitionOf(counters: List<CounterRow>, buttons: List<ButtonRow>, t
 private fun ScoringEditor(store: CatalogStore, state: CatalogState, sport: CatalogRecord, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val spacing = UrjaTheme.spacing
-    // Saved definition, else the sport's own preset, else blank: never another sport's preset.
-    val start = remember(sport.id) { ScoringStarts.startFor(sport.id, sport.scoring) }
+    // Saved definition, else blank (no presets, #43).
+    val start = remember(sport.id) { ScoringStarts.startFor(sport.scoring) }
     val initial = remember(sport.id) { rowsOf(start.definition) }
     var counters by remember { mutableStateOf(initial.first) }
     var buttons by remember { mutableStateOf(initial.second) }
@@ -182,28 +180,7 @@ private fun ScoringEditor(store: CatalogStore, state: CatalogState, sport: Catal
                 UrjaButton(LocalizationRegistry.t(Strings.catalog_back), onClose, variant = UrjaButtonVariant.TEXT, enabled = !saving)
             }
             Outcome(sport, state)
-            if (sport.scoring == null) {
-                NoticeBanner(
-                    when (start.source) {
-                        ScoringStartSource.PRESET -> LocalizationRegistry.t(Strings.scoring_start_preset, start.presetName.orEmpty())
-                        else -> LocalizationRegistry.t(Strings.scoring_start_blank)
-                    },
-                )
-            }
-
-            // Presets
-            SectionLabel(Strings.scoring_presets, Strings.scoring_preset_hint)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                ScoringPresets.all.forEach { (name, preset) ->
-                    UrjaFilterChip(name, selected = false, enabled = !saving, onClick = {
-                        val rows = rowsOf(preset)
-                        counters = rows.first
-                        buttons = rows.second
-                        template = rows.third
-                    })
-                }
-            }
-            HorizontalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
+            if (sport.scoring == null) NoticeBanner(LocalizationRegistry.t(Strings.scoring_start_blank))
 
             // Counters
             SectionLabel(Strings.scoring_counters, Strings.scoring_counters_hint)

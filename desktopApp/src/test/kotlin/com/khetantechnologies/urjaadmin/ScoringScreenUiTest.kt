@@ -2,6 +2,7 @@ package com.khetantechnologies.urjaadmin
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
@@ -20,7 +21,8 @@ import com.khetantechnologies.urjaadmin.catalog.CatalogStore
 import com.khetantechnologies.urjaadmin.catalog.UpsertResult
 import com.khetantechnologies.urjaadmin.model.AdminPlatform
 import com.khetantechnologies.urjaadmin.scoring.ScoringDefinition
-import com.khetantechnologies.urjaadmin.scoring.ScoringPresets
+import com.khetantechnologies.urjaadmin.scoring.ScoringEffect
+import com.khetantechnologies.urjaadmin.scoring.ScoringStarts
 import com.khetantechnologies.urjaadmin.ui.content.ScoringScreen
 import com.khetantechnologies.urjaadmin.ui.theme.LocalWindowWidthClass
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaAdminTheme
@@ -31,7 +33,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Scoring setup (ticket #19): copy the cricket preset onto a sport, try it in the preview, save. */
+/** Scoring setup (ticket #19, presets removed by #43): a sport starts blank; build its buttons and save. */
 @OptIn(ExperimentalTestApi::class)
 class ScoringScreenUiTest {
     private class FakeServer : CatalogRepository {
@@ -56,9 +58,7 @@ class ScoringScreenUiTest {
         waitForIdle()
     }
 
-    @Test
-    fun copyAPresetTryItAndSave() = runComposeUiTest {
-        val server = FakeServer()
+    private fun ComposeUiTest.openCricket(server: FakeServer): CatalogStore {
         val store = CatalogStore(server, AdminPlatform.DESKTOP)
         setContent {
             UrjaAdminTheme {
@@ -69,17 +69,32 @@ class ScoringScreenUiTest {
         onNodeWithText("Not set up").assertExists()
         onNodeWithText("Cricket").performSemanticsAction(SemanticsActions.OnClick)
         waitForIdle()
+        return store
+    }
 
-        click("cricket") // the preset chip
-        // The preview's buttons come after the editor's fields of the same text.
-        click("6", last = true)
-        click("Wicket", last = true)
-        onNode(hasText("6/1 (0.2)")).assertExists()
-        click("Undo")
-        onNode(hasText("6/0 (0.1)")).assertExists()
+    @Test
+    fun buildButtonsTryItAndSave() = runComposeUiTest {
+        val server = FakeServer()
+        openCricket(server)
 
+        click("Add button")
         click("Save scoring")
         onNodeWithText("Saved Cricket's scoring", substring = true).assertExists()
-        assertEquals(ScoringPresets.all.getValue("cricket"), ScoringDefinition.fromJson(server.sent.single()["scoring"]))
+        val saved = ScoringDefinition.fromJson(server.sent.single()["scoring"])!!
+        assertEquals(ScoringStarts.BLANK.counters, saved.counters)
+        assertEquals(listOf("button1"), saved.buttons.map { it.id })
+        assertEquals(listOf(ScoringEffect("points", 1)), saved.buttons.single().effects)
+    }
+
+    @Test
+    fun aBlankSportCannotBeSavedAndOffersNoPresets() = runComposeUiTest {
+        val server = FakeServer()
+        openCricket(server)
+
+        onNodeWithText("Start from a preset").assertDoesNotExist()
+        onNodeWithText("football").assertDoesNotExist()
+        click("Save scoring")
+        onNodeWithText("Fix the problems listed, then save.", substring = true).assertExists()
+        assertEquals(emptyList(), server.sent)
     }
 }

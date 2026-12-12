@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
 
 /** The scorer portal's queue, Undo and resume (ticket #21). */
 class ScorerBoardTest {
-    private val cricket = ScoringPresets.all.getValue("cricket")
+    private val cricket = TestScoring.cricket
     private val live = AdminMatch(id = "m1", sport = "Cricket", teamA = "A", teamB = "B", scoreA = "0/0 (0.0)", scoreB = "0/0 (0.0)", status = MatchStatus.LIVE)
 
     private class Server : MatchUpdateRepository {
@@ -46,7 +46,7 @@ class ScorerBoardTest {
         assertNull(ScoringEngine.parse(cricket.scoreTemplate, "164 for 4"))
         assertNull(ScoringEngine.parse(cricket.scoreTemplate, "164/4 (18.7)"))
         assertEquals(mapOf("wins" to 2, "draws" to 1), ScoringEngine.parse("{wins}W {draws}D", "2W 1D"))
-        ScoringPresets.all.values.forEach { preset ->
+        listOf(TestScoring.cricket, TestScoring.basketball, TestScoring.chess).forEach { preset ->
             var board = ScoringEngine.start(preset)
             preset.buttons.take(3).forEach { board = ScoringEngine.press(board, Side.A, it.id) }
             assertEquals(board.a, ScoringEngine.parse(preset.scoreTemplate, board.scoreA))

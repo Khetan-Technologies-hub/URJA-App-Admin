@@ -1,5 +1,7 @@
 # Handoff — Ticket #19
 
+> Presets removed by #43; the sections below describe the original delivery.
+
 **Ticket:** #19 — [Content] Set up sports and their scoring buttons
 **Branch:** `ticket-19-scoring-setup`, **stacked on `ticket-12-catalogue`** (PR #28; #27 is merged). It includes #28's review fixes. It extends #12's catalogue store and Content section.
 **Backend:** Khetan-Technologies-hub/URJA-App#141 (ticket URJA-App#114), **merged 9 Dec 2026**: `sports/{id}.scoring`, the same validation in `upsertSport`, and `SPORT_LIVE`. A Functions deployment older than that refuses `scoring` ("scoring is not a field of sports").
