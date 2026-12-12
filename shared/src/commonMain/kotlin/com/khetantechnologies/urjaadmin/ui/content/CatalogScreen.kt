@@ -225,7 +225,7 @@ private fun RecordList(
 internal fun RecordRow(kind: CatalogKind, record: CatalogRecord, selected: Boolean, onClick: () -> Unit) {
     val colors = UrjaTheme.colors
     val spacing = UrjaTheme.spacing
-    UrjaCard(onClick = onClick, modifier = if (selected) Modifier.background(colors.primaryContainer, UrjaTheme.shapes.md) else Modifier) {
+    UrjaCard(onClick = onClick, modifier = if (selected) Modifier.background(colors.primaryContainer, UrjaTheme.shapes.lg) else Modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
             Text(record.name, style = UrjaTheme.type.subtitle, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(summary(kind, record), style = UrjaTheme.type.bodySmall, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)

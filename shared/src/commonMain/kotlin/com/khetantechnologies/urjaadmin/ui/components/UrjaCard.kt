@@ -19,6 +19,7 @@ import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
  * Flat surface with a 1 dp hairline and no shadow; clickable when [onClick] is given. [era] adds
  * the sport's 4 dp era-colour rule across the top. [inverse] is the dark floodlight card used for
  * what is live; its content must use the `onInverse*` colours.
+ * Fills the available width; constrain it with `widthIn` or `weight` in [modifier].
  */
 @Composable
 fun UrjaCard(
@@ -45,7 +46,7 @@ fun UrjaCard(
     if (onClick != null) {
         Surface(
             onClick = onClick,
-            modifier = modifier,
+            modifier = modifier.fillMaxWidth(),
             shape = UrjaTheme.shapes.lg,
             color = container,
             contentColor = ink,
@@ -53,7 +54,7 @@ fun UrjaCard(
         ) { body() }
     } else {
         Surface(
-            modifier = modifier,
+            modifier = modifier.fillMaxWidth(),
             shape = UrjaTheme.shapes.lg,
             color = container,
             contentColor = ink,

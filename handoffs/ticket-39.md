@@ -31,7 +31,7 @@
     - maps unmapped Material type roles to Jakarta.
 - **Components** (`shared/.../ui/components/`):
   - `UrjaButton`, `UrjaFilterChip`, `States`, `DataTable`: restyled to the canvas.
-  - `UrjaCard`: `era` rule and `inverse` live card.
+  - `UrjaCard`: `era` rule and `inverse` live card. It now fills the available width by default; callers narrow it with `widthIn` or `weight`. Before, 13 list and form cards (Content, Scoring, Roles, audit log) shrank to fit their text.
   - `StatusChip`: pill chips, LIVE with a dot, new `DraftChip`.
   - `Banners`: new `StateLine`.
   - `ConfirmationDialog` and `UrjaTextField` are unchanged; they pick up the new tokens.
@@ -39,6 +39,7 @@
   - `Navigation.kt`: rail and bottom bar. The old dark sidebar and `EraStripe` are removed.
   - `AppShell.kt`: the call site.
 - **Screens:**
+  - `ui/content/CatalogScreen.kt`: the selected-card highlight uses the card's `lg` corners.
   - `ui/matches/MatchesScreen.kt`: fixture cards get an eyebrow, chips, a top rule and the dark live card. The scoreboard pane is `weight(1.6f)` instead of a fixed width, so both pads fit side by side.
   - `ui/matches/ScoreboardPanel.kt`: the phone and Desktop layouts above. `ScoreboardPanel` and `ScoreboardSheet` take a new `desktop` flag that controls key hints.
   - `ui/auth/SignInScreen.kt`, `AccessDeniedScreen.kt`, `AccountMenu.kt`: gold card rule, email ellipsis, new avatar.
@@ -47,6 +48,7 @@
   - `shared/src/commonTest/.../ThemeContrastTest.kt`: checks about 30 text pairs at ≥ 4.5:1 in both themes, plus non-text borders.
   - `desktopApp/.../LayoutSnapshotTest.kt`: every snapshot now renders in Paper and Floodlight (`-dark.png`).
   - `desktopApp/.../ScoreboardSnapshotTest.kt` (new): renders the live scoreboard on a phone (390×844) and on Desktop (1280×800) in both themes.
+  - `desktopApp/.../ContentSnapshotTest.kt` (new): renders Content (Sports, Events, Colleges, Teams, Venues, Scoring, Sport organisers, Check-in sites, Sample check), Roles (admins and audit log) and the Leaderboard on Desktop in both themes.
   - `desktopApp/.../ScorerPortalUiTest.kt`: finds the pad button by content description `"4"` instead of the old text `"4  (4)"`. This is a structure change only.
 - **Docs:** `docs/design-system.md` is rewritten for the new system and links the canvas.
 
@@ -56,7 +58,7 @@
 2. Run the tests and the Android build:
    `./gradlew :sharedLogic:jvmTest :sharedLogic:testAndroidHostTest :shared:jvmTest :shared:testAndroidHostTest :desktopApp:test :androidApp:assembleDebug --continue`
    This passed locally.
-3. Open `desktopApp/build/layout-snapshots/`. It holds 70 PNGs, each screen in Paper and in Floodlight (`-dark`). Compare them with the canvas, especially `fixtures-*`, `scoreboard-phone*`, `scoreboard-desktop*`, `sign-in-*` and `gallery-*`.
+3. Open `desktopApp/build/layout-snapshots/`. It holds 94 PNGs, each screen in Paper and in Floodlight (`-dark`). Compare them with the canvas, especially `fixtures-*`, `scoreboard-phone*`, `scoreboard-desktop*`, `sign-in-*` and `gallery-*`.
 4. Run the Desktop app and switch the OS between light and dark mode; the app should follow.
 5. Open a live match:
    - On Desktop: two pads with key hints.
@@ -66,7 +68,8 @@
 
 - **Every screen matches the canvas's design system in both themes, and none uses the old styling or the system font: partly met.**
   - Met: the theme, fonts and components; the Matches list, scoreboard, sign-in and access denied screens, the shell and the gallery. All are checked in snapshots in both themes.
-  - Not checked by eye: Content pages (Sports, Scoring, Sport organisers, Events, Colleges, Teams, Venues), Roles and the audit log. Their code is unchanged and they restyle only through the new tokens and components.
+  - Content pages, Roles, the audit log and the Leaderboard are rendered on Desktop in both themes and checked by eye. Their code is unchanged apart from the card-width fix; they restyle through the tokens and components.
+  - Not rendered: Fixtures admin and the content pages on a phone.
 - **The phone scoreboard matches the "Live scoreboard · phone" board, with key hints only on Desktop: met with deviations** (see below). Hints are gated on `desktop`.
 - **All text pairs meet 4.5:1 in both themes, and gold is never text: met.** `ThemeContrastTest` covers this.
 - **No business-logic changes, and existing tests pass unchanged: met.** `sharedLogic/` is untouched. The one UI test change is a selector (`ScorerPortalUiTest`).
@@ -90,7 +93,6 @@
 
 ## Open questions / follow-ups
 
-- Should someone render and review Content, Roles and the audit log in both themes before merge? They are not in the snapshot tests.
 - Should the phone scoreboard become a full-height screen with "Fans see this" and "More"? That needs new strings and navigation, which is new scope.
 - Era colour on match cards needs an era field on matches, from backend work under #40 or later.
 - iOS build and on-device check of the phone scoreboard and edge-to-edge insets.
