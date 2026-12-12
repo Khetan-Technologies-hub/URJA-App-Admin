@@ -70,6 +70,7 @@ import com.khetantechnologies.urjaadmin.location.CurrentLocationSource
 import com.khetantechnologies.urjaadmin.location.PointFromLocation
 import com.khetantechnologies.urjaadmin.location.pointForForm
 import com.khetantechnologies.urjaadmin.matches.IstTime
+import com.khetantechnologies.urjaadmin.matches.mayEdit
 import com.khetantechnologies.urjaadmin.matches.visibleTo
 import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.ui.components.EmptyState
@@ -109,7 +110,9 @@ fun CatalogScreen(
     val state = session?.let { loaded.visibleTo(it) } ?: loaded
     val scope = rememberCoroutineScope()
     // `null` = list only; "" = a new record; otherwise the ID being edited.
-    var editing by rememberSaveable(kind, openRecordId) { mutableStateOf(openRecordId) }
+    // A coordinator is not opened onto a record outside their sports (#43).
+    val mayOpen = openRecordId != null && (session == null || loaded.mayEdit(session, kind, openRecordId))
+    var editing by rememberSaveable(kind, openRecordId) { mutableStateOf(openRecordId.takeIf { mayOpen }) }
     var search by rememberSaveable(kind) { mutableStateOf("") }
 
     LaunchedEffect(store) { if (!store.state.value.loaded) store.refresh() }

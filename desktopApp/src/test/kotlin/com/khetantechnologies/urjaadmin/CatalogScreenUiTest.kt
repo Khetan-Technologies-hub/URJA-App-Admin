@@ -19,6 +19,8 @@ import com.khetantechnologies.urjaadmin.catalog.CatalogRepository
 import com.khetantechnologies.urjaadmin.catalog.CatalogStore
 import com.khetantechnologies.urjaadmin.catalog.UpsertResult
 import com.khetantechnologies.urjaadmin.model.AdminPlatform
+import com.khetantechnologies.urjaadmin.model.AdminRole
+import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.ui.content.CatalogScreen
 import com.khetantechnologies.urjaadmin.ui.theme.LocalWindowWidthClass
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaAdminTheme
@@ -102,5 +104,20 @@ class CatalogScreenUiTest {
         waitForIdle()
         onNodeWithText("Saved football", substring = true).assertExists()
         assertEquals(mapOf<String, JsonElement>("published" to JsonPrimitive(true)), server.sent.last().second)
+    }
+
+    @Test
+    fun aCoordinatorIsNotOpenedOntoARecordOutsideTheirScope() = runComposeUiTest {
+        val store = CatalogStore(FakeServer(), AdminPlatform.DESKTOP)
+        val coordinator = UserSession("u1", role = AdminRole.COORDINATOR, assignedSportIds = listOf("chess"))
+        setContent {
+            UrjaAdminTheme {
+                CompositionLocalProvider(LocalWindowWidthClass provides WindowWidthClass.MEDIUM) {
+                    CatalogScreen(CatalogKind.SPORTS, store, desktop = true, location = null, session = coordinator, openRecordId = "kabaddi")
+                }
+            }
+        }
+        waitForIdle()
+        onNodeWithText("Save").assertDoesNotExist()
     }
 }
