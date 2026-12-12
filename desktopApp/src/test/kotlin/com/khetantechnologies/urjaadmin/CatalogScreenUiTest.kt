@@ -106,18 +106,42 @@ class CatalogScreenUiTest {
         assertEquals(mapOf<String, JsonElement>("published" to JsonPrimitive(true)), server.sent.last().second)
     }
 
-    @Test
-    fun aCoordinatorIsNotOpenedOntoARecordOutsideTheirScope() = runComposeUiTest {
-        val store = CatalogStore(FakeServer(), AdminPlatform.DESKTOP)
+    private class EventsServer : CatalogRepository {
+        private fun event(id: String, name: String, sport: String) = CatalogRecord(
+            id, JsonObject(mapOf("id" to JsonPrimitive(id), "name" to JsonPrimitive(name), "sportId" to JsonPrimitive(sport))),
+        )
+        override suspend fun listCatalog(): Map<CatalogKind, List<CatalogRecord>> = CatalogKind.entries.associateWith { kind ->
+            if (kind == CatalogKind.EVENTS) listOf(event("e-kabaddi", "Kabaddi Cup", "kabaddi"), event("e-chess", "Chess Open", "chess")) else emptyList()
+        }
+        override suspend fun upsert(kind: CatalogKind, id: String, fields: Map<String, JsonElement>, platform: AdminPlatform) =
+            UpsertResult(id, created = false, changed = true)
+    }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.coordinatorOpenedOn(recordId: String) {
+        val store = CatalogStore(EventsServer(), AdminPlatform.DESKTOP)
         val coordinator = UserSession("u1", role = AdminRole.COORDINATOR, assignedSportIds = listOf("chess"))
         setContent {
             UrjaAdminTheme {
                 CompositionLocalProvider(LocalWindowWidthClass provides WindowWidthClass.MEDIUM) {
-                    CatalogScreen(CatalogKind.SPORTS, store, desktop = true, location = null, session = coordinator, openRecordId = "kabaddi")
+                    CatalogScreen(CatalogKind.EVENTS, store, desktop = true, location = null, session = coordinator, openRecordId = recordId)
                 }
             }
         }
         waitForIdle()
+    }
+
+    @Test
+    fun aCoordinatorIsNotOpenedOntoARecordOutsideTheirScope() = runComposeUiTest {
+        coordinatorOpenedOn("e-kabaddi")
+        onNodeWithText("Chess Open").assertExists() // the catalogue loaded
+        onNodeWithText("Kabaddi Cup").assertDoesNotExist()
         onNodeWithText("Save").assertDoesNotExist()
+    }
+
+    @Test
+    fun aCoordinatorIsOpenedOntoARecordInTheirScope() = runComposeUiTest {
+        coordinatorOpenedOn("e-chess")
+        onNode(hasScrollAction()).performScrollToNode(hasText("Save"))
+        onNodeWithText("Save").assertExists()
     }
 }

@@ -53,7 +53,8 @@ fun CatalogState.visibleTo(session: UserSession): CatalogState {
     )
 }
 
-/** Whether [session] may edit the [kind] record [recordId] (#43): a coordinator only events and teams of their sports. */
+/** Whether [session] may edit the [kind] record [recordId] (#43): a coordinator only events and teams of their sports.
+ * It only narrows coordinators: every other role gets true, and the server is the real guard. */
 fun CatalogState.mayEdit(session: UserSession, kind: CatalogKind, recordId: String): Boolean {
     if (session.role != AdminRole.COORDINATOR) return true
     if (kind != CatalogKind.EVENTS && kind != CatalogKind.TEAMS) return false

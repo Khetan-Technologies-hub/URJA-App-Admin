@@ -110,9 +110,9 @@ fun CatalogScreen(
     val state = session?.let { loaded.visibleTo(it) } ?: loaded
     val scope = rememberCoroutineScope()
     // `null` = list only; "" = a new record; otherwise the ID being edited.
-    // A coordinator is not opened onto a record outside their sports (#43).
-    val mayOpen = openRecordId != null && (session == null || loaded.mayEdit(session, kind, openRecordId))
-    var editing by rememberSaveable(kind, openRecordId) { mutableStateOf(openRecordId.takeIf { mayOpen }) }
+    var editing by rememberSaveable(kind, openRecordId) { mutableStateOf(openRecordId) }
+    // A coordinator is never shown a record outside their sports (#43); re-checked once the catalogue loads.
+    val shownEditing = editing?.takeIf { it.isEmpty() || session == null || !loaded.loaded || loaded.mayEdit(session, kind, it) }
     var search by rememberSaveable(kind) { mutableStateOf("") }
 
     LaunchedEffect(store) { if (!store.state.value.loaded) store.refresh() }
@@ -128,7 +128,7 @@ fun CatalogScreen(
             state = state,
             search = search,
             onSearch = { search = it },
-            selectedId = editing,
+            selectedId = shownEditing,
             onOpen = openEditor,
             onNew = { openEditor("") },
             onRefresh = { scope.launch { store.refresh() } },
@@ -151,7 +151,7 @@ fun CatalogScreen(
             )
         }
     }
-    val current = editing
+    val current = shownEditing
     when {
         current == null -> list(Modifier.fillMaxSize())
         wide -> Row(Modifier.fillMaxSize()) {
