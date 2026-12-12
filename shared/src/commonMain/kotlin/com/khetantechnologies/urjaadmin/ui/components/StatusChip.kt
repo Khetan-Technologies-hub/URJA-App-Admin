@@ -1,10 +1,10 @@
 package com.khetantechnologies.urjaadmin.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -64,9 +64,10 @@ private fun Pill(text: String, container: Color, content: Color, modifier: Modif
     Row(
         modifier = modifier
             .semantics(mergeDescendants = true) {}
-            .height(UrjaTheme.sizes.statusChip)
+            .heightIn(min = UrjaTheme.sizes.statusChip)
             .background(container, UrjaTheme.shapes.pill)
-            .padding(horizontal = spacing.md),
+            // Vertical padding only shows at large font scales; at 1x the minimum height sets the size.
+            .padding(horizontal = spacing.md, vertical = spacing.xxs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.xs + spacing.xxs),
     ) {

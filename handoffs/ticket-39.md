@@ -32,7 +32,7 @@
 - **Components** (`shared/.../ui/components/`):
   - `UrjaButton`, `UrjaFilterChip`, `States`, `DataTable`: restyled to the canvas.
   - `UrjaCard`: `era` rule and `inverse` live card. It now fills the available width by default; callers narrow it with `widthIn` or `weight`. Before, 13 list and form cards (Content, Scoring, Roles, audit log) shrank to fit their text.
-  - `StatusChip`: pill chips, LIVE with a dot, new `DraftChip`.
+  - `StatusChip`: pill chips, LIVE with a dot, new `DraftChip`. Its height is a minimum with a little vertical padding, so the label isn't clipped at 2× font.
   - `Banners`: new `StateLine`.
   - `ConfirmationDialog` and `UrjaTextField` are unchanged; they pick up the new tokens.
 - **Shell** (`shared/.../ui/shell/`):
@@ -50,7 +50,7 @@
   - `shared/src/commonTest/.../ThemeContrastTest.kt`: checks about 30 text pairs at ≥ 4.5:1 in both themes, plus non-text borders.
   - `desktopApp/.../LayoutSnapshotTest.kt`: every snapshot now renders in Paper and Floodlight (`-dark.png`).
   - `desktopApp/.../ScoreboardSnapshotTest.kt` (new): renders the live scoreboard on a phone (390×844) and on Desktop (1280×800) in both themes.
-  - `desktopApp/.../ContentSnapshotTest.kt` (new): renders Content (Sports, Events, Colleges, Teams, Venues, Fixtures, Scoring, Sport organisers, Check-in sites, Sample check), Roles (admins and audit log) and the Leaderboard on Desktop, tablet (`-tablet`, 800×1280), phone (`-phone`) and phone at 2× font (`-phone-font2x`), in both themes.
+  - `desktopApp/.../ContentSnapshotTest.kt` (new): renders Content (Sports, Events, Colleges, Teams, Venues, Fixtures, Scoring, Sport organisers, Check-in sites, Sample check), Roles (admins and audit log) and the Leaderboard on Desktop, tablet (`-tablet`, 800×1280) and phone (`-phone`), each also at 2× font (`-font2x`), in both themes.
   - `desktopApp/.../ScorerPortalUiTest.kt`: finds the pad button by content description `"4"` instead of the old text `"4  (4)"`. This is a structure change only.
 - **Docs:** `docs/design-system.md` is rewritten for the new system and links the canvas.
 
@@ -60,7 +60,7 @@
 2. Run the tests and the Android build:
    `./gradlew :sharedLogic:jvmTest :sharedLogic:testAndroidHostTest :shared:jvmTest :shared:testAndroidHostTest :desktopApp:test :androidApp:assembleDebug --continue`
    This passed locally.
-3. Open `desktopApp/build/layout-snapshots/`. It holds 174 PNGs, each screen in Paper and in Floodlight (`-dark`). Compare them with the canvas, especially `fixtures-*`, `content-*`, `roles-*`, `scoreboard-phone*`, `scoreboard-desktop*`, `sign-in-*` and `gallery-*`.
+3. Open `desktopApp/build/layout-snapshots/`. It holds 226 PNGs, each screen in Paper and in Floodlight (`-dark`). Compare them with the canvas, especially `fixtures-*`, `content-*`, `roles-*`, `scoreboard-phone*`, `scoreboard-desktop*`, `sign-in-*` and `gallery-*`.
 4. Run the Desktop app and switch the OS between light and dark mode; the app should follow.
 5. Open a live match:
    - On Desktop: two pads with key hints.
@@ -70,7 +70,7 @@
 
 - **Every screen matches the canvas's design system in both themes, and none uses the old styling or the system font: partly met.**
   - Met: the theme, fonts and components; the Matches list, scoreboard, sign-in and access denied screens, the shell and the gallery. All are checked in snapshots in both themes.
-  - Content pages (Fixtures included), Roles, the audit log and the Leaderboard are rendered on Desktop, tablet, phone and phone at 2× font, in both themes, and checked by eye. Their code is unchanged apart from the card-width fix; they restyle through the tokens and components.
+  - Content pages (Fixtures included), Roles, the audit log and the Leaderboard are rendered on Desktop, tablet and phone, each also at 2× font, in both themes, and checked by eye. Their code is unchanged apart from the card-width fix; they restyle through the tokens and components.
 - **The phone scoreboard matches the "Live scoreboard · phone" board, with key hints only on Desktop: met with deviations** (see below). Hints are gated on `desktop`.
 - **All text pairs meet 4.5:1 in both themes, and gold is never text: met.** `ThemeContrastTest` covers this.
 - **No business-logic changes, and existing tests pass unchanged: met.** `sharedLogic/` is untouched. The one UI test change is a selector (`ScorerPortalUiTest`).

@@ -72,7 +72,7 @@ import kotlin.test.Test
 
 /**
  * Renders the Content pages (Fixtures included), Roles (admins and audit log) and the Leaderboard on
- * Desktop, tablet, phone and phone at 2x font, in Paper and Floodlight, to `build/layout-snapshots` for review (#39). Fails only if a frame
+ * Desktop, tablet and phone, each also at 2x font, in Paper and Floodlight, to `build/layout-snapshots` for review (#39). Fails only if a frame
  * cannot be rendered.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -142,7 +142,9 @@ class ContentSnapshotTest {
 
     private val variants = listOf(
         Variant("", 1280, 900, WindowWidthClass.EXPANDED, desktop = true),
+        Variant("-font2x", 1280, 900, WindowWidthClass.EXPANDED, desktop = true, fontScale = 2f),
         Variant("-tablet", 800, 1280, WindowWidthClass.MEDIUM, desktop = false),
+        Variant("-tablet-font2x", 800, 1280, WindowWidthClass.MEDIUM, desktop = false, fontScale = 2f),
         Variant("-phone", 390, 844, WindowWidthClass.COMPACT, desktop = false),
         Variant("-phone-font2x", 390, 844, WindowWidthClass.COMPACT, desktop = false, fontScale = 2f),
     )
