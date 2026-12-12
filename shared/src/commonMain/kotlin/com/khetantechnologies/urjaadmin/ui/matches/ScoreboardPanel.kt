@@ -43,6 +43,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,7 +105,8 @@ internal fun ScoreboardPanel(
     val focus = remember { FocusRequester() }
     var confirmStart by remember { mutableStateOf(false) }
     var confirmClose by remember { mutableStateOf(false) }
-    var phoneSide by remember { mutableStateOf(Side.A) }
+    // Saved so a rotation keeps the team being scored for; keyed by match so it resets for the next one.
+    var phoneSide by rememberSaveable(match.id) { mutableStateOf(Side.A) }
     val definition = state.board.definition
     val tap: (Side, String) -> Unit = { side, id -> scope.launch { store.tap(side, id) } }
     // Never while a request is in flight; with scores waiting to send, ask first.

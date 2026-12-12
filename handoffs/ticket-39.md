@@ -43,7 +43,7 @@
   - `ui/roles/RolesScreen.kt`: the audit entry's action and time sit on one line and wrap as whole items (`FlowRow`). At 2× font the action used to shrink to one letter per line.
   - `ui/content/FixturesAdminScreen.kt`: "New fixture" and "Import CSV" wrap at 2× font instead of cutting "Import CSV".
   - `ui/matches/MatchesScreen.kt`: fixture cards get an eyebrow, chips, a top rule and the dark live card. The scoreboard pane is `weight(1.6f)` instead of a fixed width, so both pads fit side by side.
-  - `ui/matches/ScoreboardPanel.kt`: the phone and Desktop layouts above. `ScoreboardPanel` and `ScoreboardSheet` take a new `desktop` flag that controls key hints.
+  - `ui/matches/ScoreboardPanel.kt`: the phone and Desktop layouts above. `ScoreboardPanel` and `ScoreboardSheet` take a new `desktop` flag that controls key hints. On a phone, the selected team is saved per match (`rememberSaveable(match.id)`), so a screen rotation keeps scoring for the same team; found in the manager review.
   - `ui/auth/SignInScreen.kt`, `AccessDeniedScreen.kt`, `AccountMenu.kt`: gold card rule, email ellipsis, new avatar.
   - `ui/screens/ComponentGallery.kt`: shows the era rule.
 - **Tests:**
