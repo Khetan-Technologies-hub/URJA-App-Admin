@@ -173,7 +173,7 @@ map callable failures to typed reasons (with the server's message and `details.f
 
 ## Content section and catalogue (ticket #12)
 
-The fifth section is **Content** (owner and organiser). It lists `ContentPage`s from
+The fifth section is **Content** (owner, organiser and coordinator; a coordinator sees only Fixtures, Events and Teams). It lists `ContentPage`s from
 `visibleContentPages(role)`: Sports, Events, Colleges, Teams and Venues for both roles, and Roles
 (ticket #18) for owners only. Roles moved here from its own section so no role sees more than five
 sections.
@@ -205,7 +205,7 @@ There is no map picker yet.
 
 ## Sport scoring setup (ticket #19)
 
-Content → **Scoring** (owner and organiser) sets each sport's counters, score buttons and score
+Content → **Scoring** (owner and organiser; not coordinators) sets each sport's counters, score buttons and score
 text. Everything except the screen lives in `sharedLogic/scoring`:
 
 - `ScoringDefinition` (counters, buttons, `scoreTemplate`) with JSON to and from
@@ -302,7 +302,7 @@ cards, heritage sports, legends, past editions, UDAAN milestones and future cham
 
 ## Fixtures (ticket #11)
 
-**Content → Fixtures** (owner and organiser) lists every fixture, drafts included. It creates and
+**Content → Fixtures** (owner, organiser and coordinator for their sports) lists every fixture, drafts included. It creates and
 edits upcoming fixtures, and imports CSV.
 
 - **Loading:** `CallableMatchRepository` calls `getAdminMatches` (URJA-App#97). `AdminMatch` also

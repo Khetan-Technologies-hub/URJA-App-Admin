@@ -80,7 +80,7 @@ class CoordinatorsScreenUiTest {
         onNodeWithText("later@x.test will coordinate Cricket after their first sign-in", substring = true).assertExists()
         onNodeWithText("Pending · hasn't signed in yet").assertExists()
 
-        onNode(hasText("Remove") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        onNode(hasContentDescription("Remove later@x.test from Cricket") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         onNodeWithText("Remove later@x.test from Cricket?").assertExists()
         onAllNodesWithText("Remove").onLast().performSemanticsAction(SemanticsActions.OnClick)
         waitForIdle()

@@ -59,6 +59,8 @@ class ScoreRulesTest {
         assertTrue(AdminRole.OWNER.canUpdateMatches())
         assertTrue(AdminRole.ORGANISER.canUpdateMatches())
         assertTrue(AdminRole.SCORER.canUpdateMatches())
+        assertTrue(AdminRole.COORDINATOR.canUpdateMatches())
+        assertEquals(emptyList(), validateScoreUpdate(live, AdminRole.COORDINATOR, "1", "0"))
         assertFalse(AdminRole.DESK.canUpdateMatches())
         assertFalse(AdminRole.VIEWER.canUpdateMatches())
         assertFalse(null.canUpdateMatches())

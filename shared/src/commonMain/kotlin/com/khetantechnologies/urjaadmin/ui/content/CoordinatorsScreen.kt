@@ -1,7 +1,12 @@
 package com.khetantechnologies.urjaadmin.ui.content
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -98,11 +104,12 @@ fun CoordinatorsScreen(
     val spacing = UrjaTheme.spacing
     val gutter = if (UrjaTheme.widthClass == WindowWidthClass.COMPACT) spacing.md else spacing.lg
 
-    LaunchedEffect(store) { if (!store.state.value.loaded) store.refresh() }
-    LaunchedEffect(catalog) { if (!catalog.state.value.loaded) catalog.refresh() }
-
     val sports = catalogState.of(CatalogKind.SPORTS)
     val visible = sports.filter { matchesSearch(it.name, coordinatorsOf(state.coordinators, it.id), query) }
+    if (!owner) {
+        EmptyState(LocalizationRegistry.t(Strings.content_owner_only), modifier = Modifier.fillMaxSize())
+        return
+    }
     val send: (CatalogRecord, String, Boolean, () -> Unit) -> Unit = { sport, email, assigned, onConfirmed ->
         scope.launch {
             val outcome = try {
@@ -116,14 +123,15 @@ fun CoordinatorsScreen(
         }
     }
 
-    if (!owner) {
-        EmptyState(LocalizationRegistry.t(Strings.content_owner_only), modifier = Modifier.fillMaxSize())
-        return
-    }
+    LaunchedEffect(store) { if (!store.state.value.loaded) store.refresh() }
+    LaunchedEffect(catalog) { if (!catalog.state.value.loaded) catalog.refresh() }
 
+    // Outside the grid, so a confirmed change or a refusal stays visible however far the list is scrolled.
+    Column(Modifier.fillMaxSize()) {
+    Box(Modifier.padding(horizontal = gutter).padding(top = spacing.sm)) { Outcome(state, sports) }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(UrjaTheme.sizes.fixtureCardMinWidth),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.weight(1f).fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = gutter, vertical = spacing.lg),
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
@@ -132,7 +140,6 @@ fun CoordinatorsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 Text(LocalizationRegistry.t(Strings.coordinators_body), style = UrjaTheme.type.body, color = UrjaTheme.colors.textSecondary)
                 NoticeBanner(LocalizationRegistry.t(Strings.coordinators_refresh_note))
-                Outcome(state, sports)
                 val error = state.loadError
                 when {
                     (!state.loaded && state.loading) || (!catalogState.loaded && catalogState.loading) -> LoadingState(Modifier.fillMaxWidth())
@@ -174,6 +181,8 @@ fun CoordinatorsScreen(
                 adminEmails = adminEmails,
             )
         }
+    }
+
     }
 
     val removeSport = sports.firstOrNull { it.id == removingSport }
@@ -221,7 +230,7 @@ private fun SportCoordinators(
                 modifier = Modifier.semantics { heading() },
             )
             coordinators.forEach { coordinator ->
-                CoordinatorRow(coordinator, selfUid, adminEmails, enabled = !sending, onRemove = { onRemove(coordinator.email) })
+                CoordinatorRow(coordinator, sport.name, selfUid, adminEmails, enabled = !sending, onRemove = { onRemove(coordinator.email) })
             }
             val fieldShown = coordinators.isNotEmpty() || openField || draft.isNotBlank()
             if (!fieldShown) {
@@ -269,6 +278,7 @@ private fun SportCoordinators(
 @Composable
 private fun CoordinatorRow(
     coordinator: Coordinator,
+    sportName: String,
     selfUid: String,
     adminEmails: Map<String, String>,
     enabled: Boolean,
@@ -286,10 +296,14 @@ private fun CoordinatorRow(
         else -> null
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
-        val avatar = Modifier.size(UrjaTheme.sizes.chip)
+        val avatar = Modifier.size(UrjaTheme.sizes.chip).clearAndSetSemantics {}
+        val dash = PathEffect.dashPathEffect(floatArrayOf(6f, 4f))
+        val stroke = UrjaTheme.sizes.border
+        val line = colors.warningBorder
         Box(
-            if (coordinator.pending) avatar.border(UrjaTheme.sizes.border, colors.warningBorder, CircleShape)
-            else avatar.background(colors.primaryContainer, CircleShape),
+            if (coordinator.pending) avatar.drawBehind {
+                drawCircle(color = line, style = Stroke(width = stroke.toPx(), pathEffect = dash))
+            } else avatar.background(colors.primaryContainer, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -304,7 +318,14 @@ private fun CoordinatorRow(
                 Text(it, style = UrjaTheme.type.caption, color = if (coordinator.pending) colors.warningInk else colors.textMuted)
             }
         }
-        UrjaButton(LocalizationRegistry.t(Strings.coordinators_remove), onRemove, variant = UrjaButtonVariant.TEXT, enabled = enabled)
+        IconButton(onClick = onRemove, enabled = enabled, modifier = Modifier.size(UrjaTheme.sizes.touchTarget)) {
+            Icon(
+                Icons.Default.Close,
+                contentDescription = LocalizationRegistry.t(Strings.coordinators_remove_for, coordinator.email, sportName),
+                tint = colors.dangerInk,
+                modifier = Modifier.size(UrjaTheme.sizes.icon),
+            )
+        }
     }
 }
 

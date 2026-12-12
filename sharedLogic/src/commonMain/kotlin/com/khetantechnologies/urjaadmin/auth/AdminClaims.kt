@@ -22,7 +22,7 @@ data class AdminClaims(
     val organizer: Boolean = false,
     /** The proposed `role` claim (backend ticket URJA-App#95); may be absent or unknown. */
     val roleClaim: String? = null,
-    /** The `sportIds` claim: sports a scorer is assigned to (URJA-App#114, #20). */
+    /** The `sportIds` claim: sports a coordinator coordinates or a match organiser is assigned to (URJA-App#156, #40). */
     val sportIds: List<String> = emptyList(),
 )
 

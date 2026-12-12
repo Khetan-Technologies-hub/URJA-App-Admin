@@ -110,6 +110,14 @@ class FixtureFilterTest {
     }
 
     @Test
+    fun coordinatorsSeeAndScoreOnlyTheirSportsNeverOneWithoutASport() {
+        val all = listOf(match("mine", sportId = "cricket"), match("other", sportId = "football"), match("unset"))
+        assertEquals(listOf("mine"), visibleTo(all, session(AdminRole.COORDINATOR, "cricket")).map { it.id })
+        assertEquals(emptyList(), visibleTo(all, session(AdminRole.COORDINATOR)).map { it.id })
+        assertEquals(setOf("cricket", "chess"), sportsScorableBy(session(AdminRole.COORDINATOR, "cricket", "chess")))
+    }
+
+    @Test
     fun everyOtherRoleSeesEveryFixture() {
         val all = listOf(match("mine", sportId = "cricket"), match("other", sportId = "football"), match("unset"))
         assertEquals(all, visibleTo(all, session(AdminRole.OWNER)))

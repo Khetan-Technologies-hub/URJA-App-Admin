@@ -127,6 +127,22 @@ class AuthRepositoryTest {
     }
 
     @Test
+    fun aPendingCoordinatorGetsInOnFirstSignIn() = runTest {
+        val firebase = FakeFirebase()
+        val auth = repo(firebase)
+        auth.pendingAccess = PendingAccessCheck {
+            firebase.claims = { put("role", "coordinator"); put("sportIds", kotlinx.serialization.json.JsonArray(listOf(kotlinx.serialization.json.JsonPrimitive("chess")))) }
+            true
+        }
+
+        auth.signIn()
+
+        val state = assertIs<AuthState.SignedIn>(auth.state.value)
+        assertEquals(AdminRole.COORDINATOR, state.session.role)
+        assertEquals(listOf("chess"), state.session.assignedSportIds)
+    }
+
+    @Test
     fun noPendingAccessOrAFailedCheckStaysAccessDeniedNotSignedOut() = runTest {
         val auth = repo(FakeFirebase())
         auth.pendingAccess = PendingAccessCheck { false }

@@ -417,6 +417,7 @@ object Strings {
     const val coordinators_add = "coordinators_add"
     const val coordinators_add_open = "coordinators_add_open"
     const val coordinators_remove = "coordinators_remove"
+    const val coordinators_remove_for = "coordinators_remove_for"
     const val coordinators_none_notice = "coordinators_none_notice"
     const val coordinators_pending = "coordinators_pending"
     const val coordinators_pending_hint = "coordinators_pending_hint"

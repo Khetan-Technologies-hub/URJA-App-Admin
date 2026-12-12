@@ -42,7 +42,7 @@ class AuthRepository @OptIn(ExperimentalTime::class) constructor(
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
     /**
-     * Applies a pending scorer assignment when a token has no role (#20). Set by [AdminServices]
+     * Applies a pending coordinator assignment when a token has no role (#20, #40). Set by [AdminServices]
      * after the callable client exists, as that client takes its tokens from this repository.
      */
     var pendingAccess: PendingAccessCheck? = null
@@ -110,7 +110,7 @@ class AuthRepository @OptIn(ExperimentalTime::class) constructor(
     }
 
     /**
-     * When the session has no role, asks [pendingAccess] to apply a pending scorer assignment and,
+     * When the session has no role, asks [pendingAccess] to apply a pending coordinator assignment and,
      * if the server says the account has a role now, refreshes the token so it carries it.
      * Returns whether it refreshed. Failures leave the access-denied screen as it was; "Check
      * again" can retry. Must not hold [mutex]: the callable takes its token from [getIdToken].

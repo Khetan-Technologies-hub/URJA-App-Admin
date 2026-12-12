@@ -52,7 +52,7 @@ fun assignerOf(coordinator: Coordinator, selfUid: String, adminEmails: Map<Strin
 /** The server's answer to `assignSportCoordinator`. */
 data class CoordinatorChange(val email: String, val role: AdminRole?, val sportIds: List<String>, val pending: Boolean, val changed: Boolean)
 
-/** `listCoordinators` (owner/organiser) and `assignSportCoordinator` (owner). */
+/** `listCoordinators` and `assignSportCoordinator`, both owner only. */
 interface CoordinatorsRepository {
     @Throws(AdminCallException::class, CancellationException::class)
     suspend fun listCoordinators(): List<Coordinator>
@@ -163,7 +163,7 @@ sealed interface AssignOutcome {
 }
 
 /**
- * Coordinator assignment use case (ticket #20): one change at a time, success only from the server's
+ * Coordinator assignment use case (ticket #40): one change at a time, success only from the server's
  * answer, then a reload of the list. A failed load keeps the last list, marked stale.
  */
 class CoordinatorsStore @OptIn(ExperimentalTime::class) constructor(

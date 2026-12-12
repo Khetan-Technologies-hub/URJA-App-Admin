@@ -408,6 +408,7 @@ object EnglishStrings {
         Strings.coordinators_add to "Assign",
         Strings.coordinators_add_open to "Add coordinator",
         Strings.coordinators_remove to "Remove",
+        Strings.coordinators_remove_for to "Remove {0} from {1}",
         Strings.coordinators_none_notice to "No coordinator yet. Nobody can schedule {0}.",
         Strings.coordinators_pending to "Pending · hasn't signed in yet",
         Strings.coordinators_pending_hint to "The sport applies when they first sign in.",
