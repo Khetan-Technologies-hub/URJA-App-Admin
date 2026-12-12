@@ -17,6 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
@@ -24,7 +25,7 @@ import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
 enum class UrjaButtonVariant { PRIMARY, SECONDARY, DANGER, TEXT }
 
 /**
- * The only button screens use. At least [com.khetantechnologies.urjaadmin.ui.theme.UrjaSizes.touchTarget]
+ * The only button screens use: 12 dp radius, no shadow. At least [com.khetantechnologies.urjaadmin.ui.theme.UrjaSizes.touchTarget]
  * tall. While [loading] the button is disabled and shows a spinner, so a request in flight can
  * never be submitted twice.
  */
@@ -63,6 +64,7 @@ fun UrjaButton(
         }
     }
     when (variant) {
+        // DANGER is tonal (red ink on a red tint), as in the design system's Remove button.
         UrjaButtonVariant.PRIMARY, UrjaButtonVariant.DANGER -> Button(
             onClick = onClick,
             modifier = sized,
@@ -70,8 +72,8 @@ fun UrjaButton(
             shape = shape,
             contentPadding = padding,
             colors = ButtonDefaults.buttonColors(
-                containerColor = if (variant == UrjaButtonVariant.DANGER) colors.danger else colors.primary,
-                contentColor = if (variant == UrjaButtonVariant.DANGER) colors.onDanger else colors.onPrimary,
+                containerColor = if (variant == UrjaButtonVariant.DANGER) colors.dangerContainer else colors.primary,
+                contentColor = if (variant == UrjaButtonVariant.DANGER) colors.dangerInk else colors.onPrimary,
                 disabledContainerColor = colors.surfaceAlt,
                 disabledContentColor = colors.textDisabled,
             ),
@@ -83,9 +85,9 @@ fun UrjaButton(
             enabled = isEnabled,
             shape = shape,
             contentPadding = padding,
-            border = BorderStroke(sizes.border, if (isEnabled) colors.outline else colors.divider),
+            border = BorderStroke(sizes.border, if (isEnabled) colors.primary else colors.divider),
             colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = colors.surface,
+                containerColor = Color.Transparent,
                 contentColor = colors.primary,
                 disabledContainerColor = colors.surfaceAlt,
                 disabledContentColor = colors.textDisabled,

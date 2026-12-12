@@ -1,6 +1,23 @@
 package com.khetantechnologies.urjaadmin.ui.matches
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import com.khetantechnologies.urjaadmin.scoring.ScoringButton
+import com.khetantechnologies.urjaadmin.ui.components.StateLine
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -41,6 +58,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
@@ -78,12 +96,15 @@ internal fun ScoreboardPanel(
     scope: CoroutineScope,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Pointer-and-keyboard device: shows key hints. Touch devices never do. */
+    desktop: Boolean = false,
 ) {
     val state by store.state.collectAsState()
     val spacing = UrjaTheme.spacing
     val focus = remember { FocusRequester() }
     var confirmStart by remember { mutableStateOf(false) }
     var confirmClose by remember { mutableStateOf(false) }
+    var phoneSide by remember { mutableStateOf(Side.A) }
     val definition = state.board.definition
     val tap: (Side, String) -> Unit = { side, id -> scope.launch { store.tap(side, id) } }
     // Never while a request is in flight; with scores waiting to send, ask first.
@@ -154,10 +175,20 @@ internal fun ScoreboardPanel(
                     NoticeBanner(LocalizationRegistry.t(Strings.portal_unreadable_score, match.scoreA, match.scoreB))
                     UrjaButton(LocalizationRegistry.t(Strings.portal_start_from_zero), { store.startFromZero() }, variant = UrjaButtonVariant.SECONDARY)
                 }
-                TeamBoard(match.teamA.ifBlank { match.teamAShort }, state.board.scoreA, Side.A, state, tap)
-                HorizontalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
-                TeamBoard(match.teamB.ifBlank { match.teamBShort }, state.board.scoreB, Side.B, state, tap)
-                Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                val nameA = match.teamA.ifBlank { match.teamAShort }
+                val nameB = match.teamB.ifBlank { match.teamBShort }
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if (maxWidth >= UrjaTheme.sizes.scoreboardSideBySideMin) {
+                        // Desktop board: both teams' pads side by side, with key hints.
+                        Row(horizontalArrangement = Arrangement.spacedBy(spacing.lg)) {
+                            TeamBoard(nameA, state.board.scoreA, Side.A, state, tap, desktop, Modifier.weight(1f))
+                            TeamBoard(nameB, state.board.scoreB, Side.B, state, tap, desktop, Modifier.weight(1f))
+                        }
+                    } else {
+                        PhoneBoard(nameA, nameB, phoneSide, { phoneSide = it }, state, tap)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.md), verticalAlignment = Alignment.CenterVertically) {
                     UrjaButton(
                         LocalizationRegistry.t(Strings.portal_undo),
                         { scope.launch { store.undo() } },
@@ -165,15 +196,16 @@ internal fun ScoreboardPanel(
                         enabled = state.board.canUndo && state.canTap,
                     )
                     if (state.pending.isNotEmpty()) {
-                        Text(
+                        StateLine(
                             LocalizationRegistry.t(Strings.portal_pending, state.pending.size),
-                            style = UrjaTheme.type.label,
-                            color = UrjaTheme.colors.warningInk,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            Icons.Default.Refresh,
+                            UrjaTheme.colors.primary,
                         )
                     }
                 }
-                Text(LocalizationRegistry.t(Strings.portal_shortcuts_hint), style = UrjaTheme.type.caption, color = UrjaTheme.colors.textMuted)
+                if (desktop) {
+                    Text(LocalizationRegistry.t(Strings.portal_shortcuts_hint), style = UrjaTheme.type.caption, color = UrjaTheme.colors.textMuted)
+                }
             }
         }
     }
@@ -299,46 +331,182 @@ private fun Confirmed(state: ScorerBoardState) {
         NoticeBanner(LocalizationRegistry.t(Strings.match_score_stale, confirmed.scoreA, confirmed.scoreB, time))
         return
     }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(UrjaTheme.spacing.xs),
-        modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-    ) {
-        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = UrjaTheme.colors.successInk, modifier = Modifier.size(UrjaTheme.sizes.iconSmall))
-        Text(LocalizationRegistry.t(Strings.match_score_confirmed, confirmed.scoreA, confirmed.scoreB, time), style = UrjaTheme.type.label, color = UrjaTheme.colors.successInk)
+    StateLine(
+        LocalizationRegistry.t(Strings.match_score_confirmed, confirmed.scoreA, confirmed.scoreB, time),
+        Icons.Default.Check,
+        UrjaTheme.colors.successInk,
+    )
+}
+
+/** Presentation only: the cricket preset's wicket button gets the red "out" style and a full-width row. */
+private const val OUT_BUTTON_ID = "wicket"
+
+private enum class PadStyle { NORMAL, HOT, OUT }
+
+/** A "hot" button adds 4 or more to the main counter (boundaries); everything else is normal. */
+private fun ScorerBoardState.padStyle(button: ScoringButton): PadStyle {
+    val main = board.definition.counters.firstOrNull { it.main }?.key
+    return when {
+        button.id == OUT_BUTTON_ID -> PadStyle.OUT
+        button.effects.any { it.counter == main && it.delta >= HOT_DELTA } -> PadStyle.HOT
+        else -> PadStyle.NORMAL
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+private const val HOT_DELTA = 4
+
+/** One score button: mono label, optional key hint underneath. Calls straight through to [onClick]. */
 @Composable
-private fun TeamBoard(team: String, score: String, side: Side, state: ScorerBoardState, tap: (Side, String) -> Unit) {
+private fun PadButton(label: String, hint: String?, style: PadStyle, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = UrjaTheme.colors
+    val container = when {
+        !enabled -> colors.surfaceAlt
+        style == PadStyle.HOT -> colors.primary
+        style == PadStyle.OUT -> colors.dangerContainer
+        else -> colors.surface
+    }
+    val ink = when {
+        !enabled -> colors.textDisabled
+        style == PadStyle.HOT -> colors.onPrimary
+        style == PadStyle.OUT -> colors.dangerInk
+        else -> colors.textPrimary
+    }
+    val line = when {
+        style == PadStyle.OUT && enabled -> colors.danger
+        style == PadStyle.HOT && enabled -> colors.primary
+        else -> colors.divider
+    }
+    Column(
+        modifier
+            .heightIn(min = if (hint != null) UrjaTheme.sizes.padHeightTall else UrjaTheme.sizes.padHeight)
+            .clip(UrjaTheme.shapes.md)
+            .background(container)
+            .border(UrjaTheme.sizes.border, line, UrjaTheme.shapes.md)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = label }
+            .padding(horizontal = UrjaTheme.spacing.xs),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            label,
+            style = if (label.length > 2) UrjaTheme.type.padLong else UrjaTheme.type.pad,
+            color = ink,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (hint != null) Text(hint, style = UrjaTheme.type.padHint, color = ink.copy(alpha = 0.7f), maxLines = 1)
+    }
+}
+
+/** The sport's buttons in [columns] columns; "out" buttons go last, full width, when [outFullWidth]. */
+@Composable
+private fun PadGrid(
+    state: ScorerBoardState,
+    side: Side,
+    columns: Int,
+    outFullWidth: Boolean,
+    showHints: Boolean,
+    tap: (Side, String) -> Unit,
+) {
     val spacing = UrjaTheme.spacing
-    UrjaCard {
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(team, style = UrjaTheme.type.subtitle, color = UrjaTheme.colors.textPrimary, modifier = Modifier.weight(1f).semantics { heading() }, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(score, style = UrjaTheme.type.score, color = UrjaTheme.colors.textPrimary)
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                state.board.definition.buttons.forEach { button ->
-                    val key = button.shortcut?.let { if (side == Side.B) "⇧${it.uppercase()}" else it.uppercase() }
-                    UrjaButton(
-                        text = key?.let { "${button.label}  ($it)" } ?: button.label,
-                        onClick = { tap(side, button.id) },
-                        variant = UrjaButtonVariant.SECONDARY,
-                        enabled = state.canTap,
-                        modifier = Modifier.heightIn(min = UrjaTheme.sizes.touchTarget).widthIn(min = UrjaTheme.sizes.touchTarget),
-                    )
+    val buttons = state.board.definition.buttons
+    val (full, grid) = if (outFullWidth) buttons.partition { state.padStyle(it) == PadStyle.OUT } else emptyList<ScoringButton>() to buttons
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+        grid.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                row.forEach { button ->
+                    val hint = button.shortcut?.takeIf { showHints }?.let { if (side == Side.B) "⇧${it.uppercase()}" else it.uppercase() }
+                    PadButton(button.label, hint, state.padStyle(button), state.canTap, { tap(side, button.id) }, Modifier.weight(1f))
                 }
+                // Keep the last row's cells the same width as the rest.
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+        full.forEach { button ->
+            PadButton(button.label, null, PadStyle.OUT, state.canTap, { tap(side, button.id) }, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** Desktop: one team's score and its pad with key hints. */
+@Composable
+private fun TeamBoard(
+    team: String,
+    score: String,
+    side: Side,
+    state: ScorerBoardState,
+    tap: (Side, String) -> Unit,
+    showHints: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = UrjaTheme.spacing
+    UrjaCard(modifier, era = UrjaTheme.colors.accentGold) {
+        Text(
+            team,
+            style = UrjaTheme.type.title,
+            color = UrjaTheme.colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(score, style = UrjaTheme.type.score, color = UrjaTheme.colors.textPrimary, maxLines = 1)
+        HorizontalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
+        PadGrid(state, side, columns = 5, outFullWidth = false, showHints = showHints, tap = tap)
+    }
+}
+
+/**
+ * Phone: both scores at the top (tap a team to score for it), then one 3-column pad in thumb reach
+ * with the boundary buttons highlighted and the out button full width.
+ */
+@Composable
+private fun PhoneBoard(
+    nameA: String,
+    nameB: String,
+    side: Side,
+    onSide: (Side) -> Unit,
+    state: ScorerBoardState,
+    tap: (Side, String) -> Unit,
+) {
+    val spacing = UrjaTheme.spacing
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+        UrjaCard(Modifier.fillMaxWidth(), era = UrjaTheme.colors.accentGold) {
+            TeamScoreRow(nameA, state.board.scoreA, side == Side.A) { onSide(Side.A) }
+            HorizontalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
+            TeamScoreRow(nameB, state.board.scoreB, side == Side.B) { onSide(Side.B) }
+        }
+        PadGrid(state, side, columns = 3, outFullWidth = true, showHints = false, tap = tap)
+    }
+}
+
+@Composable
+private fun TeamScoreRow(name: String, score: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = UrjaTheme.colors
+    val bar = UrjaTheme.sizes.eraStripeHeight
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = UrjaTheme.sizes.touchTarget)
+            .background(if (selected) colors.surfaceAlt else Color.Transparent)
+            .drawBehind {
+                if (selected) drawRect(colors.primary, size = Size(bar.toPx(), size.height))
+            }
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = UrjaTheme.spacing.md, vertical = UrjaTheme.spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(UrjaTheme.spacing.md),
+    ) {
+        Text(name, style = UrjaTheme.type.subtitle, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(score, style = UrjaTheme.type.scoreCompact, color = colors.textPrimary, maxLines = 1)
     }
 }
 
 /** The scoreboard as a bottom sheet on phones and narrow windows; it can't be swiped away mid-send. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-internal fun ScoreboardSheet(match: AdminMatch, store: ScorerBoardStore, scope: CoroutineScope, onClose: () -> Unit) {
+internal fun ScoreboardSheet(match: AdminMatch, store: ScorerBoardStore, scope: CoroutineScope, onClose: () -> Unit, desktop: Boolean = false) {
     val boardState = store.state.collectAsState().value
     // Swiping away is blocked while a request is in flight or scores wait to send; the close
     // button asks first in that case.
@@ -353,6 +521,6 @@ internal fun ScoreboardSheet(match: AdminMatch, store: ScorerBoardStore, scope: 
         containerColor = UrjaTheme.colors.surface,
         scrimColor = UrjaTheme.colors.scrim,
     ) {
-        ScoreboardPanel(match, store, scope, onClose, Modifier.fillMaxWidth())
+        ScoreboardPanel(match, store, scope, onClose, Modifier.fillMaxWidth(), desktop)
     }
 }

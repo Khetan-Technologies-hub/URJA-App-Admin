@@ -36,7 +36,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.VerticalDivider
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.model.AdminRole
@@ -57,68 +60,8 @@ internal fun Section.icon(): ImageVector = when (this) {
 internal fun roleLabel(role: AdminRole?): String =
     LocalizationRegistry.t(role?.labelKey ?: Strings.role_none)
 
-/** Four era accents in fest order: the app's brand mark. Decorative. */
-@Composable
-internal fun EraStripe(modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().height(UrjaTheme.sizes.eraStripeHeight)) {
-        UrjaTheme.colors.eraStripe.forEach { color ->
-            Box(Modifier.weight(1f).fillMaxHeight().background(color))
-        }
-    }
-}
-
-/** Expanded (desktop) navigation: dark sidebar with app name, role and sections. */
-@Composable
-internal fun Sidebar(
-    sections: List<Section>,
-    selected: Section?,
-    role: AdminRole?,
-    onSelect: (Section) -> Unit,
-) {
-    val colors = UrjaTheme.colors
-    val spacing = UrjaTheme.spacing
-    Column(
-        Modifier
-            .width(UrjaTheme.sizes.sidebarWidth)
-            .fillMaxHeight()
-            .background(colors.navBackground),
-    ) {
-        EraStripe()
-        Column(Modifier.padding(spacing.lg), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-            Text(LocalizationRegistry.t(Strings.app_name), style = UrjaTheme.type.title, color = colors.navContent)
-            Text(roleLabel(role), style = UrjaTheme.type.caption, color = colors.navContentMuted)
-        }
-        Column(
-            Modifier.selectableGroup().padding(horizontal = spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(spacing.xs),
-        ) {
-            sections.forEach { section ->
-                val isSelected = section == selected
-                val content = if (isSelected) colors.onNavSelected else colors.navContent
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = UrjaTheme.sizes.touchTarget)
-                        .clip(UrjaTheme.shapes.md)
-                        .background(if (isSelected) colors.navSelected else Color.Transparent)
-                        .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(section) })
-                        .padding(end = spacing.md),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(spacing.md),
-                ) {
-                    Box(
-                        Modifier
-                            .width(UrjaTheme.sizes.navIndicatorWidth)
-                            .height(UrjaTheme.sizes.icon)
-                            .background(if (isSelected) colors.navIndicator else Color.Transparent),
-                    )
-                    Icon(section.icon(), contentDescription = null, tint = content, modifier = Modifier.size(UrjaTheme.sizes.icon))
-                    Text(LocalizationRegistry.t(section.titleKey), style = UrjaTheme.type.label, color = content)
-                }
-            }
-        }
-    }
-}
+/** The fest wordmark in the rail; a logotype, not translated copy. */
+private const val BRAND_MARK = "U'27"
 
 /** Where the section navigation sits. */
 internal enum class NavLayout { BOTTOM_BAR, RAIL, SIDEBAR }
@@ -139,9 +82,10 @@ internal fun navLayoutFor(width: Dp, height: Dp, desktop: Boolean, sizes: UrjaSi
 }
 
 /**
- * Side navigation for tablets in landscape and medium desktop windows. The items share the full
- * height of the rail, and the rail is wide enough for the longest label on one line (growing with
- * the font size up to the sidebar width; beyond that the label ellipsizes, full text stays in semantics).
+ * Side navigation (Desktop and landscape tablets): a fixed-width rail with the U'27 mark on top
+ * and stacked icon-over-label items, the selected one in a [UrjaTheme.colors.navSelected] pill.
+ * Wide enough for the longest label on one line, growing with the font size; beyond that the label
+ * ellipsizes and the full text stays in semantics.
  */
 @Composable
 internal fun Rail(sections: List<Section>, selected: Section?, onSelect: (Section) -> Unit) {
@@ -149,38 +93,39 @@ internal fun Rail(sections: List<Section>, selected: Section?, onSelect: (Sectio
     val spacing = UrjaTheme.spacing
     Column(
         Modifier
-            // Grows to fit the longest label at large font sizes, up to the sidebar width.
-            .widthIn(min = UrjaTheme.sizes.railWidth, max = UrjaTheme.sizes.sidebarWidth)
+            .widthIn(min = UrjaTheme.sizes.railWidth)
             .width(IntrinsicSize.Max)
             .fillMaxHeight()
-            .background(colors.surface)
-            .padding(vertical = spacing.sm)
+            .background(colors.navBackground)
+            .padding(vertical = spacing.lg, horizontal = spacing.sm)
             .selectableGroup(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
+        Text(
+            BRAND_MARK,
+            style = UrjaTheme.type.brand,
+            color = colors.primary,
+            modifier = Modifier.padding(bottom = spacing.md),
+        )
         sections.forEach { section ->
             val isSelected = section == selected
-            val content = if (isSelected) colors.primary else colors.textMuted
+            val content = if (isSelected) colors.onNavSelected else colors.navContentMuted
             Column(
                 Modifier
-                    .weight(1f)
                     .fillMaxWidth()
                     .heightIn(min = UrjaTheme.sizes.touchTarget)
+                    .clip(UrjaTheme.shapes.md)
+                    .background(if (isSelected) colors.navSelected else Color.Transparent)
                     .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(section) })
-                    .padding(horizontal = spacing.xs),
+                    .padding(horizontal = spacing.xs, vertical = spacing.sm),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(spacing.xs, Alignment.CenterVertically),
             ) {
-                Box(
-                    Modifier
-                        .clip(UrjaTheme.shapes.lg)
-                        .background(if (isSelected) colors.primaryContainer else Color.Transparent)
-                        .padding(horizontal = spacing.lg, vertical = spacing.xs),
-                ) {
-                    Icon(section.icon(), contentDescription = null, tint = content, modifier = Modifier.size(UrjaTheme.sizes.icon))
-                }
+                Icon(section.icon(), contentDescription = null, tint = content, modifier = Modifier.size(UrjaTheme.sizes.icon))
                 Text(
                     LocalizationRegistry.t(section.titleKey),
-                    style = UrjaTheme.type.caption,
+                    style = UrjaTheme.type.caption.copy(fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium),
                     color = content,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -190,32 +135,44 @@ internal fun Rail(sections: List<Section>, selected: Section?, onSelect: (Sectio
     }
 }
 
+/** The Desktop navigation rail with its right hairline, as drawn in the canvas. */
+@Composable
+internal fun Sidebar(sections: List<Section>, selected: Section?, onSelect: (Section) -> Unit) {
+    Row(Modifier.fillMaxHeight()) {
+        Rail(sections, selected, onSelect)
+        VerticalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
+    }
+}
+
 /** Bottom navigation for phones, tablets in portrait and narrow desktop windows; items share the full width. */
 @Composable
 internal fun BottomBar(sections: List<Section>, selected: Section?, onSelect: (Section) -> Unit) {
     val colors = UrjaTheme.colors
-    NavigationBar(containerColor = colors.surface, contentColor = colors.textPrimary) {
-        sections.forEach { section ->
-            NavigationBarItem(
-                selected = section == selected,
-                onClick = { onSelect(section) },
-                icon = { Icon(section.icon(), contentDescription = null) },
-                label = {
-                    Text(
-                        LocalizationRegistry.t(section.titleKey),
-                        style = UrjaTheme.type.caption,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = colors.primary,
-                    selectedTextColor = colors.primary,
-                    indicatorColor = colors.primaryContainer,
-                    unselectedIconColor = colors.textMuted,
-                    unselectedTextColor = colors.textMuted,
-                ),
-            )
+    Column {
+        HorizontalDivider(thickness = UrjaTheme.sizes.border, color = colors.divider)
+        NavigationBar(containerColor = colors.surface, contentColor = colors.textPrimary, tonalElevation = UrjaTheme.sizes.noElevation) {
+            sections.forEach { section ->
+                NavigationBarItem(
+                    selected = section == selected,
+                    onClick = { onSelect(section) },
+                    icon = { Icon(section.icon(), contentDescription = null) },
+                    label = {
+                        Text(
+                            LocalizationRegistry.t(section.titleKey),
+                            style = UrjaTheme.type.caption.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = colors.onNavSelected,
+                        selectedTextColor = colors.onNavSelected,
+                        indicatorColor = colors.navSelected,
+                        unselectedIconColor = colors.textMuted,
+                        unselectedTextColor = colors.textMuted,
+                    ),
+                )
+            }
         }
     }
 }

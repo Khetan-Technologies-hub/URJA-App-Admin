@@ -1,6 +1,9 @@
 package com.khetantechnologies.urjaadmin.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -40,7 +43,12 @@ fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(spacing.md, Alignment.CenterVertically),
     ) {
-        Icon(icon, contentDescription = null, tint = colors.textMuted, modifier = Modifier.size(UrjaTheme.sizes.iconLarge))
+        Box(
+            Modifier.size(UrjaTheme.sizes.iconLarge + UrjaTheme.spacing.xl).background(colors.primaryContainer, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = colors.primaryInk, modifier = Modifier.size(UrjaTheme.sizes.icon))
+        }
         if (title != null) {
             Text(
                 title,

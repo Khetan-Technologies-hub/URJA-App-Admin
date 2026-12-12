@@ -28,7 +28,6 @@ import com.khetantechnologies.urjaadmin.ui.components.ErrorBanner
 import com.khetantechnologies.urjaadmin.ui.components.UrjaButton
 import com.khetantechnologies.urjaadmin.ui.components.UrjaButtonVariant
 import com.khetantechnologies.urjaadmin.ui.components.UrjaCard
-import com.khetantechnologies.urjaadmin.ui.shell.EraStripe
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
 
 /**
@@ -96,7 +95,7 @@ fun SignInScreen(
     }
 }
 
-/** Centred card on the page background with the era stripe on top; scrolls at large text sizes. */
+/** Centred card on the page background with the gold rule on top; scrolls at large text sizes. */
 @Composable
 internal fun AuthCardLayout(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val spacing = UrjaTheme.spacing
@@ -109,10 +108,8 @@ internal fun AuthCardLayout(modifier: Modifier = Modifier, content: @Composable 
             .padding(spacing.lg),
         contentAlignment = Alignment.Center,
     ) {
-        UrjaCard(Modifier.widthIn(max = UrjaTheme.sizes.authCardMaxWidth).fillMaxWidth()) {
-            EraStripe(Modifier.fillMaxWidth())
+        UrjaCard(Modifier.widthIn(max = UrjaTheme.sizes.authCardMaxWidth).fillMaxWidth(), era = UrjaTheme.colors.accentGold) {
             Column(
-                modifier = Modifier.padding(top = spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(spacing.lg),
                 content = content,
             )

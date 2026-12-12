@@ -118,3 +118,19 @@ private fun Banner(
         }
     }
 }
+
+/**
+ * One line of sync state under a score or list: "Server confirmed" in success green with a check,
+ * or "N waiting to send" in primary with a refresh mark. Announced politely when it changes.
+ */
+@Composable
+fun StateLine(text: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(UrjaTheme.spacing.sm),
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(UrjaTheme.sizes.iconSmall))
+        Text(text, style = UrjaTheme.type.bodySmall, color = color)
+    }
+}

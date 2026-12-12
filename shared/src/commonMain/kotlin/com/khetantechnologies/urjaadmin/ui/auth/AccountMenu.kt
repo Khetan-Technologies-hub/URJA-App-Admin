@@ -1,6 +1,7 @@
 package com.khetantechnologies.urjaadmin.ui.auth
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,13 +53,16 @@ fun AccountMenu(session: UserSession, stale: Boolean, onSignOut: () -> Unit) {
             modifier = Modifier.semantics { contentDescription = "$menuLabel: $name" },
         ) {
             Box(
-                Modifier.size(UrjaTheme.sizes.icon + spacing.sm).background(colors.primary, CircleShape),
+                Modifier
+                    .size(UrjaTheme.sizes.icon + spacing.sm)
+                    .background(colors.primaryContainer, CircleShape)
+                    .border(UrjaTheme.sizes.border, colors.accentGold, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     name.firstOrNull()?.uppercase() ?: "?",
                     style = UrjaTheme.type.label,
-                    color = colors.onPrimary,
+                    color = colors.primaryInk,
                 )
             }
         }

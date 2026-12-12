@@ -1,6 +1,6 @@
 package com.khetantechnologies.urjaadmin.ui.components
 
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
 
 /**
- * A single-choice filter or option chip in URJA colours, with a 48 dp touch target and a check mark
+ * A single-choice filter or option chip: ink pill when selected, with a 48 dp touch target and a check mark
  * when selected (so selection never relies on colour alone).
  */
 @Composable
@@ -30,25 +30,26 @@ fun UrjaFilterChip(
         onClick = onClick,
         enabled = enabled,
         label = { Text(label, style = UrjaTheme.type.label, maxLines = 1) },
-        modifier = modifier.heightIn(min = UrjaTheme.sizes.touchTarget),
+        // 40 dp pill as drawn; Material still pads the touch target out to 48 dp.
+        modifier = modifier.height(UrjaTheme.sizes.chip),
         leadingIcon = if (selected) {
             { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(UrjaTheme.sizes.iconSmall)) }
         } else {
             null
         },
-        shape = UrjaTheme.shapes.md,
+        shape = UrjaTheme.shapes.pill,
         colors = FilterChipDefaults.filterChipColors(
             containerColor = colors.surface,
-            labelColor = colors.textSecondary,
-            selectedContainerColor = colors.primaryContainer,
-            selectedLabelColor = colors.primary,
-            selectedLeadingIconColor = colors.primary,
+            labelColor = colors.textPrimary,
+            selectedContainerColor = colors.textPrimary,
+            selectedLabelColor = colors.background,
+            selectedLeadingIconColor = colors.background,
         ),
         border = FilterChipDefaults.filterChipBorder(
             enabled = enabled,
             selected = selected,
-            borderColor = colors.outline,
-            selectedBorderColor = colors.primary,
+            borderColor = colors.divider,
+            selectedBorderColor = colors.textPrimary,
             borderWidth = UrjaTheme.sizes.border,
             selectedBorderWidth = UrjaTheme.sizes.border,
         ),

@@ -28,8 +28,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -85,7 +84,9 @@ import com.khetantechnologies.urjaadmin.ui.components.StaleBanner
 import com.khetantechnologies.urjaadmin.ui.components.StatusChip
 import com.khetantechnologies.urjaadmin.ui.components.UrjaButton
 import com.khetantechnologies.urjaadmin.ui.components.UrjaButtonVariant
+import com.khetantechnologies.urjaadmin.ui.components.DraftChip
 import com.khetantechnologies.urjaadmin.ui.components.UrjaCard
+import com.khetantechnologies.urjaadmin.ui.components.UrjaFilterChip
 import com.khetantechnologies.urjaadmin.ui.components.UrjaTextField
 import com.khetantechnologies.urjaadmin.ui.theme.LocalWindowWidthClass
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
@@ -195,7 +196,9 @@ fun MatchesScreen(
                 store = boardStore,
                 scope = scope,
                 onClose = { selectedId = null },
-                modifier = Modifier.width(UrjaTheme.sizes.matchPanelWidth).fillMaxHeight().background(UrjaTheme.colors.surface),
+                // Wide enough for both teams' pads side by side (the Desktop board).
+                modifier = Modifier.weight(1.6f).fillMaxHeight().background(UrjaTheme.colors.surface),
+                desktop = desktop,
             )
         } else if (wide && selected != null && updates != null && definitionsPending) {
             VerticalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)
@@ -221,7 +224,7 @@ fun MatchesScreen(
         }
     }
     if (!wide && selected != null && boardStore != null) {
-        ScoreboardSheet(selected, boardStore, scope, onClose = { selectedId = null })
+        ScoreboardSheet(selected, boardStore, scope, onClose = { selectedId = null }, desktop = desktop)
     } else if (!wide && selected != null && updates != null && definitionsPending) {
         ButtonsUnavailableSheet(selected, definitionsState, onRetry = retryDefinitions, onClose = { selectedId = null })
     } else if (!wide && selected != null && updateStore != null) {
@@ -338,34 +341,7 @@ private fun SportChips(sports: List<String>, selected: String?, onSelect: (Strin
 
 @Composable
 private fun SportChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val colors = UrjaTheme.colors
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(label, style = UrjaTheme.type.label, maxLines = 1) },
-        modifier = Modifier.heightIn(min = UrjaTheme.sizes.touchTarget),
-        leadingIcon = if (selected) {
-            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(UrjaTheme.sizes.iconSmall)) }
-        } else {
-            null
-        },
-        shape = UrjaTheme.shapes.md,
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = colors.surface,
-            labelColor = colors.textSecondary,
-            selectedContainerColor = colors.primaryContainer,
-            selectedLabelColor = colors.primary,
-            selectedLeadingIconColor = colors.primary,
-        ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true,
-            selected = selected,
-            borderColor = colors.outline,
-            selectedBorderColor = colors.primary,
-            borderWidth = UrjaTheme.sizes.border,
-            selectedBorderWidth = UrjaTheme.sizes.border,
-        ),
-    )
+    UrjaFilterChip(label, selected, onClick)
 }
 
 @Composable
@@ -465,40 +441,36 @@ private fun FixtureCard(match: AdminMatch, onClick: (() -> Unit)? = null) {
     val colors = UrjaTheme.colors
     val spacing = UrjaTheme.spacing
     val showScores = match.status != MatchStatus.UPCOMING
-    UrjaCard(Modifier.fillMaxWidth(), onClick = onClick) {
+    val live = match.status == MatchStatus.LIVE
+    val muted = if (live) colors.onInverseMuted else colors.textMuted
+    // Live is the one loud card: floodlight surface in both themes.
+    UrjaCard(Modifier.fillMaxWidth(), onClick = onClick, era = colors.accentGold, inverse = live) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            StatusChip(match.status)
-            if (!match.published) {
-                Text(
-                    LocalizationRegistry.t(Strings.matches_draft),
-                    style = UrjaTheme.type.caption,
-                    color = colors.completedInk,
-                    modifier = Modifier.background(colors.completedContainer, UrjaTheme.shapes.sm)
-                        .padding(horizontal = spacing.sm, vertical = spacing.xxs),
-                )
-            }
             Text(
-                listOf(match.sport, match.stage).filter { it.isNotBlank() }.joinToString(" · "),
-                style = UrjaTheme.type.bodySmall,
-                color = colors.textSecondary,
+                listOf(match.sport, match.stage).filter { it.isNotBlank() }.joinToString(" · ").uppercase(),
+                style = UrjaTheme.type.eyebrow,
+                color = if (live) colors.onInverseMuted else colors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (!match.published) DraftChip()
+            StatusChip(match.status)
         }
         Column(
             verticalArrangement = Arrangement.spacedBy(spacing.xs),
-            modifier = if (match.status == MatchStatus.LIVE) {
+            modifier = if (live) {
                 Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
             } else {
                 Modifier
             },
         ) {
-            TeamRow(match.teamA, match.teamAShort, match.scoreA.takeIf { showScores }, match.officialWinner == match.teamA)
-            TeamRow(match.teamB, match.teamBShort, match.scoreB.takeIf { showScores }, match.officialWinner == match.teamB)
+            val ink = if (live) colors.onInverse else colors.textPrimary
+            TeamRow(match.teamA, match.teamAShort, match.scoreA.takeIf { showScores }, match.officialWinner == match.teamA, ink, muted)
+            TeamRow(match.teamB, match.teamBShort, match.scoreB.takeIf { showScores }, match.officialWinner == match.teamB, ink, muted)
         }
-        if (match.status == MatchStatus.LIVE && match.clockOrDetail.isNotBlank()) {
-            Text(match.clockOrDetail, style = UrjaTheme.type.label, color = colors.live)
+        if (live && match.clockOrDetail.isNotBlank()) {
+            Text(match.clockOrDetail, style = UrjaTheme.type.label, color = colors.inversePrimary)
         }
         val winner = match.officialWinner
         if (match.status == MatchStatus.COMPLETED && !winner.isNullOrBlank()) {
@@ -509,12 +481,12 @@ private fun FixtureCard(match: AdminMatch, onClick: (() -> Unit)? = null) {
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            Text(kickoffTimeLabel(match), style = UrjaTheme.type.mono, color = colors.textMuted)
+            Text(kickoffTimeLabel(match), style = UrjaTheme.type.mono, color = muted)
             if (match.venueName.isNotBlank()) {
                 Text(
                     match.venueName,
                     style = UrjaTheme.type.bodySmall,
-                    color = colors.textMuted,
+                    color = muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -525,19 +497,18 @@ private fun FixtureCard(match: AdminMatch, onClick: (() -> Unit)? = null) {
 }
 
 @Composable
-private fun TeamRow(name: String, short: String, score: String?, winner: Boolean) {
-    val colors = UrjaTheme.colors
+private fun TeamRow(name: String, short: String, score: String?, winner: Boolean, ink: Color, muted: Color) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(UrjaTheme.spacing.sm)) {
         Text(
             name.ifBlank { short },
-            style = if (winner) UrjaTheme.type.subtitle else UrjaTheme.type.body.copy(fontWeight = FontWeight.Medium),
-            color = colors.textPrimary,
+            style = if (winner) UrjaTheme.type.subtitle else UrjaTheme.type.body,
+            color = if (winner) ink else muted.takeIf { score == null } ?: ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (score != null) {
-            Text(score, style = UrjaTheme.type.mono.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
+            Text(score, style = UrjaTheme.type.mono.copy(fontWeight = FontWeight.Bold), color = ink, maxLines = 1)
         }
     }
 }

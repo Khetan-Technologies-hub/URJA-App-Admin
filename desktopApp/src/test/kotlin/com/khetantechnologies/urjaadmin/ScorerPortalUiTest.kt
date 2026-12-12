@@ -5,6 +5,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -78,7 +79,7 @@ class ScorerPortalUiTest {
         waitForIdle()
 
         // A button tap continues from the live score.
-        onNode(hasText("4  (4)") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        onNode(hasContentDescription("4") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         waitForIdle()
         // Shown on the board and, once the fixture list refreshes, on the card too.
         onAllNodesWithText("104/2 (10.1)", substring = true).onFirst().assertExists()
@@ -132,6 +133,6 @@ class ScorerPortalUiTest {
         onNodeWithText("Update live score").assertDoesNotExist()
         onNode(hasText("Retry") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         waitForIdle()
-        onNode(hasText("4  (4)") and hasClickAction()).assertExists()
+        onNode(hasContentDescription("4") and hasClickAction()).assertExists()
     }
 }

@@ -5,7 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Dense 4 dp spacing scale from `docs/design-system.md`. */
+/** 4 dp spacing scale from `docs/design-system.md`. */
 @Immutable
 data class UrjaSpacing(
     val xxs: Dp = 2.dp,
@@ -31,9 +31,17 @@ data class UrjaSizes(
     val spinnerInline: Dp = 18.dp,
     val spinnerStroke: Dp = 2.dp,
     val border: Dp = 1.dp,
+    /** Filter chip height; the touch target is still 48 dp. */
+    val chip: Dp = 40.dp,
+    val statusChip: Dp = 28.dp,
+    val noElevation: Dp = 0.dp,
+    /** Score pad button heights: phone pad, and desktop pad with a key hint. */
+    val padHeight: Dp = 64.dp,
+    val padHeightTall: Dp = 72.dp,
+    /** Width at which the scoreboard shows both teams side by side. */
+    val scoreboardSideBySideMin: Dp = 720.dp,
     val focusRing: Dp = 2.dp,
-    val sidebarWidth: Dp = 240.dp,
-    val railWidth: Dp = 104.dp,
+    val railWidth: Dp = 88.dp,
     val eraStripeHeight: Dp = 4.dp,
     val navIndicatorWidth: Dp = 3.dp,
     val liveDot: Dp = 8.dp,
@@ -50,7 +58,8 @@ data class UrjaSizes(
 
 @Immutable
 data class UrjaShapes(
-    val sm: RoundedCornerShape = RoundedCornerShape(4.dp),
-    val md: RoundedCornerShape = RoundedCornerShape(8.dp),
-    val lg: RoundedCornerShape = RoundedCornerShape(12.dp),
+    val sm: RoundedCornerShape = RoundedCornerShape(8.dp),
+    val md: RoundedCornerShape = RoundedCornerShape(12.dp),
+    val lg: RoundedCornerShape = RoundedCornerShape(16.dp),
+    val pill: RoundedCornerShape = RoundedCornerShape(percent = 50),
 )

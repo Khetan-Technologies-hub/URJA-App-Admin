@@ -107,7 +107,7 @@ fun ComponentGallery(modifier: Modifier = Modifier) {
         }
 
         GallerySection(t(Strings.gallery_cards)) {
-            UrjaCard(Modifier.widthIn(max = sizes.formMaxWidth).fillMaxWidth(), onClick = {}) {
+            UrjaCard(Modifier.widthIn(max = sizes.formMaxWidth).fillMaxWidth(), onClick = {}, era = UrjaTheme.colors.eraUdaan) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     Text(
                         t(Strings.sample_card_title),
