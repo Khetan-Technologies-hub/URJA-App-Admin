@@ -22,3 +22,7 @@ node_modules/
 iosApp/Configuration/Secrets.xcconfig
 GoogleService-Info.plist
 google-services.json
+
+# Local state from Claude Code plugins (ruflo / AgentDB)
+.claude-flow/
+agentdb.db*

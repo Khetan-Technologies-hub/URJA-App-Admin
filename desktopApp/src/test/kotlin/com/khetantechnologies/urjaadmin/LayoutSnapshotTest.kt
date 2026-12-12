@@ -42,7 +42,17 @@ import kotlin.test.assertTrue
 class LayoutSnapshotTest {
     private val outDir = File("build/layout-snapshots").apply { mkdirs() }
 
+    /** Read by [Themed]; every snapshot renders once in Paper and once in Floodlight (`-dark`). */
+    private var dark = false
+
     private fun snapshot(name: String, width: Int, height: Int, fontScale: Float = 1f, content: @Composable () -> Unit) {
+        dark = false
+        render(name, width, height, fontScale, content)
+        dark = true
+        render("$name-dark", width, height, fontScale, content)
+    }
+
+    private fun render(name: String, width: Int, height: Int, fontScale: Float, content: @Composable () -> Unit) {
         val scene = ImageComposeScene(width, height, Density(1f, fontScale), content = content)
         try {
             scene.render()
@@ -176,7 +186,7 @@ class LayoutSnapshotTest {
     }
 
     @Composable
-    private fun Themed(content: @Composable () -> Unit) = UrjaAdminTheme { content() }
+    private fun Themed(content: @Composable () -> Unit) = UrjaAdminTheme(dark = dark) { content() }
 
     @Test
     fun componentGallery() {
@@ -187,7 +197,7 @@ class LayoutSnapshotTest {
 
     @Composable
     private fun Gallery(widthClass: WindowWidthClass) {
-        UrjaAdminTheme {
+        UrjaAdminTheme(dark = dark) {
             CompositionLocalProvider(LocalWindowWidthClass provides widthClass) {
                 ComponentGallery(Modifier.background(UrjaTheme.colors.background))
             }

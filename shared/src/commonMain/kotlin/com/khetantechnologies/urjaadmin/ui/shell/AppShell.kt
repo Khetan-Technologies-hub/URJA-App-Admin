@@ -117,7 +117,7 @@ fun AppShell(
                 Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
                     if (sections.isNotEmpty()) {
                         when (navLayout) {
-                            NavLayout.SIDEBAR -> Sidebar(sections, selected.takeUnless { showGallery }, role, select)
+                            NavLayout.SIDEBAR -> Sidebar(sections, selected.takeUnless { showGallery }, select)
                             NavLayout.RAIL -> {
                                 Rail(sections, selected.takeUnless { showGallery }, select)
                                 VerticalDivider(thickness = UrjaTheme.sizes.border, color = UrjaTheme.colors.divider)

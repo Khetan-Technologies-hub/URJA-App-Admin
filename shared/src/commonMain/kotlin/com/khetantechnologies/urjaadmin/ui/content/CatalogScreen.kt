@@ -221,15 +221,16 @@ private fun RecordList(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RecordRow(kind: CatalogKind, record: CatalogRecord, selected: Boolean, onClick: () -> Unit) {
     val colors = UrjaTheme.colors
     val spacing = UrjaTheme.spacing
-    UrjaCard(onClick = onClick, modifier = if (selected) Modifier.background(colors.primaryContainer, UrjaTheme.shapes.md) else Modifier) {
+    UrjaCard(onClick = onClick, modifier = if (selected) Modifier.background(colors.primaryContainer, UrjaTheme.shapes.lg) else Modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
             Text(record.name, style = UrjaTheme.type.subtitle, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(summary(kind, record), style = UrjaTheme.type.bodySmall, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.xs), verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
                 Flag(
                     LocalizationRegistry.t(if (record.published) Strings.catalog_published else Strings.catalog_draft),
                     if (record.published) colors.successContainer else colors.completedContainer,

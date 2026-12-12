@@ -52,7 +52,7 @@ fun <T> DataTable(
     val rowHeight = if (UrjaTheme.widthClass == WindowWidthClass.EXPANDED) sizes.tableRowExpanded else sizes.tableRowCompact
     Surface(
         modifier = modifier,
-        shape = UrjaTheme.shapes.md,
+        shape = UrjaTheme.shapes.lg,
         color = colors.surface,
         border = BorderStroke(sizes.border, colors.divider),
     ) {
@@ -68,8 +68,8 @@ fun <T> DataTable(
                         Box(Modifier.weight(column.weight).padding(horizontal = spacing.md)) {
                             Text(
                                 column.header,
-                                style = UrjaTheme.type.label,
-                                color = colors.textSecondary,
+                                style = UrjaTheme.type.eyebrow,
+                                color = colors.primary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.semantics { heading() },
