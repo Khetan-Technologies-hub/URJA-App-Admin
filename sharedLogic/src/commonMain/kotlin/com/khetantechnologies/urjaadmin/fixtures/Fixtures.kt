@@ -68,7 +68,7 @@ data class FixtureDraft(
         get() = if (DATE.matches(date.trim()) && TIME.matches(time.trim())) IstTime.isoAt(date, time) else null
 
     /** The kick-off as the form shows it (`Wed 11 Dec · 04:30 PM`), or `null` until both parts are valid. */
-    val kickoffLabel: String? get() = IstTime.kickoffLabel(date, time)
+    val kickoffLabel: String? get() = IstTime.kickoffParts(date, time)?.let { (day, clock) -> day + LocalizationRegistry.t(Strings.list_separator) + clock }
 
     /** The kick-off for the form field: the full label, or the day alone while the time is still to pick; `null` when empty. */
     val kickoffDisplay: String?
@@ -463,6 +463,8 @@ data class FixtureEditState(
     val serverMessage: String? = null,
     val serverReason: FixtureBlockReason? = null,
     val serverField: String? = null,
+    /** The last save was of a new fixture (the form had no existing match). */
+    val savedAsNew: Boolean = false,
     /** The CSV rows read on the device. */
     val importRows: List<CsvRow> = emptyList(),
     /** The CSV couldn't be read: no header, or a required column is missing. */
@@ -495,9 +497,11 @@ fun FixtureEditState.questionError(path: String): String? {
 }
 
 /** The refusal of the last save when it names no form field, so it belongs in a banner; `null` otherwise. */
-fun FixtureEditState.bannerError(): String? {
+fun FixtureEditState.bannerError(questionCount: Int = Int.MAX_VALUE): String? {
     val failure = error ?: return null
-    if (FixtureRules.formField(serverField) != null || FixtureRules.isQuestionField(serverField)) return null
+    val questionIndex = serverField?.takeIf { FixtureRules.isQuestionField(it) }?.substringAfter('[')?.substringBefore(']')?.toIntOrNull()
+    // A question path whose question isn't on the form has nowhere to show, so it goes in the banner.
+    if (FixtureRules.formField(serverField) != null || (questionIndex != null && questionIndex < questionCount)) return null
     return serverReason?.let { LocalizationRegistry.t(it.messageKey) }
         ?: (LocalizationRegistry.t(failure.messageKey) + (serverMessage?.takeIf { failure.showsServerMessage }?.let { "\n" + LocalizationRegistry.t(Strings.call_error_server_said, it) } ?: ""))
 }
@@ -505,6 +509,9 @@ fun FixtureEditState.bannerError(): String? {
 /** Whether the CSV rows now read are exactly the rows of a valid server dry run, so an import may be committed. */
 val FixtureEditState.canCommitImport: Boolean
     get() = !importing && dryRun?.valid == true && dryRunRows != null && dryRunRows == importRows
+
+/** A new fixture's save that the server answered as an update: an existing fixture had the same ID, so it was changed, not created. */
+val FixtureEditState.mergedIntoExisting: Boolean get() = savedAsNew && lastSaved?.created == false
 
 /** A picked CSV file is bigger than an import takes; thrown by a platform file chooser. */
 class CsvFileTooLargeException : Exception("CSV file too large")
@@ -567,7 +574,7 @@ class FixtureEditStore @OptIn(ExperimentalTime::class) constructor(
                 }
                 return FixtureSaveOutcome()
             }
-            _state.update { it.copy(saving = false, lastSaved = saved, savedAtMillis = nowMillis()) }
+            _state.update { it.copy(saving = false, lastSaved = saved, savedAtMillis = nowMillis(), savedAsNew = original == null) }
             saved
         } finally {
             lock.unlock()

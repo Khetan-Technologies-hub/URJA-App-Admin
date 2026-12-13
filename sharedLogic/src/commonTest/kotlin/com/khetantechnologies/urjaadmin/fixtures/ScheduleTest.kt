@@ -108,9 +108,10 @@ class ScheduleTest {
 
     private class Server : FixtureRepository {
         var error: AdminCallException? = null
+        var created = true
         override suspend fun upsert(id: String, fields: Map<String, JsonElement>, platform: AdminPlatform): UpsertFixtureResult {
             error?.let { throw it }
-            return UpsertFixtureResult(id, created = true, changed = true)
+            return UpsertFixtureResult(id, created = created, changed = true)
         }
         override suspend fun import(rows: List<Map<String, JsonElement>>, dryRun: Boolean, platform: AdminPlatform) =
             ImportResult(dryRun, true, !dryRun, rows.map { ImportRow((it["id"] as JsonPrimitive).content, "create", null, null, null) })
@@ -305,5 +306,43 @@ class ScheduleTest {
     fun theSameTeamTwiceIsBlockedOnTeamB() {
         val same = good.copy(id = "m_x", teamBId = good.teamAId)
         assertEquals(FixtureBlockReason.SAME_TEAM, FixtureRules.validate(same, catalog, emptySet(), true).first { it.field == "teamBId" }.reason)
+    }
+
+    @Test
+    fun aNewFixtureTheServerUpdatedInsteadOfCreatingIsFlagged() = runTest {
+        val server = Server().apply { created = false }
+        val store = FixtureEditStore(server, AdminPlatform.DESKTOP)
+        store.save(FixtureRules.withId(good, emptySet(), true), null, catalog, emptySet())
+        assertTrue(store.state.value.mergedIntoExisting, "an ID collision must not read as a plain save")
+        // An ordinary edit of an existing fixture is not a merge, nor is a real create.
+        val edit = FixtureEditStore(Server().apply { created = false }, AdminPlatform.DESKTOP)
+        edit.save(FixtureRules.withId(good, emptySet(), true), good, catalog, emptySet())
+        assertFalse(edit.state.value.mergedIntoExisting)
+        val create = FixtureEditStore(Server(), AdminPlatform.DESKTOP)
+        create.save(FixtureRules.withId(good, emptySet(), true), null, catalog, emptySet())
+        assertFalse(create.state.value.mergedIntoExisting)
+    }
+
+    @Test
+    fun aQuestionErrorForAQuestionNotOnTheFormGoesInTheBanner() = runTest {
+        val server = Server().apply { error = AdminCallException(AdminCallError.INVALID_INPUT, "bad", field = "bonusQuestions[3].options") }
+        val store = FixtureEditStore(server, AdminPlatform.DESKTOP)
+        store.save(FixtureRules.withId(good, emptySet(), true), null, catalog, emptySet())
+        assertNull(store.state.value.bannerError(questionCount = 4), "question 3 exists, so it shows there")
+        assertNotNull(store.state.value.bannerError(questionCount = 1), "question 3 isn't on the form")
+        assertNotNull(store.state.value.bannerError(questionCount = 0))
+    }
+
+    @Test
+    fun aNewFormsBlankFestDayBlocksTheSave() {
+        val blank = good.copy(dayNumber = "")
+        assertEquals(FixtureBlockReason.BAD_DAY, FixtureRules.validate(blank, catalog, emptySet(), true).first { it.field == "dayNumber" }.reason)
+        assertEquals("", FixtureDraft(dayNumber = "").dayNumber)
+    }
+
+    @Test
+    fun aTooLargeFileHasItsOwnException() {
+        assertEquals("CSV file too large", CsvFileTooLargeException().message)
+        assertTrue(CsvFileTooLargeException() is Exception)
     }
 }

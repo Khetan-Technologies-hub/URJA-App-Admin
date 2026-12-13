@@ -638,6 +638,7 @@ object Strings {
     const val schedule_more_options = "schedule_more_options"
     const val schedule_time_missing = "schedule_time_missing"
     const val schedule_not_found = "schedule_not_found"
+    const val schedule_saved_existing = "schedule_saved_existing"
     const val schedule_no_sports = "schedule_no_sports"
     const val schedule_no_events = "schedule_no_events"
     const val schedule_no_teams = "schedule_no_teams"

@@ -620,6 +620,7 @@ object EnglishStrings {
         Strings.schedule_import_confirm_body to "The server checked these rows. Importing saves them as shown; nothing is saved until you confirm.",
         Strings.schedule_phone_note to "Importing from CSV is available in the Desktop app. You can still view and edit matches here.",
         Strings.schedule_time_missing to "{0} · pick a time",
+        Strings.schedule_saved_existing to "{0} already existed, so this changed it instead of creating a new match. Check the schedule.",
         Strings.schedule_not_found to "This match isn't in the list any more.",
         Strings.schedule_no_sports to "You aren't assigned a sport yet. Ask an owner to assign you.",
         Strings.schedule_no_events to "There are no events for your sports yet. Add one under Content first.",

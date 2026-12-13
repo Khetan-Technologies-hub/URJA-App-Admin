@@ -3,6 +3,7 @@ package com.khetantechnologies.urjaadmin
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -68,6 +69,7 @@ class ScheduleUiTest {
 
     private class Server : MatchRepository, FixtureRepository {
         val imports = mutableListOf<Boolean>()
+        val upserts = mutableListOf<String>()
         override suspend fun getMatches() = listOf(
             AdminMatch(
                 "c_draft", sportId = "s_cricket", sport = "Cricket", stage = "Semi-final 1", dayNumber = 1, venueName = "Main Ground",
@@ -78,7 +80,10 @@ class ScheduleUiTest {
                 teamA = "Grandmasters", teamB = "Rooks", kickoffAtMillis = 1_802_959_200_000L, status = MatchStatus.UPCOMING,
             ),
         )
-        override suspend fun upsert(id: String, fields: Map<String, JsonElement>, platform: AdminPlatform) = UpsertFixtureResult(id, created = true, changed = true)
+        override suspend fun upsert(id: String, fields: Map<String, JsonElement>, platform: AdminPlatform): UpsertFixtureResult {
+            upserts += id
+            return UpsertFixtureResult(id, created = true, changed = true)
+        }
         override suspend fun import(rows: List<Map<String, JsonElement>>, dryRun: Boolean, platform: AdminPlatform): ImportResult {
             imports += dryRun
             return ImportResult(dryRun, true, !dryRun, rows.map { ImportRow((it["id"] as JsonPrimitive).content, "create", null, null, null) })
@@ -218,5 +223,48 @@ class ScheduleUiTest {
         assertEquals(1, onAllNodes(hasText("Schedule")).fetchSemanticsNodes().size)
         click("Schedule")
         onNodeWithText("Schedule arrives in a later release.").assertExists()
+    }
+
+    @Test
+    fun aStaleImportDiffIsGoneAfterLeavingAndReturning() = runComposeUiTest {
+        show(owner, Server(), pickCsv = { null })
+        click("Import CSV")
+        onNode(hasSetTextAction()).performTextReplacement(
+            "id,eventId,teamAId,teamBId,venueId,dayNumber,date,time,stage\nm_final,ev_cricket,team_tiet,team_pec,v_ground,2,2027-02-19,18:00,Final",
+        )
+        click("Check with the server")
+        onNodeWithText("Every row is valid", substring = true).assertExists()
+        click("Cancel")
+        click("Import CSV")
+        onNodeWithText("Every row is valid", substring = true).assertDoesNotExist()
+        onNode(hasText("Import 1 fixtures")).assertDoesNotExist()
+    }
+
+    @Test
+    fun aTooLargeCsvFileSaysSo() = runComposeUiTest {
+        show(owner, Server(), pickCsv = { throw com.khetantechnologies.urjaadmin.fixtures.CsvFileTooLargeException() })
+        click("Import CSV")
+        click("Choose CSV file…")
+        onNodeWithText("too large", substring = true).assertExists()
+    }
+
+    @Test
+    fun theDropdownReadsItsChosenValueOrPlaceholder() = runComposeUiTest {
+        show(coordinator, Server())
+        click("New match")
+        val event = androidx.compose.ui.test.hasContentDescription("Event *")
+        onNode(event).assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Select…"))
+        pick("Event *", "Cricket Cup")
+        onNode(event).assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Cricket Cup"))
+    }
+
+    @Test
+    fun aNewMatchStartsWithABlankFestDayAndCannotSaveWithoutOne() = runComposeUiTest {
+        val server = Server()
+        show(coordinator, server)
+        click("New match")
+        click("Save match")
+        onNodeWithText("Enter a day from 1 to 30.").assertExists()
+        assertEquals(emptyList(), server.upserts)
     }
 }

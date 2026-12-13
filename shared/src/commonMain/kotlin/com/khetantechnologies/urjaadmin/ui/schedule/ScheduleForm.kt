@@ -67,6 +67,7 @@ import com.khetantechnologies.urjaadmin.fixtures.FixtureRules
 import com.khetantechnologies.urjaadmin.fixtures.bannerError
 import com.khetantechnologies.urjaadmin.fixtures.fieldError
 import com.khetantechnologies.urjaadmin.fixtures.isEditable
+import com.khetantechnologies.urjaadmin.fixtures.mergedIntoExisting
 import com.khetantechnologies.urjaadmin.fixtures.questionError
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
@@ -157,7 +158,7 @@ internal fun ScheduleForm(
                 if (!draft.published) DraftChip()
             }
             Outcome(state, original?.stage?.takeIf { it.isNotBlank() } ?: draft.stage.trim())
-            state.bannerError()?.let { ErrorBanner(it) }
+            state.bannerError(draft.bonusQuestions.size)?.let { ErrorBanner(it) }
             if (!editable) NoticeBanner(LocalizationRegistry.t(Strings.fixture_not_editable, match?.status?.name))
             if (!isNew) NoticeBanner(LocalizationRegistry.t(Strings.fixture_locked_note))
             if (catalogState.loaded && catalogView.of(CatalogKind.EVENTS).isEmpty()) NoticeBanner(LocalizationRegistry.t(Strings.schedule_no_events))
@@ -284,7 +285,7 @@ private fun KickoffField(draft: FixtureDraft, error: String?, enabled: Boolean, 
     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         Text(LocalizationRegistry.t(Strings.form_required_mark, label), style = UrjaTheme.type.label, color = colors.textSecondary)
         Surface(
-            modifier = Modifier.fillMaxWidth().heightIn(min = UrjaTheme.sizes.touchTarget).semantics {
+            modifier = Modifier.fillMaxWidth().heightIn(min = UrjaTheme.sizes.fieldHeight).semantics {
                 contentDescription = label + (shown?.let { ", $it" } ?: "")
                 if (error != null) error(error)
             }.clickable(enabled = enabled, role = Role.Button) { step = 1 },
@@ -297,8 +298,7 @@ private fun KickoffField(draft: FixtureDraft, error: String?, enabled: Boolean, 
                     shown ?: LocalizationRegistry.t(Strings.schedule_kickoff_empty),
                     style = UrjaTheme.type.mono,
                     color = if (!enabled) colors.textDisabled else if (shown == null) colors.textMuted else colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 2,
                     modifier = Modifier.weight(1f),
                 )
                 Icon(Icons.Default.DateRange, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(UrjaTheme.sizes.icon))
@@ -400,6 +400,10 @@ private fun Toggle(labelKey: String, checked: Boolean, enabled: Boolean, onChang
 private fun Outcome(state: FixtureEditState, name: String) {
     if (state.error != null) return
     val saved = state.lastSaved ?: return
+    if (state.mergedIntoExisting) {
+        NoticeBanner(LocalizationRegistry.t(Strings.schedule_saved_existing, name), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        return
+    }
     val time = state.savedAtMillis?.let(IstTime::formatTime).orEmpty()
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(UrjaTheme.spacing.xs), modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
         Icon(Icons.Default.CheckCircle, contentDescription = null, tint = UrjaTheme.colors.successInk, modifier = Modifier.size(UrjaTheme.sizes.iconSmall))

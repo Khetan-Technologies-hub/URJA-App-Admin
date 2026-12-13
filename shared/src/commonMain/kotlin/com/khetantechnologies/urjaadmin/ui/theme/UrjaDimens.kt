@@ -22,6 +22,8 @@ data class UrjaSpacing(
 data class UrjaSizes(
     /** Minimum size of anything a finger or pointer can activate. */
     val touchTarget: Dp = 48.dp,
+    /** Height of a form field (Material's outlined text field minimum). */
+    val fieldHeight: Dp = 56.dp,
     val tableRowCompact: Dp = 48.dp,
     val tableRowExpanded: Dp = 40.dp,
     val tableColumnMinWidth: Dp = 96.dp,

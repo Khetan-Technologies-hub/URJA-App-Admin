@@ -72,7 +72,7 @@ import javax.imageio.ImageIO
 import kotlin.test.Test
 
 /**
- * Renders the Content pages (Fixtures included), Roles (admins and audit log) and the Leaderboard on
+ * Renders the Content pages, the Schedule section, Roles (admins and audit log) and the Leaderboard on
  * Desktop, tablet and phone, each also at 2x font, in Paper and Floodlight, to `build/layout-snapshots` for review (#39). Fails only if a frame
  * cannot be rendered.
  */

@@ -1,8 +1,6 @@
 package com.khetantechnologies.urjaadmin.matches
 
 import com.khetantechnologies.urjaadmin.data.parseIsoMillis
-import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
-import com.khetantechnologies.urjaadmin.i18n.Strings
 
 /**
  * Fest times are always shown in India Standard Time (UTC+05:30, no daylight saving), whatever the
@@ -81,10 +79,10 @@ object IstTime {
         return "${WEEKDAYS[(day + 4).mod(7L).toInt()]} ${dayOfMonth.pad()} ${MONTHS[month - 1]}"
     }
 
-    /** `Wed 11 Dec · 04:30 PM` for an IST [date] and [time], as the form shows a kick-off; `null` if invalid. */
-    fun kickoffLabel(date: String, time: String): String? {
+    /** `Wed 11 Dec` and `04:30 PM` for an IST [date] and [time], to be joined by the caller; `null` if either is invalid. */
+    fun kickoffParts(date: String, time: String): Pair<String, String>? {
         val millis = parseEntry("${date.trim()} ${time.trim()}") ?: return null
-        return formatWeekdayDate(millis) + LocalizationRegistry.t(Strings.list_separator) + formatTime(millis).removeSuffix(" IST")
+        return formatWeekdayDate(millis) to formatTime(millis).removeSuffix(" IST")
     }
 
     /** `09 Dec 2026, 07:30 PM IST`. */
