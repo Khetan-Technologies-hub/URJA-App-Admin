@@ -698,14 +698,14 @@ Write-once by Functions, in the same transaction as the change. `owner` reads it
 
 ### 6.2 Publish the schedule
 
-1. Import fixtures (CSV, easiest on Desktop) or create them one by one (`upsertFixture`, status `UPCOMING`).
+1. In the **Schedule** section (owner: all sports; coordinator: their sports), import fixtures (CSV, Desktop only for now) or create them one by one (`upsertFixture`, status `UPCOMING`).
 2. Per fixture, set event, teams, venue, `dayNumber`, `kickoffAt` (IST), `stage`, stream and bonus questions. The server derives the labels and denormalised names.
 3. Validation:
    - venue double-booking
    - team overlap
    - `kickoffAt` on the right fest day
    - 2–6 options per question
-   - scorer assigned
+   - ~~scorer assigned~~ (superseded: organisers are picked per match, ticket #42, so a fixture has no scorer to check)
 4. Set `published: true`. The Users app shows it on next load, or live after A13.
 5. After publishing, edit time or venue through `upsertFixture` and offer a `SCHEDULE_CHANGE` announcement. Teams and questions lock once predictions exist.
 
