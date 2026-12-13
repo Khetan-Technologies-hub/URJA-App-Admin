@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import com.khetantechnologies.urjaadmin.fixtures.CsvFileTooLargeException
 import com.khetantechnologies.urjaadmin.fixtures.FixtureBlockReason
 import com.khetantechnologies.urjaadmin.fixtures.FixtureEditStore
 import com.khetantechnologies.urjaadmin.fixtures.canCommitImport
@@ -56,7 +57,7 @@ internal fun ScheduleImport(store: FixtureEditStore, pickCsv: (suspend () -> Str
     val spacing = UrjaTheme.spacing
     var csv by rememberSaveable { mutableStateOf("") }
     var confirmCount by rememberSaveable { mutableStateOf<Int?>(null) }
-    var fileFailed by rememberSaveable { mutableStateOf(false) }
+    var fileError by rememberSaveable { mutableStateOf<String?>(null) }
     val gutter = if (UrjaTheme.widthClass == WindowWidthClass.COMPACT) spacing.md else spacing.xl
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -77,7 +78,7 @@ internal fun ScheduleImport(store: FixtureEditStore, pickCsv: (suspend () -> Str
                     LocalizationRegistry.t(Strings.schedule_import_file),
                     {
                         scope.launch {
-                            fileFailed = false
+                            fileError = null
                             try {
                                 pickCsv()?.let {
                                     csv = it
@@ -85,8 +86,10 @@ internal fun ScheduleImport(store: FixtureEditStore, pickCsv: (suspend () -> Str
                                 }
                             } catch (cancellation: CancellationException) {
                                 throw cancellation
+                            } catch (failure: CsvFileTooLargeException) {
+                                fileError = Strings.schedule_import_file_too_large
                             } catch (failure: Exception) {
-                                fileFailed = true
+                                fileError = Strings.schedule_import_file_failed
                             }
                         }
                     },
@@ -94,7 +97,7 @@ internal fun ScheduleImport(store: FixtureEditStore, pickCsv: (suspend () -> Str
                     enabled = !state.importing,
                 )
             }
-            if (fileFailed) ErrorBanner(LocalizationRegistry.t(Strings.schedule_import_file_failed))
+            fileError?.let { ErrorBanner(LocalizationRegistry.t(it)) }
             UrjaTextField(csv, { csv = it; store.clearImport() }, LocalizationRegistry.t(Strings.import_csv_label), Modifier.fillMaxWidth(), singleLine = false, enabled = !state.importing)
             UrjaButton(
                 LocalizationRegistry.t(Strings.import_check),

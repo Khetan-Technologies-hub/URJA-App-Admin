@@ -67,6 +67,7 @@ import com.khetantechnologies.urjaadmin.fixtures.FixtureRules
 import com.khetantechnologies.urjaadmin.fixtures.bannerError
 import com.khetantechnologies.urjaadmin.fixtures.fieldError
 import com.khetantechnologies.urjaadmin.fixtures.isEditable
+import com.khetantechnologies.urjaadmin.fixtures.questionError
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.matches.IstTime
@@ -115,13 +116,19 @@ internal fun ScheduleForm(
     val spacing = UrjaTheme.spacing
     val colors = UrjaTheme.colors
     val original = remember(match?.id) { match?.let(FixtureDraft::from) }
-    var draft by rememberSaveable(match?.id, stateSaver = DraftSaver) { mutableStateOf(original ?: FixtureDraft()) }
+    var draft by rememberSaveable(match?.id, stateSaver = DraftSaver) { mutableStateOf(original ?: FixtureDraft(dayNumber = "")) }
     var tried by rememberSaveable { mutableStateOf(false) }
     val isNew = original == null
     val editable = match?.isEditable() ?: true
     val existingIds = remember(allMatches) { allMatches.map { it.id }.toSet() }
     val toSend = FixtureRules.withId(draft, existingIds, isNew)
     val problems = remember(toSend, catalogView, existingIds) { FixtureRules.validate(toSend, catalogView, existingIds, isNew) }
+    // Editing a field forgets the server's refusal of it.
+    fun change(field: String, next: FixtureDraft) {
+        draft = next
+        store.clearFieldError(field)
+    }
+    fun required(key: String) = LocalizationRegistry.t(Strings.form_required_mark, LocalizationRegistry.t(key))
     fun fieldError(field: String): String? = state.fieldError(field)
         ?: problems.firstOrNull { FixtureRules.formField(it.field) == field }?.takeIf { tried }?.let { LocalizationRegistry.t(it.reason.messageKey) }
     val enabled = editable && !state.saving
@@ -149,10 +156,11 @@ internal fun ScheduleForm(
                 )
                 if (!draft.published) DraftChip()
             }
-            Outcome(state)
+            Outcome(state, original?.stage?.takeIf { it.isNotBlank() } ?: draft.stage.trim())
             state.bannerError()?.let { ErrorBanner(it) }
             if (!editable) NoticeBanner(LocalizationRegistry.t(Strings.fixture_not_editable, match?.status?.name))
             if (!isNew) NoticeBanner(LocalizationRegistry.t(Strings.fixture_locked_note))
+            if (catalogState.loaded && catalogView.of(CatalogKind.EVENTS).isEmpty()) NoticeBanner(LocalizationRegistry.t(Strings.schedule_no_events))
             when {
                 catalogState.loading && !catalogState.loaded -> LoadingState(Modifier.fillMaxWidth())
                 !catalogState.loaded && catalogState.loadError != null ->
@@ -163,52 +171,56 @@ internal fun ScheduleForm(
             val teams = catalogView.of(CatalogKind.TEAMS).filter { draft.eventId.isNotBlank() && it.text("eventId") == draft.eventId }.map { DropdownOption(it.id, it.name) }
             val venues = catalogView.of(CatalogKind.VENUES).map { DropdownOption(it.id, it.name) }
             val pick = LocalizationRegistry.t(Strings.schedule_select)
-            val teamHelp = if (draft.eventId.isBlank()) LocalizationRegistry.t(Strings.schedule_event_first) else null
+            val teamHelp = when {
+                draft.eventId.isBlank() -> LocalizationRegistry.t(Strings.schedule_event_first)
+                teams.isEmpty() && catalogState.loaded -> LocalizationRegistry.t(Strings.schedule_no_teams)
+                else -> null
+            }
 
             FieldPair(
                 twoColumns,
                 {
                     UrjaDropdownField(
-                        LocalizationRegistry.t(Strings.fixture_field_event), draft.eventId, events,
+                        required(Strings.fixture_field_event), draft.eventId, events,
                         onSelect = { id ->
-                            draft = draft.copy(
+                            change("eventId", draft.copy(
                                 eventId = id,
                                 venueId = draft.venueId.ifBlank { catalogView.find(CatalogKind.EVENTS, id)?.text("venueId").orEmpty() },
                                 // A team of another event can't stay.
                                 teamAId = draft.teamAId.takeIf { t -> catalogView.find(CatalogKind.TEAMS, t)?.text("eventId") == id }.orEmpty(),
                                 teamBId = draft.teamBId.takeIf { t -> catalogView.find(CatalogKind.TEAMS, t)?.text("eventId") == id }.orEmpty(),
-                            )
+                            ))
                         },
                         placeholder = pick, helper = if (scopedToSports) LocalizationRegistry.t(Strings.schedule_help_event) else null, error = fieldError("eventId"), enabled = enabled,
                     )
                 },
-                { TextField(draft.stage, { draft = draft.copy(stage = it) }, Strings.fixture_field_stage, fieldError("stage"), enabled) },
+                { TextField(draft.stage, { change("stage", draft.copy(stage = it)) }, Strings.fixture_field_stage, fieldError("stage"), enabled) },
             )
             FieldPair(
                 twoColumns,
-                { UrjaDropdownField(LocalizationRegistry.t(Strings.fixture_field_team_a), draft.teamAId, teams, { draft = draft.copy(teamAId = it) }, pick, helper = teamHelp, error = fieldError("teamAId"), enabled = enabled) },
-                { UrjaDropdownField(LocalizationRegistry.t(Strings.fixture_field_team_b), draft.teamBId, teams, { draft = draft.copy(teamBId = it) }, pick, helper = teamHelp, error = fieldError("teamBId"), enabled = enabled) },
+                { UrjaDropdownField(required(Strings.fixture_field_team_a), draft.teamAId, teams, { change("teamAId", draft.copy(teamAId = it)) }, pick, helper = teamHelp, error = fieldError("teamAId"), enabled = enabled) },
+                { UrjaDropdownField(required(Strings.fixture_field_team_b), draft.teamBId, teams, { change("teamBId", draft.copy(teamBId = it)) }, pick, helper = teamHelp, error = fieldError("teamBId"), enabled = enabled) },
             )
             FieldPair(
                 twoColumns,
-                { UrjaDropdownField(LocalizationRegistry.t(Strings.fixture_field_venue), draft.venueId, venues, { draft = draft.copy(venueId = it) }, pick, error = fieldError("venueId"), enabled = enabled) },
+                { UrjaDropdownField(required(Strings.fixture_field_venue), draft.venueId, venues, { change("venueId", draft.copy(venueId = it)) }, pick, error = fieldError("venueId"), enabled = enabled) },
                 {
                     KickoffField(draft, fieldError("kickoff"), enabled) { picked ->
                         // A new match on a day that already has fixtures takes that fest day.
-                        draft = if (isNew) picked.copy(dayNumber = FixtureRules.dayNumberOn(picked.date, allMatches) ?: picked.dayNumber) else picked
+                        change("kickoff", if (isNew) picked.copy(dayNumber = FixtureRules.dayNumberOn(picked.date, allMatches) ?: picked.dayNumber) else picked)
                     }
                 },
             )
             FieldPair(
                 twoColumns,
-                { TextField(draft.dayNumber, { draft = draft.copy(dayNumber = it) }, Strings.fixture_field_day, fieldError("dayNumber"), enabled, keyboard = KeyboardType.Number) },
-                { TextField(draft.durationMinutes, { draft = draft.copy(durationMinutes = it) }, Strings.fixture_field_duration, fieldError("durationMinutes"), enabled, Strings.fixture_help_duration, KeyboardType.Number) },
+                { TextField(draft.dayNumber, { change("dayNumber", draft.copy(dayNumber = it)) }, Strings.fixture_field_day, fieldError("dayNumber"), enabled, keyboard = KeyboardType.Number) },
+                { TextField(draft.durationMinutes, { change("durationMinutes", draft.copy(durationMinutes = it)) }, Strings.fixture_field_duration, fieldError("durationMinutes"), enabled, Strings.fixture_help_duration, KeyboardType.Number) },
             )
 
             Text(LocalizationRegistry.t(Strings.schedule_more_options), style = UrjaTheme.type.eyebrow, color = colors.primaryInk, modifier = Modifier.padding(top = spacing.sm).semantics { heading() })
             Toggle(Strings.fixture_field_streamed, draft.isStreamed, enabled) { draft = draft.copy(isStreamed = it) }
-            if (draft.isStreamed) TextField(draft.streamChannel, { draft = draft.copy(streamChannel = it) }, Strings.fixture_field_channel, fieldError("streamChannel"), enabled)
-            Questions(draft, catalogView, problems, tried, enabled) { draft = it }
+            if (draft.isStreamed) TextField(draft.streamChannel, { change("streamChannel", draft.copy(streamChannel = it)) }, Strings.fixture_field_channel, fieldError("streamChannel"), enabled, required = false)
+            Questions(draft, catalogView, problems, tried, enabled, state) { change("bonusQuestions", it) }
 
             if (tried && problems.isNotEmpty()) ErrorBanner(LocalizationRegistry.t(Strings.fixture_fix))
             FlowRow(
@@ -268,7 +280,7 @@ private fun KickoffField(draft: FixtureDraft, error: String?, enabled: Boolean, 
     val spacing = UrjaTheme.spacing
     var step by rememberSaveable { mutableStateOf(0) }
     val label = LocalizationRegistry.t(Strings.schedule_field_kickoff)
-    val shown = draft.kickoffLabel
+    val shown = draft.kickoffDisplay
     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         Text(LocalizationRegistry.t(Strings.form_required_mark, label), style = UrjaTheme.type.label, color = colors.textSecondary)
         Surface(
@@ -331,10 +343,11 @@ private fun KickoffField(draft: FixtureDraft, error: String?, enabled: Boolean, 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Questions(draft: FixtureDraft, catalog: CatalogState, problems: List<FixtureProblem>, tried: Boolean, enabled: Boolean, onChange: (FixtureDraft) -> Unit) {
+private fun Questions(draft: FixtureDraft, catalog: CatalogState, problems: List<FixtureProblem>, tried: Boolean, enabled: Boolean, state: FixtureEditState, onChange: (FixtureDraft) -> Unit) {
     val spacing = UrjaTheme.spacing
     fun update(index: Int, question: BonusDraft) = onChange(draft.copy(bonusQuestions = draft.bonusQuestions.mapIndexed { i, q -> if (i == index) question else q }))
-    fun error(field: String) = problems.firstOrNull { it.field == field }?.takeIf { tried }?.let { LocalizationRegistry.t(it.reason.messageKey) }
+    fun error(field: String) = state.questionError(field)
+        ?: problems.firstOrNull { it.field == field }?.takeIf { tried }?.let { LocalizationRegistry.t(it.reason.messageKey) }
     Text(LocalizationRegistry.t(Strings.fixture_questions), style = UrjaTheme.type.subtitle, color = UrjaTheme.colors.textPrimary, modifier = Modifier.semantics { heading() })
     Text(LocalizationRegistry.t(Strings.fixture_questions_hint), style = UrjaTheme.type.bodySmall, color = UrjaTheme.colors.textSecondary)
     draft.bonusQuestions.forEachIndexed { index, question ->
@@ -367,8 +380,8 @@ private fun Questions(draft: FixtureDraft, catalog: CatalogState, problems: List
 }
 
 @Composable
-private fun TextField(value: String, onChange: (String) -> Unit, labelKey: String, error: String?, enabled: Boolean, helperKey: String? = null, keyboard: KeyboardType = KeyboardType.Text, modifier: Modifier = Modifier.fillMaxWidth()) {
-    UrjaTextField(value, onChange, LocalizationRegistry.t(labelKey), modifier, helper = helperKey?.let { LocalizationRegistry.t(it) }, error = error, enabled = enabled, keyboardOptions = KeyboardOptions(keyboardType = keyboard))
+private fun TextField(value: String, onChange: (String) -> Unit, labelKey: String, error: String?, enabled: Boolean, helperKey: String? = null, keyboard: KeyboardType = KeyboardType.Text, modifier: Modifier = Modifier.fillMaxWidth(), required: Boolean = true) {
+    UrjaTextField(value, onChange, if (required) LocalizationRegistry.t(Strings.form_required_mark, LocalizationRegistry.t(labelKey)) else LocalizationRegistry.t(labelKey), modifier, helper = helperKey?.let { LocalizationRegistry.t(it) }, error = error, enabled = enabled, keyboardOptions = KeyboardOptions(keyboardType = keyboard))
 }
 
 @Composable
@@ -384,7 +397,7 @@ private fun Toggle(labelKey: String, checked: Boolean, enabled: Boolean, onChang
 
 /** The server-confirmed save, announced politely; a refusal is shown by the form, never here. */
 @Composable
-private fun Outcome(state: FixtureEditState) {
+private fun Outcome(state: FixtureEditState, name: String) {
     if (state.error != null) return
     val saved = state.lastSaved ?: return
     val time = state.savedAtMillis?.let(IstTime::formatTime).orEmpty()
@@ -397,7 +410,7 @@ private fun Outcome(state: FixtureEditState) {
                     saved.changed -> Strings.fixture_saved_changed
                     else -> Strings.fixture_saved_unchanged
                 },
-                saved.id,
+                name,
                 time,
             ),
             style = UrjaTheme.type.label,

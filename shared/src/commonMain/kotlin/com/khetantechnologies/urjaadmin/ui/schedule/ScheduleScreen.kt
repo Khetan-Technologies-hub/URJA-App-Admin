@@ -38,7 +38,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.khetantechnologies.urjaadmin.catalog.CatalogStore
 import com.khetantechnologies.urjaadmin.fixtures.FixtureEditStore
+import com.khetantechnologies.urjaadmin.fixtures.findScheduleMatch
 import com.khetantechnologies.urjaadmin.fixtures.heading
+import com.khetantechnologies.urjaadmin.fixtures.scheduleCardSubtitle
+import com.khetantechnologies.urjaadmin.fixtures.scheduleCardTitle
 import com.khetantechnologies.urjaadmin.fixtures.scheduleTimeLabel
 import com.khetantechnologies.urjaadmin.fixtures.scheduleView
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
@@ -46,6 +49,7 @@ import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.matches.FixturesStore
 import com.khetantechnologies.urjaadmin.matches.IstTime
 import com.khetantechnologies.urjaadmin.model.AdminMatch
+import com.khetantechnologies.urjaadmin.model.AdminRole
 import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.ui.components.EmptyState
 import com.khetantechnologies.urjaadmin.ui.components.ErrorBanner
@@ -112,6 +116,8 @@ fun ScheduleScreen(
     fun open(next: ScheduleTarget) {
         // A form opened from the list never shows another fixture's save or refusal.
         if (next is ScheduleTarget.Edit) edit.clearOutcome()
+        // An import never carries a stale diff in or out of its panel.
+        if (next is ScheduleTarget.Import || target is ScheduleTarget.Import) edit.clearImport()
         targetText = next.encode()
     }
     LaunchedEffect(fixtures) { if (!fixtures.state.value.hasLoaded) fixtures.refresh() }
@@ -141,21 +147,33 @@ fun ScheduleScreen(
                     icon = Icons.Default.DateRange,
                     modifier = Modifier.align(Alignment.Center),
                 )
-                is ScheduleTarget.Edit -> androidx.compose.runtime.key(target.id) {
+                is ScheduleTarget.Edit -> {
+                    // Resolved against every loaded fixture, not the filtered list: a sport filter never turns an edit into a new match.
+                    val existing = target.id?.let { findScheduleMatch(fixturesState.matches, it) }
+                    if (target.id != null && existing == null) {
+                        if (!fixturesState.hasLoaded) LoadingState(Modifier.align(Alignment.Center))
+                        else EmptyState(
+                            message = LocalizationRegistry.t(Strings.schedule_not_found),
+                            icon = Icons.Default.DateRange,
+                            modifier = Modifier.align(Alignment.Center),
+                            action = { UrjaButton(LocalizationRegistry.t(Strings.action_back), { open(ScheduleTarget.None) }, variant = UrjaButtonVariant.SECONDARY) },
+                        )
+                    } else androidx.compose.runtime.key(target.id) {
                     ScheduleForm(
-                        match = target.id?.let { id -> view.days.flatMap { it.matches }.firstOrNull { it.id == id } },
+                        match = existing,
                         catalogView = view.catalog,
                         catalogState = catalogState,
                         allMatches = fixturesState.matches,
                         store = edit,
                         wide = wide,
-                        scopedToSports = view.coordinatedLine != null,
+                        scopedToSports = session.role == AdminRole.COORDINATOR,
                         // Straight to the saved fixture, keeping the "Saved" notice.
                         onSaved = { id -> targetText = ScheduleTarget.Edit(id).encode() },
                         onClose = { open(ScheduleTarget.None) },
                         onRetryCatalog = { scope.launch { catalog.refresh() } },
                         scope = scope,
                     )
+                    }
                 }
                 ScheduleTarget.Import -> ScheduleImport(edit, pickCsv, wide, onClose = {
                     edit.clearImport()
@@ -239,6 +257,10 @@ private fun SchedulePane(
             }
         }
         if (!canImport && !desktop) NoticeBanner(LocalizationRegistry.t(Strings.schedule_phone_note), Modifier.padding(horizontal = gutter, vertical = spacing.sm))
+        if (view.noSportsAssigned) {
+            EmptyState(LocalizationRegistry.t(Strings.schedule_no_sports), Modifier.padding(spacing.lg))
+            return@Column
+        }
         val updated = state.lastUpdatedMillis
         if (state.isStale && updated != null) {
             StaleBanner(IstTime.formatTime(updated), Modifier.padding(horizontal = gutter, vertical = spacing.sm), onRetry = if (state.refreshing) null else onRefresh)
@@ -292,21 +314,8 @@ private fun MatchCard(match: AdminMatch, selected: Boolean, onClick: () -> Unit)
     UrjaCard(onClick = onClick, selected = selected) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(UrjaTheme.spacing.sm)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(UrjaTheme.spacing.xxs)) {
-                Text(
-                    "${match.teamA} ${LocalizationRegistry.t(Strings.fixtures_versus)} ${match.teamB}",
-                    style = UrjaTheme.type.subtitle,
-                    color = colors.textPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    (listOf(match.stage, match.venueName) + if (match.published) emptyList() else listOf(LocalizationRegistry.t(Strings.schedule_draft_suffix)))
-                        .filter { it.isNotBlank() }.joinToString(LocalizationRegistry.t(Strings.list_separator)),
-                    style = UrjaTheme.type.bodySmall,
-                    color = colors.textSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Text(scheduleCardTitle(match), style = UrjaTheme.type.subtitle, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(scheduleCardSubtitle(match), style = UrjaTheme.type.bodySmall, color = colors.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Text(scheduleTimeLabel(match), style = UrjaTheme.type.mono, color = colors.textPrimary, maxLines = 1)
         }

@@ -64,7 +64,6 @@ import com.khetantechnologies.urjaadmin.catalog.FieldBlockReason
 import com.khetantechnologies.urjaadmin.catalog.FieldProblem
 import com.khetantechnologies.urjaadmin.catalog.FieldType
 import com.khetantechnologies.urjaadmin.data.AdminCallError
-import com.khetantechnologies.urjaadmin.fixtures.FixtureBlockReason
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.location.CurrentLocationSource
@@ -419,9 +418,8 @@ private fun SaveOutcomeLine(kind: CatalogKind, recordId: String?, state: Catalog
             "NOT_FACT_CHECKED" -> return ErrorBanner(LocalizationRegistry.t(Strings.factcheck_not_checked))
             "SAME_PERSON" -> return ErrorBanner(LocalizationRegistry.t(Strings.factcheck_same_person))
             "STALE" -> return ErrorBanner(LocalizationRegistry.t(Strings.factcheck_stale))
+            "SPORT_NOT_COORDINATED" -> return ErrorBanner(LocalizationRegistry.t(Strings.error_sport_not_coordinated))
         }
-        FixtureBlockReason.fromServer(state.saveServerReason)?.takeIf { it == FixtureBlockReason.SPORT_NOT_COORDINATED }
-            ?.let { return ErrorBanner(LocalizationRegistry.t(it.messageKey)) }
         val message = buildString {
             append(LocalizationRegistry.t(error.messageKey))
             val server = state.saveServerMessage

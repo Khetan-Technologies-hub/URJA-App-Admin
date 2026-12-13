@@ -27,6 +27,8 @@ data class ScheduleView(
     val sports: List<String>,
     /** Sports the session coordinates, by name; empty for every other role. */
     val coordinatedSports: List<String>,
+    /** A coordinator with no sport assigned yet: nothing to schedule. */
+    val noSportsAssigned: Boolean = false,
 ) {
     /** `Cricket · you coordinate this sport`; `null` when the session coordinates nothing. */
     val coordinatedLine: String?
@@ -44,6 +46,7 @@ fun scheduleView(session: UserSession, matches: List<AdminMatch>, catalog: Catal
         catalog = narrowed,
         sports = sports,
         coordinatedSports = if (session.role == AdminRole.COORDINATOR) narrowed.of(CatalogKind.SPORTS).map { it.name } else emptyList(),
+        noSportsAssigned = session.role == AdminRole.COORDINATOR && session.assignedSportIds.isEmpty(),
     )
 }
 
@@ -55,3 +58,14 @@ fun FixtureDay.heading(): String {
 
 /** Kick-off for a list row, in IST without the zone suffix (`04:30 PM`); the server's label when no kick-off is known. */
 fun scheduleTimeLabel(match: AdminMatch): String = kickoffTimeLabel(match).removeSuffix(" IST")
+
+/** `TIET vs PEC` for a list row. */
+fun scheduleCardTitle(match: AdminMatch): String = "${match.teamA} ${LocalizationRegistry.t(Strings.fixtures_versus)} ${match.teamB}"
+
+/** `Semi-final 1 · Main Ground · draft` for a list row; blank parts are left out. */
+fun scheduleCardSubtitle(match: AdminMatch): String =
+    (listOf(match.stage, match.venueName) + if (match.published) emptyList() else listOf(LocalizationRegistry.t(Strings.schedule_draft_suffix)))
+        .filter { it.isNotBlank() }.joinToString(LocalizationRegistry.t(Strings.list_separator))
+
+/** The loaded fixture [id], looked up among every loaded fixture (not a filtered list); `null` until it's loaded or if it's gone. */
+fun findScheduleMatch(matches: List<AdminMatch>, id: String): AdminMatch? = matches.firstOrNull { it.id == id }

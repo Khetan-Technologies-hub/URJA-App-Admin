@@ -173,10 +173,12 @@ map callable failures to typed reasons (with the server's message and `details.f
 
 ## Content section and catalogue (ticket #12)
 
-The fifth section is **Content** (owner, organiser and coordinator; a coordinator sees only Events and Teams). It lists `ContentPage`s from
+The **Content** section (owner, organiser and coordinator; a coordinator sees only Events and Teams; fixtures moved to the Schedule section, #41). It lists `ContentPage`s from
 `visibleContentPages(role)`: Sports, Events, Colleges, Teams and Venues for both roles, and Roles
 (ticket #18) for owners only. Roles moved here from its own section so no role sees more than five
-sections.
+sections. Since the Schedule section (#41) an owner has six: the Desktop/tablet rail shows Schedule as
+its own item, while the compact bottom bar (`bottomBarSections`) leaves it out to stay at five and
+Matches shows a **Schedule** action there instead (`scheduleFromMatches`).
 
 Everything except the screens lives in `sharedLogic/catalog`:
 

@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import com.khetantechnologies.urjaadmin.ui.theme.UrjaTheme
 
@@ -75,6 +76,8 @@ fun UrjaDropdownField(
                     .heightIn(min = UrjaTheme.sizes.touchTarget)
                     .semantics {
                         contentDescription = label
+                        // The chosen value is read after the label, not hidden by it.
+                        stateDescription = shown.ifEmpty { placeholder }
                         if (error != null) error(error)
                     },
                 colors = OutlinedTextFieldDefaults.colors(

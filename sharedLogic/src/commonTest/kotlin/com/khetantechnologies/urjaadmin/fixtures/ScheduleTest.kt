@@ -208,9 +208,11 @@ class ScheduleTest {
 
     @Test
     fun newMatchesGetAUniqueIdFromTheirStageAndTheFestDayFollowsTheDate() {
-        assertEquals("m_semi_final_1", FixtureRules.newId(good, emptySet()))
-        assertEquals("m_semi_final_1_2", FixtureRules.newId(good, setOf("m_semi_final_1")))
-        assertEquals("m_match", FixtureRules.newId(good.copy(stage = " ! "), emptySet()))
+        assertEquals("m_ev_cricket_semi_final_1", FixtureRules.newId(good, emptySet()))
+        assertEquals("m_ev_cricket_semi_final_1_2", FixtureRules.newId(good, setOf("m_ev_cricket_semi_final_1")))
+        assertEquals("m_ev_cricket_match", FixtureRules.newId(good.copy(stage = " ! "), emptySet()))
+        // Two sports' "Final" never collide.
+        assertTrue(FixtureRules.newId(good.copy(eventId = "ev_chess", stage = "Final"), emptySet()) != FixtureRules.newId(good.copy(stage = "Final"), emptySet()))
         assertEquals("c1", FixtureRules.withId(good, emptySet(), isNew = false).copy(id = "c1").id)
         assertEquals("1", FixtureRules.dayNumberOn("2027-02-18", matches))
         assertEquals("2", FixtureRules.dayNumberOn("2027-02-19", matches))
@@ -225,5 +227,83 @@ class ScheduleTest {
     fun theFormSurvivesBeingSavedAsTextAfterPickingAKickoff() {
         val picked = good.withPickedMillis(1_802_908_800_000L).withTime(21, 0)
         assertEquals(picked, FixtureDraft.decode(picked.encode()))
+    }
+
+    @Test
+    fun aRefusalNamingAHiddenFieldStillShowsInTheBanner() = runTest {
+        val server = Server().apply { error = AdminCallException(AdminCallError.INVALID_INPUT, "id already used", field = "id") }
+        val store = FixtureEditStore(server, AdminPlatform.DESKTOP)
+        store.save(FixtureRules.withId(good, emptySet(), true), null, catalog, emptySet())
+        assertNull(store.state.value.fieldError("id"))
+        assertTrue(store.state.value.bannerError()!!.contains("id already used"), "no control shows the id, so the banner does")
+        server.error = AdminCallException(AdminCallError.INVALID_INPUT, "bad index", field = "bonusQuestions[7].foo")
+        store.save(FixtureRules.withId(good, emptySet(), true), null, catalog, emptySet())
+        assertNotNull(store.state.value.bannerError())
+    }
+
+    @Test
+    fun aRefusalOnABonusQuestionShowsUnderThatQuestion() = runTest {
+        val server = Server().apply { error = AdminCallException(AdminCallError.INVALID_INPUT, "options must differ", field = "bonusQuestions[0].options") }
+        val store = FixtureEditStore(server, AdminPlatform.DESKTOP)
+        val withQuestion = good.copy(bonusQuestions = listOf(BonusDraft("q1", "WINNING_MARGIN", "Margin", "100", "a\nb")))
+        store.save(FixtureRules.withId(withQuestion, emptySet(), true), null, catalog, emptySet())
+        assertEquals("options must differ", store.state.value.questionError("bonusQuestions[0].options"))
+        assertNull(store.state.value.questionError("bonusQuestions[0].prompt"))
+        assertNull(store.state.value.bannerError())
+        // Editing a question forgets it.
+        store.clearFieldError("bonusQuestions")
+        assertNull(store.state.value.questionError("bonusQuestions[0].options"))
+    }
+
+    @Test
+    fun editingAFieldForgetsItsRefusalButNotAnotherFields() = runTest {
+        val server = Server().apply { error = AdminCallException(AdminCallError.NOT_ALLOWED_NOW, "Booked", field = "venueId", serverReason = "VENUE_CLASH") }
+        val store = FixtureEditStore(server, AdminPlatform.DESKTOP)
+        store.save(FixtureRules.withId(good, emptySet(), true), null, catalog, emptySet())
+        store.clearFieldError("stage")
+        assertNotNull(store.state.value.fieldError("venueId"))
+        store.clearFieldError("venueId")
+        assertNull(store.state.value.fieldError("venueId"))
+    }
+
+    @Test
+    fun aLeadingByteOrderMarkDoesNotHideTheFirstColumn() {
+        val rows = FixtureCsv.parse("\uFEFF" + csv)
+        assertEquals(1, rows!!.size)
+        assertNotNull(rows[0].fields)
+    }
+
+    @Test
+    fun aFixtureIsLookedUpAmongAllLoadedMatchesNeverDefaultingToNew() {
+        assertEquals("h1", findScheduleMatch(matches, "h1")?.id)
+        assertNull(findScheduleMatch(matches, "gone"))
+        assertNull(findScheduleMatch(emptyList(), "c1"), "not loaded yet")
+    }
+
+    @Test
+    fun aCoordinatorOfSeveralSportsSeesAllTheirsAndNoOthers() {
+        val coordinator = UserSession(userId = "u", role = AdminRole.COORDINATOR, assignedSportIds = listOf("s_cricket", "s_chess"))
+        val view = scheduleView(coordinator, matches, catalog)
+        assertEquals(3, view.days.sumOf { it.matches.size })
+        assertEquals("Cricket, Chess · you coordinate these sports", view.coordinatedLine)
+        val none = scheduleView(UserSession(userId = "u", role = AdminRole.COORDINATOR), matches, catalog)
+        assertTrue(none.noSportsAssigned)
+        assertTrue(none.days.isEmpty())
+    }
+
+    @Test
+    fun cardTextAndPartialKickoffAreFormattedInSharedLogic() {
+        val draftMatch = match("d", "s_cricket", "Cricket", 1, thursdayEvening, published = false).copy(venueName = "Main Ground", stage = "Final")
+        assertEquals("Final · Main Ground · draft", scheduleCardSubtitle(draftMatch))
+        assertEquals("A-d vs B-d", scheduleCardTitle(draftMatch))
+        assertEquals("07:30 PM", scheduleTimeLabel(draftMatch))
+        assertEquals("Thu 18 Feb · pick a time", FixtureDraft(date = "2027-02-18").kickoffDisplay)
+        assertNull(FixtureDraft().kickoffDisplay)
+    }
+
+    @Test
+    fun theSameTeamTwiceIsBlockedOnTeamB() {
+        val same = good.copy(id = "m_x", teamBId = good.teamAId)
+        assertEquals(FixtureBlockReason.SAME_TEAM, FixtureRules.validate(same, catalog, emptySet(), true).first { it.field == "teamBId" }.reason)
     }
 }

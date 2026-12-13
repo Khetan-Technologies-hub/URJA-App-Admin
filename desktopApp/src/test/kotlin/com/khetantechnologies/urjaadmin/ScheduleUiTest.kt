@@ -7,6 +7,8 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
@@ -50,6 +52,7 @@ class ScheduleUiTest {
                 CatalogKind.EVENTS -> listOf(
                     record("ev_cricket", """{"name":"Cricket Cup","sportId":"s_cricket","venueId":"v_ground"}"""),
                     record("ev_chess", """{"name":"Chess Open","sportId":"s_chess"}"""),
+                    record("ev_empty", """{"name":"Empty Event","sportId":"s_cricket"}"""),
                 )
                 CatalogKind.TEAMS -> listOf(
                     record("team_tiet", """{"name":"TIET Patiala","shortName":"TIET","eventId":"ev_cricket"}"""),
@@ -115,13 +118,13 @@ class ScheduleUiTest {
 
         click("New match")
         // The event dropdown offers the coordinator's event only.
-        onNode(androidx.compose.ui.test.hasContentDescription("Event")).performSemanticsAction(SemanticsActions.OnClick)
+        onNode(androidx.compose.ui.test.hasContentDescription("Event *")).performSemanticsAction(SemanticsActions.OnClick)
         waitForIdle()
         onNodeWithText("Cricket Cup").assertExists()
         onNodeWithText("Chess Open").assertDoesNotExist()
         onNodeWithText("Cricket Cup").performSemanticsAction(SemanticsActions.OnClick)
         waitForIdle()
-        onNode(androidx.compose.ui.test.hasContentDescription("Team A")).performSemanticsAction(SemanticsActions.OnClick)
+        onNode(androidx.compose.ui.test.hasContentDescription("Team A *")).performSemanticsAction(SemanticsActions.OnClick)
         waitForIdle()
         onNodeWithText("TIET Patiala").assertExists()
         onNodeWithText("PEC Chandigarh").assertExists()
@@ -165,5 +168,55 @@ class ScheduleUiTest {
         click("Confirm")
         assertEquals(listOf(true, true, false), server.imports)
         onNodeWithText("Imported 1 fixtures.").assertExists()
+    }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.pick(field: String, option: String) {
+        onNode(androidx.compose.ui.test.hasContentDescription(field)).performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+        // The chosen value may already show in another field, so take the menu item, the last match.
+        onAllNodesWithText(option).onLast().performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+    }
+
+    @Test
+    fun anEventWithNoTeamsSaysSo() = runComposeUiTest {
+        show(coordinator, Server())
+        click("New match")
+        pick("Event *", "Empty Event")
+        assertEquals(2, onAllNodesWithText("This event has no teams yet", substring = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun theSameTeamTwiceIsRefusedOnTheForm() = runComposeUiTest {
+        show(coordinator, Server())
+        click("New match")
+        pick("Event *", "Cricket Cup")
+        pick("Team A *", "TIET Patiala")
+        pick("Team B *", "TIET Patiala")
+        click("Save match")
+        onNodeWithText("Pick two different teams.").assertExists()
+    }
+
+    @Test
+    fun aSportFilterNeverTurnsAnEditIntoANewMatch() = runComposeUiTest {
+        show(owner, Server())
+        onNode(hasText("Semi-final 1", substring = true) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+        onNode(hasSetTextAction() and hasText("Semi-final 1")).assertExists()
+        // The open match is filtered out of the list; the form must stay on it, not become a blank new match.
+        click("Chess")
+        onNode(hasSetTextAction() and hasText("Semi-final 1")).assertExists()
+    }
+
+    @Test
+    fun onCompactWidthsScheduleIsOpenedFromMatchesNotTheBottomBar() = androidx.compose.ui.test.runDesktopComposeUiTest(400, 800) {
+        setContent {
+            UrjaAdminTheme { com.khetantechnologies.urjaadmin.ui.shell.AppShell(owner, desktop = false) }
+        }
+        waitForIdle()
+        // One "Schedule": Matches' action. A bottom-bar item would make two.
+        assertEquals(1, onAllNodes(hasText("Schedule")).fetchSemanticsNodes().size)
+        click("Schedule")
+        onNodeWithText("Schedule arrives in a later release.").assertExists()
     }
 }

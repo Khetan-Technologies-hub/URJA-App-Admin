@@ -69,8 +69,16 @@ class SectionVisibilityTest {
     }
 
     @Test
-    fun bottomBarNeverExceedsSixItems() {
-        AdminRole.entries.forEach { assertTrue(visibleSections(it).size <= 6) }
+    fun bottomBarNeverExceedsFiveItems() {
+        AdminRole.entries.forEach { assertTrue(bottomBarSections(it).size <= 5, "$it") }
+        assertEquals(5, bottomBarSections(AdminRole.OWNER).size)
+        assertTrue(Section.SCHEDULE !in bottomBarSections(AdminRole.OWNER))
+    }
+
+    @Test
+    fun scheduleIsReachedFromMatchesOnCompactWidths() {
+        listOf(AdminRole.OWNER, AdminRole.ORGANISER, AdminRole.COORDINATOR).forEach { assertTrue(scheduleFromMatches(it), "$it") }
+        listOf(AdminRole.SCORER, AdminRole.DESK, AdminRole.VIEWER, null).forEach { assertTrue(!scheduleFromMatches(it), "$it") }
     }
 
     @Test

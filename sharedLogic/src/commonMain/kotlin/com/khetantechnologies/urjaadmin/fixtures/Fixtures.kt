@@ -70,6 +70,11 @@ data class FixtureDraft(
     /** The kick-off as the form shows it (`Wed 11 Dec · 04:30 PM`), or `null` until both parts are valid. */
     val kickoffLabel: String? get() = IstTime.kickoffLabel(date, time)
 
+    /** The kick-off for the form field: the full label, or the day alone while the time is still to pick; `null` when empty. */
+    val kickoffDisplay: String?
+        get() = kickoffLabel ?: dateDay?.let { IstTime.formatWeekdayDate(it * PICKER_DAY_MS) }
+            ?.let { LocalizationRegistry.t(Strings.schedule_time_missing, it) }
+
     /** The IST day picked (days since 1 Jan 1970), for a date picker; `null` when [date] isn't a real date. */
     val dateDay: Long? get() = IstTime.dayOfIsoDate(date.trim())
 
@@ -194,17 +199,27 @@ object FixtureRules {
     /** The form's fields a server `details.field` can belong to; the date and time share one kick-off field. */
     private val FORM_FIELDS = setOf("eventId", "teamAId", "teamBId", "venueId", "kickoff", "stage", "dayNumber", "durationMinutes", "streamChannel")
 
-    /** The form field that shows an error about [path] (a validation or server field), or `null` if the form has none. */
+    /** The form field that shows an error about [path] (a validation or server field), or `null` if no control shows it (then it goes in a banner). */
     fun formField(path: String?): String? {
         val key = when (path) { "date", "time", "kickoffAt" -> "kickoff"; else -> path }
-        return key?.takeIf { it in FORM_FIELDS || it.startsWith("bonusQuestions") || it == "id" }
+        return key?.takeIf { it in FORM_FIELDS }
     }
 
-    /** An ID for a new fixture from its stage, unique among [existingIds] (`m_semi_final_1`, `m_semi_final_1_2`). */
+    private val QUESTION_FIELD = Regex("""^bonusQuestions\[\d+]\.(id|prompt|reward|options)$""")
+
+    /** Whether [path] is a bonus-question field the form shows an error under (`bonusQuestions[0].options`). */
+    fun isQuestionField(path: String?): Boolean = path != null && QUESTION_FIELD.matches(path)
+
+    private fun slug(text: String, max: Int) = text.lowercase().map { if (it in 'a'..'z' || it in '0'..'9') it else '_' }.joinToString("")
+        .replace(Regex("_+"), "_").trim('_').take(max)
+
+    /**
+     * An ID for a new fixture from its event and stage (`m_ev_cricket_semi_final_1`), unique among
+     * [existingIds]. The event is part of it so two sports' "Final" never collide, and a collision
+     * with a fixture the coordinator can't see still gets a numbered suffix.
+     */
     fun newId(draft: FixtureDraft, existingIds: Set<String>): String {
-        val slug = draft.stage.lowercase().map { if (it in 'a'..'z' || it in '0'..'9') it else '_' }.joinToString("")
-            .replace(Regex("_+"), "_").trim('_').take(40).ifEmpty { "match" }
-        val base = "m_$slug"
+        val base = listOf("m", slug(draft.eventId, 40), slug(draft.stage, 40).ifEmpty { "match" }).filter { it.isNotEmpty() }.joinToString("_")
         return generateSequence(1) { it + 1 }.map { if (it == 1) base else "${base}_$it" }.first { it !in existingIds }
     }
 
@@ -354,7 +369,8 @@ object FixtureCsv {
 
     /** `null` when the header is missing a required column; otherwise one row per data line. */
     fun parse(text: String): List<CsvRow>? {
-        val lines = text.lines().withIndex().filter { it.value.isNotBlank() }
+        // A spreadsheet's "CSV UTF-8" export starts with a byte-order mark that would hide the first column name.
+        val lines = text.removePrefix("\uFEFF").lines().withIndex().filter { it.value.isNotBlank() }
         val header = lines.firstOrNull()?.value?.let(::split) ?: return null
         if (!header.containsAll(REQUIRED)) return null
         return lines.drop(1).map { (index, line) ->
@@ -470,10 +486,18 @@ fun FixtureEditState.fieldError(field: String): String? {
         ?: LocalizationRegistry.t(error.messageKey)
 }
 
+/** The refusal of the last save as text for the bonus-question field [path], or `null` when it names another field. */
+fun FixtureEditState.questionError(path: String): String? {
+    if (error == null || serverField != path) return null
+    return serverReason?.let { LocalizationRegistry.t(it.messageKey) }
+        ?: serverMessage?.takeIf { error.showsServerMessage }
+        ?: LocalizationRegistry.t(error.messageKey)
+}
+
 /** The refusal of the last save when it names no form field, so it belongs in a banner; `null` otherwise. */
 fun FixtureEditState.bannerError(): String? {
     val failure = error ?: return null
-    if (FixtureRules.formField(serverField) != null) return null
+    if (FixtureRules.formField(serverField) != null || FixtureRules.isQuestionField(serverField)) return null
     return serverReason?.let { LocalizationRegistry.t(it.messageKey) }
         ?: (LocalizationRegistry.t(failure.messageKey) + (serverMessage?.takeIf { failure.showsServerMessage }?.let { "\n" + LocalizationRegistry.t(Strings.call_error_server_said, it) } ?: ""))
 }
@@ -481,6 +505,9 @@ fun FixtureEditState.bannerError(): String? {
 /** Whether the CSV rows now read are exactly the rows of a valid server dry run, so an import may be committed. */
 val FixtureEditState.canCommitImport: Boolean
     get() = !importing && dryRun?.valid == true && dryRunRows != null && dryRunRows == importRows
+
+/** A picked CSV file is bigger than an import takes; thrown by a platform file chooser. */
+class CsvFileTooLargeException : Exception("CSV file too large")
 
 /** What [FixtureEditStore.save] did: the rules' problems, or the server's confirmed save. */
 data class FixtureSaveOutcome(val problems: List<FixtureProblem> = emptyList(), val saved: UpsertFixtureResult? = null)
@@ -499,6 +526,14 @@ class FixtureEditStore @OptIn(ExperimentalTime::class) constructor(
     private val lock = Mutex()
     private val _state = MutableStateFlow(FixtureEditState())
     val state: StateFlow<FixtureEditState> = _state.asStateFlow()
+
+    /** Forgets a refusal that named [field] (a form field, or `bonusQuestions` for any question) once the user edits it. */
+    fun clearFieldError(field: String) {
+        val named = _state.value.serverField
+        val matches = FixtureRules.formField(named) == field || (field == "bonusQuestions" && named?.startsWith("bonusQuestions[") == true)
+        if (!matches || _state.value.saving) return
+        _state.update { it.copy(error = null, serverMessage = null, serverReason = null, serverField = null) }
+    }
 
     /** Forgets the last save and its error, so another fixture's form starts clean. */
     fun clearOutcome() {

@@ -8,6 +8,7 @@ import com.khetantechnologies.urjaadmin.auth.AdminServices
 import com.khetantechnologies.urjaadmin.auth.LoopbackGoogleSignIn
 import com.khetantechnologies.urjaadmin.auth.OsCredentialTokenStore
 import com.khetantechnologies.urjaadmin.config.FirebaseFunctionsConfig
+import com.khetantechnologies.urjaadmin.fixtures.CsvFileTooLargeException
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
 import java.awt.Dimension
@@ -44,7 +45,7 @@ private const val MAX_CSV_BYTES = 1_000_000L
 
 /**
  * The Schedule import's file chooser (#41): the system open dialog, then the file's text. `null` when
- * cancelled; throws when the file is too large or can't be read, which the screen reports.
+ * cancelled; throws [CsvFileTooLargeException] or an I/O error, which the screen reports.
  */
 private suspend fun chooseCsv(parent: Frame): String? {
     val dialog = FileDialog(parent, LocalizationRegistry.t(Strings.schedule_import_file), FileDialog.LOAD).apply {
@@ -53,7 +54,7 @@ private suspend fun chooseCsv(parent: Frame): String? {
     }
     val file = dialog.file?.let { File(dialog.directory, it) } ?: return null
     return withContext(Dispatchers.IO) {
-        check(file.length() <= MAX_CSV_BYTES) { "CSV file too large" }
+        if (file.length() > MAX_CSV_BYTES) throw CsvFileTooLargeException()
         file.readText()
     }
 }

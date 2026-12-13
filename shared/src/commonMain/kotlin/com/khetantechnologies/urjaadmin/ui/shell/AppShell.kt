@@ -40,7 +40,11 @@ import com.khetantechnologies.urjaadmin.matches.MatchUpdateRepository
 import com.khetantechnologies.urjaadmin.ui.leaderboard.LeaderboardScreen
 import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.navigation.Section
+import com.khetantechnologies.urjaadmin.navigation.bottomBarSections
+import com.khetantechnologies.urjaadmin.navigation.scheduleFromMatches
 import com.khetantechnologies.urjaadmin.navigation.visibleSections
+import com.khetantechnologies.urjaadmin.ui.components.UrjaButton
+import com.khetantechnologies.urjaadmin.ui.components.UrjaButtonVariant
 import com.khetantechnologies.urjaadmin.roles.RolesStore
 import com.khetantechnologies.urjaadmin.catalog.CatalogStore
 import com.khetantechnologies.urjaadmin.checkin.CheckInSitesStore
@@ -113,7 +117,8 @@ fun AppShell(
                 contentColor = UrjaTheme.colors.textPrimary,
                 bottomBar = {
                     if (navLayout == NavLayout.BOTTOM_BAR && sections.isNotEmpty()) {
-                        BottomBar(sections, selected.takeUnless { showGallery }, select)
+                        // Schedule isn't a bottom-bar item; it's opened from Matches, which stays lit while it's open.
+                        BottomBar(bottomBarSections(role), (if (selected == Section.SCHEDULE) Section.MATCHES else selected).takeUnless { showGallery }, select)
                     }
                 },
             ) { padding ->
@@ -148,6 +153,16 @@ fun AppShell(
                             NoticeBanner(
                                 LocalizationRegistry.t(Strings.account_role_stale),
                                 Modifier.padding(UrjaTheme.spacing.sm),
+                            )
+                        }
+                        val compact = navLayout == NavLayout.BOTTOM_BAR
+                        if (compact && !showGallery && selected == Section.MATCHES && scheduleFromMatches(role)) {
+                            UrjaButton(
+                                LocalizationRegistry.t(Strings.section_schedule),
+                                { select(Section.SCHEDULE) },
+                                Modifier.padding(horizontal = UrjaTheme.spacing.sm, vertical = UrjaTheme.spacing.xs),
+                                variant = UrjaButtonVariant.TEXT,
+                                icon = Section.SCHEDULE.icon(),
                             )
                         }
                         Box(Modifier.weight(1f).fillMaxWidth()) {

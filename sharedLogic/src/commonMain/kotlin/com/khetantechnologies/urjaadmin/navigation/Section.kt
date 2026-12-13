@@ -6,7 +6,8 @@ import com.khetantechnologies.urjaadmin.model.AdminRole
 /**
  * Top-level destinations of the admin app, in navigation order.
  *
- * The phone bottom bar fits six items at most; an owner sees all six since Schedule (#41).
+ * Keep the phone bottom bar ([bottomBarSections]) at five or fewer so it stays usable. On the rail
+ * Schedule (#41) is its own item; on the bottom bar it is reached from Matches instead.
  */
 enum class Section(val titleKey: String) {
     MATCHES(Strings.section_matches),
@@ -42,6 +43,12 @@ fun visibleSections(role: AdminRole?): List<Section> {
     }
     return Section.entries.filter { it in allowed }
 }
+
+/** Sections in the compact bottom bar: Schedule is left out and opened from Matches ([scheduleFromMatches]). */
+fun bottomBarSections(role: AdminRole?): List<Section> = visibleSections(role).filter { it != Section.SCHEDULE }
+
+/** Whether the Matches section offers a Schedule action on compact widths: the role has both. */
+fun scheduleFromMatches(role: AdminRole?): Boolean = Section.SCHEDULE in visibleSections(role) && Section.MATCHES in visibleSections(role)
 
 /** Whether [role] may open [section]. The callable Functions still enforce every action. */
 fun canAccess(role: AdminRole?, section: Section): Boolean = section in visibleSections(role)
