@@ -6,10 +6,13 @@ import com.khetantechnologies.urjaadmin.model.AdminRole
 /**
  * Top-level destinations of the admin app, in navigation order.
  *
- * Keep this list at five or fewer so the phone bottom bar stays usable.
+ * Keep the phone bottom bar ([bottomBarSections]) at five or fewer so it stays usable. On the rail
+ * Schedule (#41) is its own item; on the bottom bar it is reached from Matches instead.
  */
 enum class Section(val titleKey: String) {
     MATCHES(Strings.section_matches),
+    /** The owner's and a coordinator's fixtures: create, edit, publish and import (#41, replaces Content → Fixtures). */
+    SCHEDULE(Strings.section_schedule),
     ANNOUNCEMENTS(Strings.section_announcements),
     LEADERBOARD(Strings.section_leaderboard),
     REDEMPTION(Strings.section_redemption),
@@ -26,12 +29,13 @@ fun visibleSections(role: AdminRole?): List<Section> {
         AdminRole.OWNER -> Section.entries.toSet()
         AdminRole.ORGANISER -> setOf(
             Section.MATCHES,
+            Section.SCHEDULE,
             Section.ANNOUNCEMENTS,
             Section.LEADERBOARD,
             Section.REDEMPTION,
             Section.CONTENT,
         )
-        AdminRole.COORDINATOR -> setOf(Section.MATCHES, Section.CONTENT)
+        AdminRole.COORDINATOR -> setOf(Section.MATCHES, Section.SCHEDULE, Section.CONTENT)
         AdminRole.SCORER -> setOf(Section.MATCHES)
         AdminRole.DESK -> setOf(Section.REDEMPTION)
         AdminRole.VIEWER -> setOf(Section.MATCHES, Section.LEADERBOARD)
@@ -39,6 +43,12 @@ fun visibleSections(role: AdminRole?): List<Section> {
     }
     return Section.entries.filter { it in allowed }
 }
+
+/** Sections in the compact bottom bar: Schedule is left out and opened from Matches ([scheduleFromMatches]). */
+fun bottomBarSections(role: AdminRole?): List<Section> = visibleSections(role).filter { it != Section.SCHEDULE }
+
+/** Whether the Matches section offers a Schedule action on compact widths: the role has both. */
+fun scheduleFromMatches(role: AdminRole?): Boolean = Section.SCHEDULE in visibleSections(role) && Section.MATCHES in visibleSections(role)
 
 /** Whether [role] may open [section]. The callable Functions still enforce every action. */
 fun canAccess(role: AdminRole?, section: Section): Boolean = section in visibleSections(role)
@@ -48,8 +58,6 @@ fun hasAdminAccess(role: AdminRole?): Boolean = visibleSections(role).isNotEmpty
 
 /** Pages inside the Content section, in the order they're listed. */
 enum class ContentPage(val titleKey: String, val bodyKey: String) {
-    /** Create, edit and import fixtures (#11). */
-    FIXTURES(Strings.fixtures_page_title, Strings.fixtures_page_body),
     SPORTS(Strings.catalog_sports, Strings.catalog_sports_body),
     /** Each sport's counters, score buttons and score text (#19). */
     SCORING(Strings.scoring_title, Strings.scoring_body),
@@ -75,12 +83,12 @@ enum class ContentPage(val titleKey: String, val bodyKey: String) {
     ROLES(Strings.section_roles, Strings.content_roles_body),
 }
 
-private val COORDINATOR_PAGES = listOf(ContentPage.FIXTURES, ContentPage.EVENTS, ContentPage.TEAMS)
+private val COORDINATOR_PAGES = listOf(ContentPage.EVENTS, ContentPage.TEAMS)
 
 /**
  * Content pages a role may open. The catalogue is for owners and organisers (the `upsert*` and
  * `listCatalog` callables refuse everyone else); roles, the audit log and sports coordinators are
- * owner only. A coordinator edits fixtures, events and teams for their own sports (#40; the server
+ * owner only. A coordinator edits events and teams (and schedules fixtures in the Schedule section) for their own sports (#40; the server
  * answers `SPORT_NOT_COORDINATED` for any other, and `listCatalog` accepts coordinators).
  */
 fun visibleContentPages(role: AdminRole?): List<ContentPage> = when (role) {

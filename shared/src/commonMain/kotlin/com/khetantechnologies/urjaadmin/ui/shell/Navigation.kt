@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
@@ -51,6 +52,7 @@ import com.khetantechnologies.urjaadmin.ui.theme.widthClassFor
 
 internal fun Section.icon(): ImageVector = when (this) {
     Section.MATCHES -> Icons.Default.DateRange
+    Section.SCHEDULE -> Icons.AutoMirrored.Filled.List
     Section.ANNOUNCEMENTS -> Icons.Default.Notifications
     Section.LEADERBOARD -> Icons.Default.Star
     Section.REDEMPTION -> Icons.Default.ShoppingCart

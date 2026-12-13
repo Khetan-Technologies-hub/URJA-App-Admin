@@ -15,6 +15,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -32,7 +33,7 @@ import com.khetantechnologies.urjaadmin.matches.FixturesStore
 import com.khetantechnologies.urjaadmin.matches.MatchRepository
 import com.khetantechnologies.urjaadmin.model.AdminMatch
 import com.khetantechnologies.urjaadmin.model.MatchStatus
-import com.khetantechnologies.urjaadmin.ui.content.FixturesAdminScreen
+import com.khetantechnologies.urjaadmin.ui.schedule.ScheduleScreen
 import kotlinx.coroutines.runBlocking
 import com.khetantechnologies.urjaadmin.checkin.CheckInSitesRepository
 import com.khetantechnologies.urjaadmin.checkin.CheckInSitesStore
@@ -71,7 +72,7 @@ import javax.imageio.ImageIO
 import kotlin.test.Test
 
 /**
- * Renders the Content pages (Fixtures included), Roles (admins and audit log) and the Leaderboard on
+ * Renders the Content pages, the Schedule section, Roles (admins and audit log) and the Leaderboard on
  * Desktop, tablet and phone, each also at 2x font, in Paper and Floodlight, to `build/layout-snapshots` for review (#39). Fails only if a frame
  * cannot be rendered.
  */
@@ -213,11 +214,14 @@ class ContentSnapshotTest {
     }
 
     @Test
-    fun fixturesAdmin() {
-        shot("content-fixtures") { desktop ->
-            val server = Fixtures()
-            val fixtures = FixturesStore(server).also { runBlocking { it.refresh() } }
-            FixturesAdminScreen(fixtures, catalog(), FixtureEditStore(server, AdminPlatform.DESKTOP, onChanged = {}), desktop)
+    fun schedule() {
+        val open: ComposeUiTest.() -> Unit = { onAllNodes(hasText("PEC Chandigarh", substring = true) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick) }
+        listOf<Pair<String, ComposeUiTest.() -> Unit>>("schedule" to {}, "schedule-form" to open).forEach { (name, then) ->
+            shot(name, then = then) { desktop ->
+                val server = Fixtures()
+                val fixtures = FixturesStore(server).also { runBlocking { it.refresh() } }
+                ScheduleScreen(fixtures, catalog(), FixtureEditStore(server, AdminPlatform.DESKTOP, onChanged = {}), desktop, owner)
+            }
         }
     }
 

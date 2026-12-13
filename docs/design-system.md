@@ -196,6 +196,38 @@ sticky headers, plus `jetpack-compose` list guidance. Built from the tokens and 
 - **Refresh:** pull-to-refresh on phones and tablets only; Desktop uses the button, so a stray
   scroll gesture never triggers a refresh.
 
+## Schedule (ticket #41)
+
+Built to the Manager-approved "Schedule a match on Desktop" mockup (1440 x 900), from the tokens
+and components above; no hex values.
+
+- **Navigation:** Schedule is a top-level section after Matches (`Icons.AutoMirrored.Filled.List`).
+- **List pane (`schedulePaneWidth`, 400 dp):** header with the screen title in `headline`
+  (Cinzel) and a primary **New match** button with a plus icon (an owner/coordinator on Desktop also
+  gets a text **Import CSV** button). A coordinator sees a `liveDot`-sized primary dot and
+  "Cricket - you coordinate this sport"; an owner sees sport filter chips instead. Days are
+  `eyebrow` headings in `primaryInk` ("DAY 2 - WED 11 DEC"). A fixture card (`UrjaCard`) has the
+  teams in `subtitle`, "Stage - Venue (- draft)" in `bodySmall`, and the IST time in `mono` on the
+  right; the open card has a `selectedBorder` (2 dp) in `primary`. Empty = `UrjaDashedCard`
+  ("No Cricket matches yet.").
+- **Form pane:** title is the stage name with a `DraftChip` while unpublished. Two columns on
+  medium and wide windows, one on compact: Event, Stage, Team A, Team B, Venue, Kick-off (IST),
+  then Fest day and Length (not in the mockup, but the server requires them), a Streamed switch and
+  the Bonus questions cards. Pick-one fields are `UrjaDropdownField` (an M3 exposed dropdown styled
+  like `UrjaTextField`, 48 dp tall, 12 dp radius). The kick-off is a field showing
+  "Wed 11 Dec - 04:30 PM" in `mono`; tapping it opens the Material 3 date picker then time picker,
+  always read as IST. Errors sit under the field the server names (`danger` border, icon and text in
+  `dangerInk`); an error naming no field is an `ErrorBanner` at the top.
+- **Bottom row:** "Publish to the Users app" checkbox, **Cancel** (secondary) and **Save match**
+  (primary, spinner while saving, disabled while a save runs).
+- **Import panel:** choose file (Desktop) or paste, **Check with the server**, the dry-run diff in
+  `mono`, then **Import N fixtures** (enabled only after a valid dry run of these rows) and a
+  `ConfirmationDialog`.
+- **Narrow windows:** list and form are separate full screens with a back arrow; phones show a
+  `NoticeBanner` that CSV import is for Desktop.
+- **Deviations from the mockup:** the Match organisers section is ticket #42 and is not built; the
+  fixture ID is generated from the stage instead of typed; Fest day and Length fields are added.
+
 ## Match panel (ticket #7)
 
 `ui-ux-pro-max` pass (8 Dec 2026): `ux` searches for inline field validation and error placement.

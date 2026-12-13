@@ -21,6 +21,8 @@ fun App(
     platform: AdminPlatform = if (desktop) AdminPlatform.DESKTOP else AdminPlatform.ANDROID,
     /** "Use my current location" for venues; Android and iOS pass one, Desktop none (#12). */
     location: CurrentLocationSource? = null,
+    /** Desktop's CSV file chooser for the Schedule import (#41); other platforms pass none. */
+    pickCsv: (suspend () -> String?)? = null,
 ) {
     UrjaAdminTheme {
         AuthGate(
@@ -38,6 +40,7 @@ fun App(
             platform = platform,
             location = location,
             leaderboards = services.leaderboards,
+            pickCsv = pickCsv,
         )
     }
 }

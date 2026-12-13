@@ -11,6 +11,7 @@ import com.khetantechnologies.urjaadmin.data.callAdmin
 import com.khetantechnologies.urjaadmin.data.objectOrNull
 import com.khetantechnologies.urjaadmin.data.stringOrNull
 import com.khetantechnologies.urjaadmin.data.unexpectedAnswer
+import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
 import com.khetantechnologies.urjaadmin.matches.IstTime
 import com.khetantechnologies.urjaadmin.model.AdminMatch
@@ -62,9 +63,40 @@ data class FixtureDraft(
     val published: Boolean = false,
     val bonusQuestions: List<BonusDraft> = emptyList(),
 ) {
-    /** `2027-02-18T19:30:00+05:30`, or `null` when the date or time can't be read. */
+    /** `2027-02-18T19:30:00+05:30` (IST, built by [IstTime]), or `null` when the date or time can't be read. */
     val kickoffIso: String?
-        get() = if (DATE.matches(date.trim()) && TIME.matches(time.trim())) "${date.trim()}T${time.trim()}:00+05:30" else null
+        get() = if (DATE.matches(date.trim()) && TIME.matches(time.trim())) IstTime.isoAt(date, time) else null
+
+    /** The kick-off as the form shows it (`Wed 11 Dec · 04:30 PM`), or `null` until both parts are valid. */
+    val kickoffLabel: String? get() = IstTime.kickoffParts(date, time)?.let { (day, clock) -> day + LocalizationRegistry.t(Strings.list_separator) + clock }
+
+    /** The kick-off for the form field: the full label, or the day alone while the time is still to pick; `null` when empty. */
+    val kickoffDisplay: String?
+        get() = kickoffLabel ?: dateDay?.let { IstTime.formatWeekdayDate(it * PICKER_DAY_MS) }
+            ?.let { LocalizationRegistry.t(Strings.schedule_time_missing, it) }
+
+    /** The IST day picked (days since 1 Jan 1970), for a date picker; `null` when [date] isn't a real date. */
+    val dateDay: Long? get() = IstTime.dayOfIsoDate(date.trim())
+
+    /** Hour (0-23) and minute of [time], for a time picker; `null` when [time] isn't `HH:mm`. */
+    val hour: Int? get() = time.trim().takeIf { TIME.matches(it) }?.substring(0, 2)?.toInt()
+    val minute: Int? get() = time.trim().takeIf { TIME.matches(it) }?.substring(3, 5)?.toInt()
+
+    /** Picks the IST day from a date picker's epoch day; the form never formats a date itself. */
+    fun withDay(epochDay: Long) = copy(date = IstTime.isoDateOfDay(epochDay))
+
+    /** The date picker's selection for [date]: UTC midnight of the same calendar day, whatever the device zone. */
+    val pickerMillis: Long? get() = dateDay?.times(PICKER_DAY_MS)
+
+    /** Picks the day from a date picker's UTC-midnight selection (see [pickerMillis]). */
+    fun withPickedMillis(utcMillis: Long) = withDay(utcMillis.floorDiv(PICKER_DAY_MS))
+
+    /** Where a time picker starts: the kick-off set, else 09:00. */
+    val pickerHour: Int get() = hour ?: 9
+    val pickerMinute: Int get() = minute ?: 0
+
+    /** Picks the IST clock time from a time picker. */
+    fun withTime(hour: Int, minute: Int) = copy(time = IstTime.clock24Of(hour, minute))
 
     /** The form as text, so it survives rotation and process death ([decode] reads it back). */
     fun encode(): String = buildJsonObject {
@@ -94,6 +126,7 @@ data class FixtureDraft(
             )
         }
 
+        private const val PICKER_DAY_MS = 86_400_000L
         internal val DATE = Regex("""^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$""")
         internal val TIME = Regex("""^([01]\d|2[0-3]):[0-5]\d$""")
 
@@ -163,6 +196,43 @@ object FixtureRules {
     private val QUESTION_ID = Regex("^[a-z0-9_]{1,40}$")
     const val MAX_QUESTIONS = 5
 
+    /** The form's fields a server `details.field` can belong to; the date and time share one kick-off field. */
+    private val FORM_FIELDS = setOf("eventId", "teamAId", "teamBId", "venueId", "kickoff", "stage", "dayNumber", "durationMinutes", "streamChannel")
+
+    /** The form field that shows an error about [path] (a validation or server field), or `null` if no control shows it (then it goes in a banner). */
+    fun formField(path: String?): String? {
+        val key = when (path) { "date", "time", "kickoffAt" -> "kickoff"; else -> path }
+        return key?.takeIf { it in FORM_FIELDS }
+    }
+
+    private val QUESTION_FIELD = Regex("""^bonusQuestions\[\d+]\.(id|prompt|reward|options)$""")
+
+    /** Whether [path] is a bonus-question field the form shows an error under (`bonusQuestions[0].options`). */
+    fun isQuestionField(path: String?): Boolean = path != null && QUESTION_FIELD.matches(path)
+
+    private fun slug(text: String, max: Int) = text.lowercase().map { if (it in 'a'..'z' || it in '0'..'9') it else '_' }.joinToString("")
+        .replace(Regex("_+"), "_").trim('_').take(max)
+
+    /**
+     * An ID for a new fixture from its event and stage (`m_ev_cricket_semi_final_1`), unique among
+     * [existingIds]. The event is part of it so two sports' "Final" never collide, and a collision
+     * with a fixture the coordinator can't see still gets a numbered suffix.
+     */
+    fun newId(draft: FixtureDraft, existingIds: Set<String>): String {
+        val base = listOf("m", slug(draft.eventId, 40), slug(draft.stage, 40).ifEmpty { "match" }).filter { it.isNotEmpty() }.joinToString("_")
+        return generateSequence(1) { it + 1 }.map { if (it == 1) base else "${base}_$it" }.first { it !in existingIds }
+    }
+
+    /** The draft of a new fixture with its generated ID; an existing fixture keeps its own. */
+    fun withId(draft: FixtureDraft, existingIds: Set<String>, isNew: Boolean): FixtureDraft =
+        if (isNew) draft.copy(id = newId(draft, existingIds)) else draft
+
+    /** The fest day of other fixtures on the same IST [date], to pre-fill a new one; `null` if none. */
+    fun dayNumberOn(date: String, matches: List<AdminMatch>): String? {
+        val day = IstTime.dayOfIsoDate(date.trim()) ?: return null
+        return matches.firstOrNull { m -> m.kickoffAtMillis?.let(IstTime::dayIndex) == day && m.dayNumber > 0 }?.dayNumber?.toString()
+    }
+
     /** Options as typed: one per line, trimmed, empty lines dropped. */
     fun options(text: String): List<String> = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
 
@@ -190,7 +260,7 @@ object FixtureRules {
             if (team != null && draft.eventId.isNotBlank() && team.text("eventId") != draft.eventId) add(field, FixtureBlockReason.TEAM_NOT_IN_EVENT)
         }
         if (draft.dayNumber.trim().toIntOrNull()?.takeIf { it in 1..30 } == null) add("dayNumber", FixtureBlockReason.BAD_DAY)
-        if (!FixtureDraft.DATE.matches(draft.date.trim())) add("date", FixtureBlockReason.BAD_DATE)
+        if (!FixtureDraft.DATE.matches(draft.date.trim()) || draft.dateDay == null) add("date", FixtureBlockReason.BAD_DATE)
         if (!FixtureDraft.TIME.matches(draft.time.trim())) add("time", FixtureBlockReason.BAD_TIME)
         if (draft.durationMinutes.trim().toIntOrNull()?.takeIf { it in 10..600 } == null) add("durationMinutes", FixtureBlockReason.BAD_DURATION)
         if (draft.stage.trim().length !in 1..60) add("stage", FixtureBlockReason.STAGE_LENGTH)
@@ -299,7 +369,8 @@ object FixtureCsv {
 
     /** `null` when the header is missing a required column; otherwise one row per data line. */
     fun parse(text: String): List<CsvRow>? {
-        val lines = text.lines().withIndex().filter { it.value.isNotBlank() }
+        // A spreadsheet's "CSV UTF-8" export starts with a byte-order mark that would hide the first column name.
+        val lines = text.removePrefix("\uFEFF").lines().withIndex().filter { it.value.isNotBlank() }
         val header = lines.firstOrNull()?.value?.let(::split) ?: return null
         if (!header.containsAll(REQUIRED)) return null
         return lines.drop(1).map { (index, line) ->
@@ -392,6 +463,8 @@ data class FixtureEditState(
     val serverMessage: String? = null,
     val serverReason: FixtureBlockReason? = null,
     val serverField: String? = null,
+    /** The last save was of a new fixture (the form had no existing match). */
+    val savedAsNew: Boolean = false,
     /** The CSV rows read on the device. */
     val importRows: List<CsvRow> = emptyList(),
     /** The CSV couldn't be read: no header, or a required column is missing. */
@@ -402,6 +475,46 @@ data class FixtureEditState(
     val importing: Boolean = false,
     val committed: ImportResult? = null,
 )
+
+/**
+ * The refusal of the last save as text for [field] (a form field from [FixtureRules.formField]), or
+ * `null` when the server named another field or none. A typed reason has its own wording; otherwise
+ * the server's own text.
+ */
+fun FixtureEditState.fieldError(field: String): String? {
+    if (error == null || FixtureRules.formField(serverField) != field) return null
+    return serverReason?.let { LocalizationRegistry.t(it.messageKey) }
+        ?: serverMessage?.takeIf { error.showsServerMessage }
+        ?: LocalizationRegistry.t(error.messageKey)
+}
+
+/** The refusal of the last save as text for the bonus-question field [path], or `null` when it names another field. */
+fun FixtureEditState.questionError(path: String): String? {
+    if (error == null || serverField != path) return null
+    return serverReason?.let { LocalizationRegistry.t(it.messageKey) }
+        ?: serverMessage?.takeIf { error.showsServerMessage }
+        ?: LocalizationRegistry.t(error.messageKey)
+}
+
+/** The refusal of the last save when it names no form field, so it belongs in a banner; `null` otherwise. */
+fun FixtureEditState.bannerError(questionCount: Int = Int.MAX_VALUE): String? {
+    val failure = error ?: return null
+    val questionIndex = serverField?.takeIf { FixtureRules.isQuestionField(it) }?.substringAfter('[')?.substringBefore(']')?.toIntOrNull()
+    // A question path whose question isn't on the form has nowhere to show, so it goes in the banner.
+    if (FixtureRules.formField(serverField) != null || (questionIndex != null && questionIndex < questionCount)) return null
+    return serverReason?.let { LocalizationRegistry.t(it.messageKey) }
+        ?: (LocalizationRegistry.t(failure.messageKey) + (serverMessage?.takeIf { failure.showsServerMessage }?.let { "\n" + LocalizationRegistry.t(Strings.call_error_server_said, it) } ?: ""))
+}
+
+/** Whether the CSV rows now read are exactly the rows of a valid server dry run, so an import may be committed. */
+val FixtureEditState.canCommitImport: Boolean
+    get() = !importing && dryRun?.valid == true && dryRunRows != null && dryRunRows == importRows
+
+/** A new fixture's save that the server answered as an update: an existing fixture had the same ID, so it was changed, not created. */
+val FixtureEditState.mergedIntoExisting: Boolean get() = savedAsNew && lastSaved?.created == false
+
+/** A picked CSV file is bigger than an import takes; thrown by a platform file chooser. */
+class CsvFileTooLargeException : Exception("CSV file too large")
 
 /** What [FixtureEditStore.save] did: the rules' problems, or the server's confirmed save. */
 data class FixtureSaveOutcome(val problems: List<FixtureProblem> = emptyList(), val saved: UpsertFixtureResult? = null)
@@ -420,6 +533,14 @@ class FixtureEditStore @OptIn(ExperimentalTime::class) constructor(
     private val lock = Mutex()
     private val _state = MutableStateFlow(FixtureEditState())
     val state: StateFlow<FixtureEditState> = _state.asStateFlow()
+
+    /** Forgets a refusal that named [field] (a form field, or `bonusQuestions` for any question) once the user edits it. */
+    fun clearFieldError(field: String) {
+        val named = _state.value.serverField
+        val matches = FixtureRules.formField(named) == field || (field == "bonusQuestions" && named?.startsWith("bonusQuestions[") == true)
+        if (!matches || _state.value.saving) return
+        _state.update { it.copy(error = null, serverMessage = null, serverReason = null, serverField = null) }
+    }
 
     /** Forgets the last save and its error, so another fixture's form starts clean. */
     fun clearOutcome() {
@@ -453,7 +574,7 @@ class FixtureEditStore @OptIn(ExperimentalTime::class) constructor(
                 }
                 return FixtureSaveOutcome()
             }
-            _state.update { it.copy(saving = false, lastSaved = saved, savedAtMillis = nowMillis()) }
+            _state.update { it.copy(saving = false, lastSaved = saved, savedAtMillis = nowMillis(), savedAsNew = original == null) }
             saved
         } finally {
             lock.unlock()

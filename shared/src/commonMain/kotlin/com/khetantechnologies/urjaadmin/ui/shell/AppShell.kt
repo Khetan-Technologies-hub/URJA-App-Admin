@@ -40,7 +40,11 @@ import com.khetantechnologies.urjaadmin.matches.MatchUpdateRepository
 import com.khetantechnologies.urjaadmin.ui.leaderboard.LeaderboardScreen
 import com.khetantechnologies.urjaadmin.model.UserSession
 import com.khetantechnologies.urjaadmin.navigation.Section
+import com.khetantechnologies.urjaadmin.navigation.bottomBarSections
+import com.khetantechnologies.urjaadmin.navigation.scheduleFromMatches
 import com.khetantechnologies.urjaadmin.navigation.visibleSections
+import com.khetantechnologies.urjaadmin.ui.components.UrjaButton
+import com.khetantechnologies.urjaadmin.ui.components.UrjaButtonVariant
 import com.khetantechnologies.urjaadmin.roles.RolesStore
 import com.khetantechnologies.urjaadmin.catalog.CatalogStore
 import com.khetantechnologies.urjaadmin.checkin.CheckInSitesStore
@@ -50,6 +54,7 @@ import com.khetantechnologies.urjaadmin.scoring.ScoringDefinitionsStore
 import com.khetantechnologies.urjaadmin.announcements.MatchAnnouncementStore
 import com.khetantechnologies.urjaadmin.location.CurrentLocationSource
 import com.khetantechnologies.urjaadmin.ui.content.ContentScreen
+import com.khetantechnologies.urjaadmin.ui.schedule.ScheduleScreen
 import com.khetantechnologies.urjaadmin.ui.auth.AccountMenu
 import com.khetantechnologies.urjaadmin.ui.components.EmptyState
 import com.khetantechnologies.urjaadmin.ui.components.NoticeBanner
@@ -90,6 +95,8 @@ fun AppShell(
     location: CurrentLocationSource? = null,
     /** The Leaderboard section (ticket #10). */
     leaderboards: LeaderboardStore? = null,
+    /** Desktop's CSV file chooser for the Schedule import (#41); `null` where import isn't offered. */
+    pickCsv: (suspend () -> String?)? = null,
 ) {
     val role = session.role
     val sections = visibleSections(role)
@@ -110,7 +117,8 @@ fun AppShell(
                 contentColor = UrjaTheme.colors.textPrimary,
                 bottomBar = {
                     if (navLayout == NavLayout.BOTTOM_BAR && sections.isNotEmpty()) {
-                        BottomBar(sections, selected.takeUnless { showGallery }, select)
+                        // Schedule isn't a bottom-bar item; it's opened from Matches, which stays lit while it's open.
+                        BottomBar(bottomBarSections(role), (if (selected == Section.SCHEDULE) Section.MATCHES else selected).takeUnless { showGallery }, select)
                     }
                 },
             ) { padding ->
@@ -147,6 +155,16 @@ fun AppShell(
                                 Modifier.padding(UrjaTheme.spacing.sm),
                             )
                         }
+                        val compact = navLayout == NavLayout.BOTTOM_BAR
+                        if (compact && !showGallery && selected == Section.MATCHES && scheduleFromMatches(role)) {
+                            UrjaButton(
+                                LocalizationRegistry.t(Strings.section_schedule),
+                                { select(Section.SCHEDULE) },
+                                Modifier.padding(horizontal = UrjaTheme.spacing.sm, vertical = UrjaTheme.spacing.xs),
+                                variant = UrjaButtonVariant.TEXT,
+                                icon = Section.SCHEDULE.icon(),
+                            )
+                        }
                         Box(Modifier.weight(1f).fillMaxWidth()) {
                             when {
                                 showGallery -> ComponentGallery()
@@ -158,8 +176,10 @@ fun AppShell(
                                 )
                                 selected == Section.MATCHES && fixtures != null ->
                                     MatchesScreen(fixtures, session, desktop, matchUpdates, definitions, announcements)
+                                selected == Section.SCHEDULE && fixtures != null && catalog != null && fixtureEdits != null ->
+                                    ScheduleScreen(fixtures, catalog, fixtureEdits, desktop, session, pickCsv)
                                 selected == Section.CONTENT ->
-                                    ContentScreen(session, desktop, roles, catalog, location, coordinators, fixtures, fixtureEdits, checkInSites)
+                                    ContentScreen(session, desktop, roles, catalog, location, coordinators, checkInSites)
                                 selected == Section.LEADERBOARD && leaderboards != null ->
                                     LeaderboardScreen(leaderboards)
                                 else -> EmptyState(

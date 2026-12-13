@@ -39,9 +39,9 @@ class SectionVisibilityTest {
     }
 
     @Test
-    fun coordinatorSeesMatchesAndContentWithTheirPagesOnly() {
-        assertEquals(listOf(Section.MATCHES, Section.CONTENT), visibleSections(AdminRole.COORDINATOR))
-        assertEquals(listOf(ContentPage.FIXTURES, ContentPage.EVENTS, ContentPage.TEAMS), visibleContentPages(AdminRole.COORDINATOR))
+    fun coordinatorSeesMatchesScheduleAndContentWithTheirPagesOnly() {
+        assertEquals(listOf(Section.MATCHES, Section.SCHEDULE, Section.CONTENT), visibleSections(AdminRole.COORDINATOR))
+        assertEquals(listOf(ContentPage.EVENTS, ContentPage.TEAMS), visibleContentPages(AdminRole.COORDINATOR))
     }
 
     @Test
@@ -62,8 +62,23 @@ class SectionVisibilityTest {
     }
 
     @Test
+    fun scheduleFollowsMatchesAndIsForRolesThatScheduleFixtures() {
+        assertEquals(Section.SCHEDULE, Section.entries[1])
+        listOf(AdminRole.OWNER, AdminRole.ORGANISER, AdminRole.COORDINATOR).forEach { assertTrue(Section.SCHEDULE in visibleSections(it)) }
+        listOf(AdminRole.SCORER, AdminRole.DESK, AdminRole.VIEWER, null).forEach { assertTrue(Section.SCHEDULE !in visibleSections(it)) }
+    }
+
+    @Test
     fun bottomBarNeverExceedsFiveItems() {
-        AdminRole.entries.forEach { assertTrue(visibleSections(it).size <= 5) }
+        AdminRole.entries.forEach { assertTrue(bottomBarSections(it).size <= 5, "$it") }
+        assertEquals(5, bottomBarSections(AdminRole.OWNER).size)
+        assertTrue(Section.SCHEDULE !in bottomBarSections(AdminRole.OWNER))
+    }
+
+    @Test
+    fun scheduleIsReachedFromMatchesOnCompactWidths() {
+        listOf(AdminRole.OWNER, AdminRole.ORGANISER, AdminRole.COORDINATOR).forEach { assertTrue(scheduleFromMatches(it), "$it") }
+        listOf(AdminRole.SCORER, AdminRole.DESK, AdminRole.VIEWER, null).forEach { assertTrue(!scheduleFromMatches(it), "$it") }
     }
 
     @Test

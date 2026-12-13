@@ -59,6 +59,32 @@ object IstTime {
         return "${(minutes / 60).pad()}:${(minutes % 60).pad()}"
     }
 
+    /** `2027-02-18` for [epochDay] (days since 1 Jan 1970), the form's date as a picker gives it. */
+    fun isoDateOfDay(epochDay: Long): String = isoDate(epochDay * DAY_MS)
+
+    /** Days since 1 Jan 1970 of a `YYYY-MM-DD` date; `null` if it isn't a real date. */
+    fun dayOfIsoDate(date: String): Long? = parseEntry("$date 00:00")?.let(::dayIndex)
+
+    /** `2027-02-18T19:30:00+05:30` for an IST [date] and 24-hour [time]; `null` if either is invalid. */
+    fun isoAt(date: String, time: String): String? = parseEntry("${date.trim()} ${time.trim()}")?.let(::isoAtIst)
+
+    /** `HH:mm` for [hour] and [minute]. */
+    fun clock24Of(hour: Int, minute: Int): String = "${hour.pad()}:${minute.pad()}"
+
+    /** `Wed 11 Dec`: weekday and day on the IST calendar. */
+    fun formatWeekdayDate(epochMillis: Long): String {
+        val day = dayIndex(epochMillis)
+        val (_, month, dayOfMonth) = civilDate(day)
+        // 1 Jan 1970 was a Thursday.
+        return "${WEEKDAYS[(day + 4).mod(7L).toInt()]} ${dayOfMonth.pad()} ${MONTHS[month - 1]}"
+    }
+
+    /** `Wed 11 Dec` and `04:30 PM` for an IST [date] and [time], to be joined by the caller; `null` if either is invalid. */
+    fun kickoffParts(date: String, time: String): Pair<String, String>? {
+        val millis = parseEntry("${date.trim()} ${time.trim()}") ?: return null
+        return formatWeekdayDate(millis) to formatTime(millis).removeSuffix(" IST")
+    }
+
     /** `09 Dec 2026, 07:30 PM IST`. */
     fun formatDateTime(epochMillis: Long): String = "${formatDate(epochMillis)}, ${formatTime(epochMillis)}"
 
@@ -97,6 +123,7 @@ object IstTime {
     }
 
     private const val DAY_MS = 24 * 60 * MINUTE_MS
+    private val WEEKDAYS = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
     private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
     private val LABEL = Regex("""^(\d{1,2}):(\d{2})\s*([AaPp][Mm])""")

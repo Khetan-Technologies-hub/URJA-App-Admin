@@ -22,6 +22,8 @@ data class UrjaSpacing(
 data class UrjaSizes(
     /** Minimum size of anything a finger or pointer can activate. */
     val touchTarget: Dp = 48.dp,
+    /** Height of a form field (Material's outlined text field minimum). */
+    val fieldHeight: Dp = 56.dp,
     val tableRowCompact: Dp = 48.dp,
     val tableRowExpanded: Dp = 40.dp,
     val tableColumnMinWidth: Dp = 96.dp,
@@ -55,6 +57,10 @@ data class UrjaSizes(
     val fixtureCardMinWidth: Dp = 320.dp,
     /** Match actions side pane on wide Desktop windows (ticket #7). */
     val matchPanelWidth: Dp = 400.dp,
+    /** Schedule list pane beside the match form on wide windows (ticket #41). */
+    val schedulePaneWidth: Dp = 400.dp,
+    /** Border of the selected card in a list. */
+    val selectedBorder: Dp = 2.dp,
     val mediumBreakpoint: Dp = 600.dp,
     val expandedBreakpoint: Dp = 1024.dp,
 )

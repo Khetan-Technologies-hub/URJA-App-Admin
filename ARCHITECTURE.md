@@ -173,10 +173,12 @@ map callable failures to typed reasons (with the server's message and `details.f
 
 ## Content section and catalogue (ticket #12)
 
-The fifth section is **Content** (owner, organiser and coordinator; a coordinator sees only Fixtures, Events and Teams). It lists `ContentPage`s from
+The **Content** section (owner, organiser and coordinator; a coordinator sees only Events and Teams; fixtures moved to the Schedule section, #41). It lists `ContentPage`s from
 `visibleContentPages(role)`: Sports, Events, Colleges, Teams and Venues for both roles, and Roles
 (ticket #18) for owners only. Roles moved here from its own section so no role sees more than five
-sections.
+sections. Since the Schedule section (#41) an owner has six: the Desktop/tablet rail shows Schedule as
+its own item, while the compact bottom bar (`bottomBarSections`) leaves it out to stay at five and
+Matches shows a **Schedule** action there instead (`scheduleFromMatches`).
 
 Everything except the screens lives in `sharedLogic/catalog`:
 
@@ -229,8 +231,8 @@ organisers. The `scorer` role (wire value unchanged) shows as **Match organiser*
 
 - **Role and token:** `AdminRole.COORDINATOR("coordinator")`, "Sports coordinator". `AdminClaims.sportIds`
   reaches `UserSession.assignedSportIds`.
-- **Visibility (`navigation/Section.kt`):** a coordinator sees Matches and Content, and in Content only
-  Fixtures, Events and Teams (`listCatalog` accepts coordinators; the server answers
+- **Visibility (`navigation/Section.kt`):** a coordinator sees Matches, Schedule and Content, and in Content only
+  Events and Teams (`listCatalog` accepts coordinators; the server answers
   `SPORT_NOT_COORDINATED` for other sports). `ContentPage.COORDINATORS` and `ROLES` are owner only.
 - **What a coordinator sees in Matches:** like a match organiser, `visibleTo` and `sportsScorableBy`
   limit them to their assigned sports.
@@ -303,31 +305,49 @@ cards, heritage sports, legends, past editions, UDAAN milestones and future cham
   seeds set it), not ID prefixes, which real records share (`ev_`, `v_`). Matches and goodies
   aren't covered yet.
 
-## Fixtures (ticket #11)
+## Schedule (tickets #11 and #41)
 
-**Content → Fixtures** (owner, organiser and coordinator for their sports) lists every fixture, drafts included. It creates and
-edits upcoming fixtures, and imports CSV.
+The **Schedule** section (`Section.SCHEDULE`, after Matches; owner, organiser and coordinator)
+replaced Content → Fixtures. A coordinator sees and schedules only their sports; the owner sees all.
+It lists every fixture of those sports, drafts included, grouped by IST day, and creates, edits,
+publishes and imports upcoming fixtures. The Matches section is unchanged.
 
 - **Loading:** `CallableMatchRepository` calls `getAdminMatches` (URJA-App#97). `AdminMatch` also
   carries `eventId`, `teamAId`, `teamBId`, `durationMinutes` and `isSample`.
 - **Shared logic** in `sharedLogic/fixtures`:
-  - `FixtureDraft`, with kickoff entered as IST date and time;
-  - `FixtureRules` (typed `FixtureBlockReason`s mirroring `upsertFixture`; payload of changed
-    fields; top-performer options from team players);
-  - `FixtureCsv` (header-based, quoted values; bonus questions are added in the form);
-  - `FixtureRepository` and `FixtureEditStore`. `AuthGate` builds the store with the device's
-    `AdminPlatform`, as it does for the other write stores, so iOS writes are recorded as iOS.
+  - `FixtureDraft`: kick-off is an IST `date` and `time`; `kickoffIso`, `kickoffLabel`, the date and
+    time picker helpers (`pickerMillis`, `withPickedMillis`, `withTime`) all go through `IstTime`
+    (never a hard-coded offset, never the device zone), so composables don't format or parse dates;
+  - `FixtureRules`: typed `FixtureBlockReason`s mirroring `upsertFixture`, payload of changed fields,
+    top-performer options, a generated ID for new fixtures (`newId`, from the stage), the fest day
+    of an existing fixture on the same date (`dayNumberOn`), and `formField`, which maps a server
+    `details.field` (`kickoffAt`, `venueId`, ...) to the form field that shows it;
+  - `scheduleView(session, matches, catalog, sport)`: the days, catalogue and sport chips for one
+    session (coordinators narrowed by `visibleTo`), plus `FixtureDay.heading()`;
+  - `FixtureEditState.fieldError` / `bannerError`: a refusal appears under the field the server
+    names, or in a banner when it names none; `canCommitImport`;
+  - `FixtureCsv`, `FixtureRepository` and `FixtureEditStore`. `AuthGate` builds the store with the
+    device's `AdminPlatform`, so iOS writes are recorded as iOS.
 - **Saves:** `save` returns a `FixtureSaveOutcome`; the form moves on only when `saved` is set (the
   server confirmed it). Opening a form calls `clearOutcome`, so no other fixture's notice shows.
 - **Import safety:** the dry run's result is stored with the rows it checked (`dryRunRows`).
-  `commitImport` sends exactly those rows, and only when they're still the rows read. A request
-  in flight blocks a new check, so a result can't be paired with other rows. The server checks
-  every row again when committing.
-- **Form state:** the page view and the form (`FixtureDraft.encode`/`decode`) are saveable, so
-  they survive rotation and process death.
-- **Server refusals:** `VENUE_CLASH`, `TEAM_CLASH`, `NOT_UPCOMING` and `HAS_PREDICTIONS` have their
-  own messages.
-- Coordinators are per sport (#40) and organisers per match, so fixtures have no scorer field.
+  `commitImport` sends exactly those rows, and only when they're still the rows read; the screen
+  enables the commit button only when `canCommitImport`, then asks for confirmation
+  (`ConfirmationDialog`). A request in flight blocks a new check. The server checks every row again
+  when committing.
+- **Import file (Desktop):** `ScheduleScreen` takes `pickCsv: (suspend () -> String?)?`, passed down
+  from `App`. The Desktop app implements it with `java.awt.FileDialog` (no new dependency and no
+  `expect`/`actual`); pasting CSV stays as the fallback.
+- **Deferral (phones):** on Android and iOS CSV import is not offered (the screen says so); phones
+  view and edit single matches. Revisit with a platform file picker when phone import is needed.
+- **UI:** `ui/schedule/ScheduleScreen.kt` (list and layout), `ScheduleForm.kt`, `ScheduleImport.kt`.
+  List pane left (`schedulePaneWidth`) and form pane right on wide windows; on narrower windows the
+  list and the form are separate full screens. Form state (`FixtureDraft.encode`/`decode`) and the
+  open view are saveable, so they survive rotation and process death.
+- **Server refusals:** `VENUE_CLASH`, `TEAM_CLASH`, `NOT_UPCOMING`, `HAS_PREDICTIONS` and
+  `SPORT_NOT_COORDINATED` have their own messages (`FixtureBlockReason.fromServer`).
+- Coordinators are per sport (#40) and organisers per match (#42), so fixtures have no scorer field;
+  spec §6.2's "scorer assigned" check is superseded.
 
 ## Check-in sites (ticket #13)
 
