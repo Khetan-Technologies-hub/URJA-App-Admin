@@ -71,6 +71,7 @@ fun AuthGate(
     location: CurrentLocationSource? = null,
     platform: AdminPlatform = if (desktop) AdminPlatform.DESKTOP else AdminPlatform.ANDROID,
     leaderboards: LeaderboardRepository? = null,
+    pickCsv: (suspend () -> String?)? = null,
 ) {
     val state by auth.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -127,13 +128,13 @@ fun AuthGate(
             val definitionsStore = remember {
                 scoringDefinitions?.takeIf { current.session.role.canUpdateMatches() }?.let(::ScoringDefinitionsStore)
             }
-            // The catalogue for owners, organisers and coordinators (#12, #40).
+            // The catalogue for owners, organisers and coordinators (#12, #40); the Schedule form picks from it.
             val catalogStore = remember {
                 catalog?.takeIf { visibleContentPages(current.session.role).isNotEmpty() }?.let { CatalogStore(it, platform) }
             }
             // Fixture writes for owners and organisers (#11), tagged with this device's platform.
             val fixtureEdits = remember {
-                fixtureWrites?.takeIf { visibleContentPages(current.session.role).isNotEmpty() }
+                fixtureWrites?.takeIf { canAccess(current.session.role, Section.SCHEDULE) }
                     ?.let { FixtureEditStore(it, platform, onChanged = { fixtures?.refresh() }) }
             }
             // Leaderboards (#10) for the roles that see the section: one store per session, so the
@@ -157,6 +158,7 @@ fun AuthGate(
                 announcements = announcementStore,
                 location = location,
                 leaderboards = leaderboardStore,
+                pickCsv = pickCsv,
             )
         }
     }

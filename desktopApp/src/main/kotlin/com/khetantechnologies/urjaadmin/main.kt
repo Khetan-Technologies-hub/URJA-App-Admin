@@ -11,6 +11,11 @@ import com.khetantechnologies.urjaadmin.config.FirebaseFunctionsConfig
 import com.khetantechnologies.urjaadmin.i18n.LocalizationRegistry
 import com.khetantechnologies.urjaadmin.i18n.Strings
 import java.awt.Dimension
+import java.awt.FileDialog
+import java.awt.Frame
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.Properties
 
 // Window sizes from docs/design-system.md → Layout and navigation.
@@ -29,8 +34,27 @@ fun main() {
             resizable = true,
         ) {
             window.minimumSize = Dimension(MIN_WIDTH_PX, MIN_HEIGHT_PX)
-            App(services, desktop = true)
+            App(services, desktop = true, pickCsv = { chooseCsv(window) })
         }
+    }
+}
+
+/** The most a fixtures CSV may be; a bigger file is refused rather than read into memory. */
+private const val MAX_CSV_BYTES = 1_000_000L
+
+/**
+ * The Schedule import's file chooser (#41): the system open dialog, then the file's text. `null` when
+ * cancelled; throws when the file is too large or can't be read, which the screen reports.
+ */
+private suspend fun chooseCsv(parent: Frame): String? {
+    val dialog = FileDialog(parent, LocalizationRegistry.t(Strings.schedule_import_file), FileDialog.LOAD).apply {
+        setFilenameFilter { _, name -> name.endsWith(".csv", ignoreCase = true) }
+        isVisible = true
+    }
+    val file = dialog.file?.let { File(dialog.directory, it) } ?: return null
+    return withContext(Dispatchers.IO) {
+        check(file.length() <= MAX_CSV_BYTES) { "CSV file too large" }
+        file.readText()
     }
 }
 

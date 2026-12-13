@@ -50,6 +50,7 @@ import com.khetantechnologies.urjaadmin.scoring.ScoringDefinitionsStore
 import com.khetantechnologies.urjaadmin.announcements.MatchAnnouncementStore
 import com.khetantechnologies.urjaadmin.location.CurrentLocationSource
 import com.khetantechnologies.urjaadmin.ui.content.ContentScreen
+import com.khetantechnologies.urjaadmin.ui.schedule.ScheduleScreen
 import com.khetantechnologies.urjaadmin.ui.auth.AccountMenu
 import com.khetantechnologies.urjaadmin.ui.components.EmptyState
 import com.khetantechnologies.urjaadmin.ui.components.NoticeBanner
@@ -90,6 +91,8 @@ fun AppShell(
     location: CurrentLocationSource? = null,
     /** The Leaderboard section (ticket #10). */
     leaderboards: LeaderboardStore? = null,
+    /** Desktop's CSV file chooser for the Schedule import (#41); `null` where import isn't offered. */
+    pickCsv: (suspend () -> String?)? = null,
 ) {
     val role = session.role
     val sections = visibleSections(role)
@@ -158,8 +161,10 @@ fun AppShell(
                                 )
                                 selected == Section.MATCHES && fixtures != null ->
                                     MatchesScreen(fixtures, session, desktop, matchUpdates, definitions, announcements)
+                                selected == Section.SCHEDULE && fixtures != null && catalog != null && fixtureEdits != null ->
+                                    ScheduleScreen(fixtures, catalog, fixtureEdits, desktop, session, pickCsv)
                                 selected == Section.CONTENT ->
-                                    ContentScreen(session, desktop, roles, catalog, location, coordinators, fixtures, fixtureEdits, checkInSites)
+                                    ContentScreen(session, desktop, roles, catalog, location, coordinators, checkInSites)
                                 selected == Section.LEADERBOARD && leaderboards != null ->
                                     LeaderboardScreen(leaderboards)
                                 else -> EmptyState(

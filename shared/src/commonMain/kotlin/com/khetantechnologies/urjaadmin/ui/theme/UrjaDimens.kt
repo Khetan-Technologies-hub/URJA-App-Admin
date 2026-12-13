@@ -55,6 +55,10 @@ data class UrjaSizes(
     val fixtureCardMinWidth: Dp = 320.dp,
     /** Match actions side pane on wide Desktop windows (ticket #7). */
     val matchPanelWidth: Dp = 400.dp,
+    /** Schedule list pane beside the match form on wide windows (ticket #41). */
+    val schedulePaneWidth: Dp = 400.dp,
+    /** Border of the selected card in a list. */
+    val selectedBorder: Dp = 2.dp,
     val mediumBreakpoint: Dp = 600.dp,
     val expandedBreakpoint: Dp = 1024.dp,
 )
